@@ -93,6 +93,7 @@ gfx.original = Original
 gfx.enhanced = Amélioré
 gfx.native = Native
 gfx.note = « Amélioré » augmente la résolution ou lisse l'image ; certains jeux peuvent ralentir.
+gfx.note_native = « Amélioré » augmente la résolution ou lisse l'image, « Native » utilise la résolution de l'écran ; certains jeux peuvent ralentir.
 gfx.none = Aucun système ne propose de graphismes améliorés
 
 # bibliothèque
@@ -115,7 +116,6 @@ num.decimal = ,
 osk.space = Espace
 osk.erase = Effacer
 osk.shift = Maj
-osk.ok = OK
 
 # dashboard
 dash.played = {time} de jeu
@@ -520,7 +520,7 @@ net.devices = Appareils
 net.bt_add = Ajouter un appareil
 net.bt_page_note = Manettes, claviers, souris et autres appareils Bluetooth. Nécessite un adaptateur Bluetooth USB.
 net.bt_none_paired = Aucun appareil associé pour l’instant. Utilisez Ajouter un appareil.
-net.bt_found_n = trouvés : {n}
+net.bt_found_n = Trouvés : {n}
 net.kind_pad = Manette
 net.kind_keyboard = Clavier
 net.kind_mouse = Souris
@@ -558,7 +558,8 @@ desc.ss_after = Minutes sans action avant le démarrage de l’économiseur d’
 desc.ss_demos = Pendant l’économiseur, joue seul de courtes démos, comme une borne d’arcade.
 desc.ss_length = Durée de chaque démo avant de passer à un autre jeu.
 desc.ss_preview = Affiche l’économiseur maintenant. Appuyez sur un bouton pour quitter.
-desc.gfx = Original comme la console, Amélioré avec plus de résolution et des filtres, Natif à la résolution de l’écran.
+desc.gfx = Original comme la console, ou Amélioré avec plus de résolution et des filtres.
+desc.gfx_native = Original comme la console, Amélioré avec plus de résolution et des filtres, Natif à la résolution de l’écran.
 desc.sound_music = Musique de fond dans le menu. Un jeu peut apporter la sienne.
 desc.sound_volume = Volume de la musique du menu et des sons de l’interface.
 desc.sound_ui = Les sons quand vous vous déplacez et validez dans le menu.
@@ -576,7 +577,6 @@ desc.lib_audit = Vérifie la bibliothèque : jeux en double, fichiers abîmés, 
 desc.lib_transfer = Copie des jeux depuis une autre clé USB branchée sur la console.
 desc.kernel = Le noyau avec lequel la console démarre et la sauvegarde de l’original.
 desc.system_reboot = Redémarre la console maintenant.
-desc.language = La langue des menus.
 desc.update_check = Recherche une nouvelle version de LPSX sur internet.
 desc.update_get = Ne télécharge que ce qui a changé et vérifie chaque fichier. Installé au redémarrage.
 desc.update_cancel = Arrête le téléchargement et efface ce qui a été téléchargé.

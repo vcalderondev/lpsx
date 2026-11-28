@@ -92,7 +92,8 @@ sound.note = Each game can bring its own track (music.ogg in its folder); withou
 gfx.original = Original
 gfx.enhanced = Enhanced
 gfx.native = Native
-gfx.note = "Enhanced" raises the resolution or smooths the picture, "Native" renders at the display's resolution; some games may run slower.
+gfx.note = "Enhanced" raises the resolution or smooths the picture; some games may run slower.
+gfx.note_native = "Enhanced" raises the resolution or smooths the picture, "Native" renders at the display's resolution; some games may run slower.
 gfx.none = No system offers enhanced graphics
 
 # library
@@ -115,7 +116,6 @@ num.decimal = .
 osk.space = Space
 osk.erase = Erase
 osk.shift = Shift
-osk.ok = OK
 
 # dashboard
 dash.played = {time} played
@@ -520,7 +520,7 @@ net.devices = Devices
 net.bt_add = Add a device
 net.bt_page_note = Controllers, keyboards, mice and other Bluetooth devices. Needs a USB Bluetooth adapter.
 net.bt_none_paired = No devices paired yet. Use Add a device.
-net.bt_found_n = found: {n}
+net.bt_found_n = Found: {n}
 net.kind_pad = Controller
 net.kind_keyboard = Keyboard
 net.kind_mouse = Mouse
@@ -558,7 +558,8 @@ desc.ss_after = Minutes without input before the screensaver starts.
 desc.ss_demos = During the screensaver, play short demos by itself, like an arcade cabinet.
 desc.ss_length = How long each demo lasts before moving to another game.
 desc.ss_preview = Show the screensaver now. Press any button to leave.
-desc.gfx = Original like the console, Enhanced with more resolution and filters, Native at the screen resolution.
+desc.gfx = Original like the console, or Enhanced with more resolution and filters.
+desc.gfx_native = Original like the console, Enhanced with more resolution and filters, Native at the screen resolution.
 desc.sound_music = Background music in the menu. A game can bring its own.
 desc.sound_volume = Volume of the menu music and interface sounds.
 desc.sound_ui = The sounds when you move and confirm in the menu.
@@ -576,7 +577,6 @@ desc.lib_audit = Check the library: duplicate games, broken files, missing cover
 desc.lib_transfer = Copy games from another USB stick plugged into the console.
 desc.kernel = The kernel the console boots and the backup of the original.
 desc.system_reboot = Restart the console now.
-desc.language = The language of the menus.
 desc.update_check = Look for a new version of LPSX on the internet.
 desc.update_get = Downloads only what changed and checks every file. Installs at restart.
 desc.update_cancel = Stop the download and delete what was downloaded.

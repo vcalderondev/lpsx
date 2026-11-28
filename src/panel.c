@@ -403,6 +403,10 @@ static long    s_free_mb = -1;         /* in MB below 1 GB; measured when the pa
 static label_t s_title, s_ptitle, s_lt, s_gt, s_kick, s_cap, s_rail_l[16];
 static label_t s_rl[MAX_ROWS], s_rv[MAX_ROWS], s_rvf[MAX_ROWS];   /* label, value, value cut to fit */
 static label_t s_rd[MAX_ROWS], s_rg[MAX_ROWS];  /* description, group header */
+/* the width the value side took on the last frame, by row (and the row's id, so a row of
+ * another page is not taken for it): the description gets the rest of the row */
+static float   s_vw[MAX_ROWS];
+static int     s_vw_id[MAX_ROWS];
 static ui_seg_t s_seg[MAX_ROWS];
 /* The help line shows one text at a time: when the focus moves, the text on screen fades
  * out, and the new one fades in only once the focus has rested (HELP_REST_S) and the old
@@ -470,7 +474,7 @@ static const char *const k_keys[40] = {
 static char        s_klower[40][4];
 enum { OK_SHIFT, OK_SPACE, OK_ERASE, OK_OK };
 static const int   k_act_col[4] = { 0, 2, 6, 8 }, k_act_span[4] = { 2, 4, 2, 2 };
-static const char *const k_act_key[4] = { "osk.shift", "osk.space", "osk.erase", "osk.ok" };
+static const char *const k_act_key[4] = { "osk.shift", "osk.space", "osk.erase", "hint.done" };   /* Done: what the hint says (Start) */
 static label_t     s_kup[40], s_klo[40], s_ksym[40], s_kact[4], s_ktitle, s_ktext;
 static char        s_ktitle_txt[96];
 static char        s_text[OSK_TEXT_MAX + 4];
@@ -481,7 +485,6 @@ static spring      s_kx, s_ky, s_kw;
 /* confirm (6.7) */
 typedef void (*confirm_fn)(void);
 #define DLG_W 580.0f
-#define DLG_H 228.0f
 static label_t     s_cmsg, s_cnote, s_cbtn[2];
 static int         s_csel;              /* 0 cancel (default), 1 delete */
 static confirm_fn  s_con_yes;
@@ -526,7 +529,7 @@ static const char *row_desc(int id)
       { P_DATETIME, "desc.page_datetime" }, { P_ABOUT, "desc.page_about" },
    };
    size_t i;
-   if (id >= ID_LANG && id < ID_LANG + I18N_MAX_LANGS) return "desc.language";
+   if (id >= ID_LANG && id < ID_LANG + I18N_MAX_LANGS) return NULL;   /* a language's name says it all */
    if (id >= ID_GFX && id < ID_GFX + MAX_PLATFORMS) return "desc.gfx";
    if (id > ID_AUDIO_OUT && id <= ID_AUDIO_OUT + AO_MAX) return "desc.audio_card";
    if (id >= ID_AUDIO_BT && id < ID_AUDIO_BT + NET_MAX_DEVS) return "desc.audio_bt";
@@ -706,6 +709,8 @@ static void page_build(void)
       break;
    }
    case P_GRAPHICS:
+   {
+      int nat = 0;
       for (i = 0; i < g_nplat; i++)
       {
          int lv;
@@ -717,10 +722,12 @@ static void page_build(void)
             r->at_lo = lv == 0; r->at_hi = lv == (g_plat[i].has_native ? 2 : 1);
             r->nseg = g_plat[i].has_native ? 3 : 2; r->seg_sel = lv;
             for (k = 0; k < r->nseg; k++) r->seg[k] = tr(gfx_labels[k]);
+            if (g_plat[i].has_native) { r->desc = "desc.gfx_native"; nat = 1; }   /* the text names only the options it has */
          }
       }
-      snprintf(s_foot, sizeof(s_foot), "%s", tr(s_nrows ? "gfx.note" : "gfx.none"));
+      snprintf(s_foot, sizeof(s_foot), "%s", tr(!s_nrows ? "gfx.none" : nat ? "gfx.note_native" : "gfx.note"));
       break;
+   }
    case P_SOUND:
    {
       int on = music_on(), vol = music_volume();
@@ -1534,6 +1541,10 @@ static void osk_draw(double t, float a)
    ui_card(mx(ox), my(oy), OSK_W, OSK_H, a);
    ui_kicker(&s_ktitle, s_ktitle_txt, mx(ox + 28), my(oy + 22), a);
    ui_fill(mx(ox + 24), my(oy + 50), OSK_W - 48, 48, 14, black, 0.30f * a);
+   {  /* its edge: an inset alone is lost on a black card */
+      float e[4] = { white[0], white[1], white[2], 0.16f * a };
+      ui_shape(mx(ox + 24), my(oy + 50), OSK_W - 48, 48, 14, 1.0f, e);
+   }
    label_set(&s_ktext, g_font_medium, s_text);
    col(c, C_TXT, a);
    m_label(&s_ktext, ox + 42, oy + 74 - s_ktext.h * 0.5f, c);
@@ -1593,10 +1604,12 @@ static void confirm_input(const ui_nav_t *nav)
 
 static void confirm_draw(float a)
 {
-   float ox = (W - DLG_W) * 0.5f, oy = (H - DLG_H) * 0.5f, bw = (DLG_W - 80) * 0.5f, by = oy + DLG_H - 28 - 52;
+   /* as tall as what it says: the question, its consequence when it has one, the buttons */
+   const float body = s_cmsg.h + (s_cnote.tex ? 8 + s_cnote.h : 0), dh = fmaxf(28 + body + 32 + 52 + 28, 160.0f);
+   float ox = (W - DLG_W) * 0.5f, oy = floorf((H - dh) * 0.5f), bw = (DLG_W - 80) * 0.5f, by = oy + dh - 28 - 52;
    float c[4];
    int b;
-   ui_card(mx(ox), my(oy), DLG_W, DLG_H, a);
+   ui_card(mx(ox), my(oy), DLG_W, dh, a);
    col(c, C_TXT, a);
    m_label(&s_cmsg, ox + 32, oy + 28, c);
    col(c, C_DIM, a);
@@ -1993,28 +2006,37 @@ void panel_draw(double t)
       const row_t *r = &s_rows[i];
       float y = top + row_top(i) - s_scroll.x, xr = cx + CARD_W - 20 - 16, la = ca * (r->dim ? 0.38f : 1.0f);
       const int focused = i == s_sel && s_in_card;
-      float lend;
+      float lend, xr0, vw_ = 0, vis_b;
       {  /* the label keeps at most 62 % of the row, cut with an ellipsis beyond */
          char buf[160];
          label_set(&s_rl[i], g_font_sub, ui_fit(g_font_sub, r->label, (CARD_W - 72) * 0.62f, buf, sizeof(buf)));
       }
       if (r->type != R_CHOICE) label_set(&s_rv[i], g_font_sub, r->value);   /* a control sets its own text */
       if (y + ROW_H < top - 8 || y > bottom + 8) continue;
-      {  /* a row leaving the list fades out: it is never shown cut in half at full strength */
-         const float vis = fminf(clampf((y + ROW_H - top + 8.0f) / ROW_H, 0.0f, 1.0f), clampf((bottom + 8.0f - y) / ROW_H, 0.0f, 1.0f));
+      vis_b = clampf((bottom + 12.0f - (y + ROW_H - 12.0f)) / 6.0f, 0.0f, 1.0f);   /* the clip is at bottom + 8 */
+      {  /* a row leaving the list fades out: it is never shown cut in half at full strength. At
+          * the foot the measure is its text (label and description end 12 px above the pitch):
+          * gone by the time the clip would cut it */
+         const float vis = fminf(clampf((y + ROW_H - top + 8.0f) / ROW_H, 0.0f, 1.0f), vis_b);
          la *= vis * vis;
       }
       if (r->group)
-      {  /* the group this row opens: small caps above it */
-         const float gv = clampf((y - GRP_H - top + 16.0f) / 16.0f, 0.0f, 1.0f);
+      {  /* the group this row opens: small caps above it, never left alone at the foot */
+         const float gv = clampf((y - GRP_H - top + 16.0f) / 16.0f, 0.0f, 1.0f) * vis_b;
          ui_group(&s_rg[i], tr(r->group), cx + 20 + 16, y - GRP_H + 12, ca * gv);
       }
       col(c, C_TXT, la);
       if (r->desc)
       {  /* the label and, under it, the first sentence of what the row does */
          char first[200], cut[200];
+         float dw = (CARD_W - 72) * 0.62f;
+         if (s_vw_id[i] == r->id + 1)
+         {  /* all the row but its value and a gap: a switch or a chevron leaves it most of the row */
+            const float room = xr - (cx + 20 + 16) - s_vw[i] - 28.0f;
+            if (room > dw) dw = room;
+         }
          desc_split(tr(r->desc), first, sizeof(first));
-         label_set(&s_rd[i], g_font_caps, ui_fit(g_font_caps, first, (CARD_W - 72) * 0.62f, cut, sizeof(cut)));
+         label_set(&s_rd[i], g_font_caps, ui_fit(g_font_caps, first, dw, cut, sizeof(cut)));
          draw_label(&s_rl[i], cx + 20 + 16, y + 9, c);
          col(f, C_DIM, la);
          draw_label(&s_rd[i], cx + 20 + 16, y + ROW_H - 12 - s_rd[i].h, f);
@@ -2027,9 +2049,10 @@ void panel_draw(double t)
          lend = de < third ? de : third;
       }
       /* the value side: one shared control per kind of value (ui.h "Controls") */
-      if (r->type == R_CHOICE && r->sw >= 0) ui_switch(xr, y + ROW_H * 0.5f, r->sw, la);
-      else if (r->type == R_CHOICE && r->nseg) ui_segmented(&s_seg[i], xr, y + ROW_H * 0.5f, r->seg, r->nseg, r->seg_sel, la);
-      else if (r->type == R_CHOICE && r->slider >= 0.0f) ui_slider(&s_rv[i], xr, y + ROW_H * 0.5f, r->slider, r->value, la);
+      xr0 = xr;
+      if (r->type == R_CHOICE && r->sw >= 0) vw_ = ui_switch(xr, y + ROW_H * 0.5f, r->sw, la);
+      else if (r->type == R_CHOICE && r->nseg) vw_ = ui_segmented(&s_seg[i], xr, y + ROW_H * 0.5f, r->seg, r->nseg, r->seg_sel, la);
+      else if (r->type == R_CHOICE && r->slider >= 0.0f) vw_ = ui_slider(&s_rv[i], xr, y + ROW_H * 0.5f, r->slider, r->value, la);
       else if (r->type == R_CHOICE && r->themes)
       {  /* a swatch per theme: its card, a bar of its light, two covers; the chosen one ringed */
          const float sw_ = 72, sh_ = 44;
@@ -2058,6 +2081,7 @@ void panel_draw(double t)
          /* the chosen theme by name, left of the swatches */
          col(c, C_DIM, la);
          if (s_rv[i].tex) draw_label(&s_rv[i], xr - 6 - s_rv[i].w, y + (ROW_H - s_rv[i].h) * 0.5f, c);
+         vw_ = xr0 - xr + (s_rv[i].tex ? 6 + s_rv[i].w : 0);
       }
       else if (r->type == R_CHOICE && r->swatches)
       {  /* the profile colours: every one in sight, the chosen one ringed (like the themes) */
@@ -2075,12 +2099,13 @@ void panel_draw(double t)
             draw_round_rect(sx, sy, SW_D, SW_D, SW_D * 0.5f, f, 0.0f);
             xr -= SW_D + 12;
          }
+         vw_ = xr0 - xr - 12;
       }
       else if (r->type == R_CHOICE)
       {
          float dot[4];
          if (r->swatch >= 0) profiles_color(r->swatch, dot);
-         ui_stepper(&s_rv[i], xr, y + ROW_H * 0.5f, r->value, xr - lend, r->at_lo, r->at_hi, r->swatch >= 0 ? dot : NULL, la);
+         vw_ = ui_stepper(&s_rv[i], xr, y + ROW_H * 0.5f, r->value, xr - lend, r->at_lo, r->at_hi, r->swatch >= 0 ? dot : NULL, la);
       }
       else
       {
@@ -2093,8 +2118,10 @@ void panel_draw(double t)
             vw = draw_value(i, r, xr, y, xr - lend - extra, focused, t, top - 8, bottom + 8, c);
             if (r->swatch >= 0) draw_swatch(r->swatch, xr - vw - 12, y, la);
             if (r->avatar) ui_avatar_draw(xr - vw - 12 - 30, y + (ROW_H - 30) * 0.5f, 30, la);
+            vw_ = xr0 - xr + vw + (vw > 0 ? extra : 0);
          }
       }
+      s_vw[i] = vw_; s_vw_id[i] = r->id + 1;
    }
    glDisable(GL_SCISSOR_TEST);
 
@@ -2116,19 +2143,30 @@ void panel_toast(const char *key)
    logf_("toast: %s", key);
 }
 
+/* 0..1: how much of the hint bar's place the toast holds right now */
+float panel_toast_amount(double t)
+{
+   const float e = (float)(t - s_toast_t);
+   if (!s_toast_key || e < 0 || e > 2.5f) return 0.0f;
+   return clampf(e / 0.15f, 0, 1) * clampf((2.5f - e) / 0.3f, 0, 1);
+}
+
+/* the toast takes the hint bar's place for its 2.5 s (the hints fade out under it): no
+ * card reaches down there, so it never covers one. The theme's card, its glass edge */
 void panel_toast_draw(double t)
 {
-   float e = (float)(t - s_toast_t), a, w, h = 44, x, y;
-   float c[4], f[4];
-   if (!s_toast_key || e < 0 || e > 2.5f) return;
-   a = clampf(e / 0.15f, 0, 1) * clampf((2.5f - e) / 0.3f, 0, 1);
+   const float a = panel_toast_amount(t), h = 44;
+   float w, x, y, c[4], f[4], e[4];
+   if (a <= 0.003f) return;
    gl_use_2d();
    label_set(&s_toast, g_font_sub, tr(s_toast_key));
    w = s_toast.w + 48;
    x = floorf((W - w) * 0.5f);
-   y = 610 + (1.0f - a) * 8.0f;
-   col(f, (const float[3]){ 0.10f, 0.10f, 0.14f }, 0.88f * a);
-   draw_round_rect(x, y, w, h, h * 0.5f, f, 0.14f * a);
+   y = floorf(672 - h * 0.5f) + (1.0f - a) * 8.0f;
+   theme_color(TC_CARD, f); f[3] = a;
+   theme_color(TC_GLASS, e); e[3] = 0.16f * a;
+   draw_round_rect(x, y, w, h, h * 0.5f, f, 0.0f);
+   ui_shape(x, y, w, h, h * 0.5f, 1.0f, e);
    col(c, C_TXT, a);
    draw_label(&s_toast, x + 24, y + (h - s_toast.h) * 0.5f, c);
 }

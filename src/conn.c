@@ -110,7 +110,7 @@ int   conn_open_now(void) { return s_open; }
 int   conn_wifi_shown(void) { return (s_open || s_away) && s_kind == K_WIFI; }
 int   conn_bt_shown(void) { return (s_open || s_away) && s_kind == K_BT; }
 float conn_amount(void) { return clampf(s_fade.x, 0.0f, 1.0f); }
-int   conn_hint_set(void) { return s_kind == K_BT ? HINTS_BT : HINTS_WIFI; }
+int   conn_hint_set(void) { return s_kind == K_BT ? (s_bt_add ? HINTS_BT_ADD : HINTS_BT) : HINTS_WIFI; }
 
 static void step_aside(void) { s_open = 0; s_away = 1; }
 

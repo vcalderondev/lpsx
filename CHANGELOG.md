@@ -117,6 +117,23 @@ verified on a console.
 - "Pair your controller": the disc behind the drawing was a rounded square (the ripples
   around it are circles), the Home showed through the backdrop and its help bar was drawn
   under the card's own.
+- Home: the focus ring on the system tabs and on the profile was a bare outline; it is now
+  the ring every other focus has (keyline in the gap, soft halo).
+- Settings: a row's description was cut at 62 % of the row even next to a switch or a
+  chevron ("…con un adaptador Bluet…"); it now takes all the room its value leaves.
+- Settings: a row scrolled to the foot of the card showed its text cut in half by the help
+  line; it fades out before the clip reaches its text, and the group header above it too.
+- Settings, Graphics: the rows and the note offered "Native" on systems that do not have it;
+  they now name only the options the system has.
+- Settings, Language: every language repeated "The language of the menus" under its name.
+- Questions without a consequence line (restart, apply the theme) kept its empty room; the
+  card is now as tall as what it says.
+- Keyboard: the text field was lost on the black card (it now has an edge), and the Done
+  key said "OK" while the help bar said "Done".
+- Bluetooth: the search offered "Forget" (nothing there is paired) and the paired list said
+  "Pair" (it is "Connect" now); "found: 4" starts with a capital.
+- Toasts covered the foot of the Settings card; they now take the help bar's place for
+  their 2.5 s, in the theme's card colour (it was a fixed dark blue).
 
 ## [0.25.0] - 2026-11-27
 
