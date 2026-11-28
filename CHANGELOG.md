@@ -5,8 +5,10 @@ Each release zip also lists the psc-platform components it ships (`lumen/VERSION
 
 ## [Unreleased]
 
-The parts of the 0.25.0 redesign that had been left out. Checked in psc-sim; not yet
-verified on a console.
+## [0.26.0] - 2026-11-28
+
+The parts of the 0.25.0 redesign that had been left out, and the fixes of a visual audit of
+the menus. Checked in psc-sim; not yet verified on a console.
 
 ### Added
 - Status bar: each controller's battery after its glyph, a small battery filled to its
