@@ -93,6 +93,7 @@ gfx.original = Originale
 gfx.enhanced = Migliorata
 gfx.native = Nativa
 gfx.note = «Migliorata» aumenta la risoluzione o ammorbidisce l'immagine; alcuni giochi potrebbero rallentare.
+gfx.note_native = «Migliorata» aumenta la risoluzione o ammorbidisce l'immagine, «Nativa» usa la risoluzione dello schermo; alcuni giochi potrebbero rallentare.
 gfx.none = Nessun sistema offre grafica migliorata
 
 # libreria
@@ -115,7 +116,6 @@ num.decimal = ,
 osk.space = Spazio
 osk.erase = Cancella
 osk.shift = Maiusc
-osk.ok = OK
 
 # dashboard
 dash.played = {time} di gioco
@@ -520,7 +520,7 @@ net.devices = Dispositivi
 net.bt_add = Aggiungi dispositivo
 net.bt_page_note = Controller, tastiere, mouse e altri dispositivi Bluetooth. Serve un adattatore Bluetooth USB.
 net.bt_none_paired = Nessun dispositivo associato. Usa Aggiungi dispositivo.
-net.bt_found_n = trovati: {n}
+net.bt_found_n = Trovati: {n}
 net.kind_pad = Controller
 net.kind_keyboard = Tastiera
 net.kind_mouse = Mouse
@@ -558,7 +558,8 @@ desc.ss_after = Minuti senza usarla prima che parta il salvaschermo.
 desc.ss_demos = Durante il salvaschermo gioca da solo brevi demo, come un cabinato.
 desc.ss_length = Quanto dura ogni demo prima di passare a un altro gioco.
 desc.ss_preview = Mostra subito il salvaschermo. Premi un tasto qualsiasi per uscire.
-desc.gfx = Originale come la console, Migliorata con più risoluzione e filtri, Nativa alla risoluzione dello schermo.
+desc.gfx = Originale come la console, o Migliorata con più risoluzione e filtri.
+desc.gfx_native = Originale come la console, Migliorata con più risoluzione e filtri, Nativa alla risoluzione dello schermo.
 desc.sound_music = Musica di sottofondo nel menu. Un gioco può portare la sua.
 desc.sound_volume = Volume della musica del menu e dei suoni dell’interfaccia.
 desc.sound_ui = I suoni quando ti muovi e confermi nel menu.
@@ -576,7 +577,6 @@ desc.lib_audit = Controlla la libreria: giochi doppi, file rovinati, copertine m
 desc.lib_transfer = Copia giochi da un’altra chiavetta USB collegata alla console.
 desc.kernel = Il kernel con cui si avvia la console e la copia di sicurezza dell’originale.
 desc.system_reboot = Riavvia ora la console.
-desc.language = La lingua dei menu.
 desc.update_check = Cerca su internet una nuova versione di LPSX.
 desc.update_get = Scarica solo ciò che è cambiato e controlla ogni file. Si installa al riavvio.
 desc.update_cancel = Interrompe il download e cancella ciò che è stato scaricato.

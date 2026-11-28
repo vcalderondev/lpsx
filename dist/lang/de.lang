@@ -93,6 +93,7 @@ gfx.original = Original
 gfx.enhanced = Verbessert
 gfx.native = Nativ
 gfx.note = „Verbessert“ erhöht die Auflösung oder glättet das Bild; manche Spiele laufen langsamer.
+gfx.note_native = „Verbessert“ erhöht die Auflösung oder glättet das Bild, „Nativ“ nutzt die Auflösung des Bildschirms; manche Spiele laufen langsamer.
 gfx.none = Kein System bietet verbesserte Grafik
 
 # Bibliothek
@@ -115,7 +116,6 @@ num.decimal = ,
 osk.space = Leerzeichen
 osk.erase = Löschen
 osk.shift = Umschalt
-osk.ok = OK
 
 # dashboard
 dash.played = {time} gespielt
@@ -520,7 +520,7 @@ net.devices = Geräte
 net.bt_add = Gerät hinzufügen
 net.bt_page_note = Controller, Tastaturen, Mäuse und andere Bluetooth-Geräte. Benötigt einen USB-Bluetooth-Adapter.
 net.bt_none_paired = Noch keine Geräte gekoppelt. Nutze Gerät hinzufügen.
-net.bt_found_n = gefunden: {n}
+net.bt_found_n = Gefunden: {n}
 net.kind_pad = Controller
 net.kind_keyboard = Tastatur
 net.kind_mouse = Maus
@@ -558,7 +558,8 @@ desc.ss_after = Minuten ohne Eingabe, bevor der Bildschirmschoner startet.
 desc.ss_demos = Spielt während des Bildschirmschoners kurze Demos von selbst, wie ein Spielautomat.
 desc.ss_length = Wie lange jede Demo dauert, bevor ein anderes Spiel kommt.
 desc.ss_preview = Zeigt den Bildschirmschoner jetzt. Eine beliebige Taste beendet ihn.
-desc.gfx = Original wie die Konsole, Verbessert mit mehr Auflösung und Filtern, Nativ in Bildschirmauflösung.
+desc.gfx = Original wie die Konsole oder Verbessert mit mehr Auflösung und Filtern.
+desc.gfx_native = Original wie die Konsole, Verbessert mit mehr Auflösung und Filtern, Nativ in Bildschirmauflösung.
 desc.sound_music = Hintergrundmusik im Menü. Ein Spiel kann eigene mitbringen.
 desc.sound_volume = Lautstärke der Menümusik und der Menütöne.
 desc.sound_ui = Die Töne beim Bewegen und Bestätigen im Menü.
@@ -576,7 +577,6 @@ desc.lib_audit = Prüft die Bibliothek: doppelte Spiele, defekte Dateien, fehlen
 desc.lib_transfer = Kopiert Spiele von einem anderen USB-Stick an der Konsole.
 desc.kernel = Der Kernel, mit dem die Konsole startet, und die Sicherung des Originals.
 desc.system_reboot = Startet die Konsole jetzt neu.
-desc.language = Die Sprache der Menüs.
 desc.update_check = Sucht im Internet nach einer neuen LPSX-Version.
 desc.update_get = Lädt nur Geändertes und prüft jede Datei. Installiert beim Neustart.
 desc.update_cancel = Bricht den Download ab und löscht das Heruntergeladene.

@@ -2819,10 +2819,14 @@ static const hint_t g_hints[HINTS_COUNT][SET_HINTS] = {
       { { "cross" },    "btn.cross",        "hint.select" },
       { { "circle" },   "btn.circle",       "hint.close" } },
    [HINTS_KERNEL_BUSY] = { { { NULL }, NULL, NULL } },   /* writing: nothing may interrupt it */
-   [HINTS_BT] = {             /* Connections, Bluetooth controllers (conn.h) */
+   [HINTS_BT] = {             /* Connections, Bluetooth, the paired devices (conn.h): connect again or forget */
+      { { "dpad" },     "btn.dpad",         "hint.move" },
+      { { "cross" },    "btn.cross",        "hint.connect" },
+      { { "triangle" }, "btn.triangle",     "hint.forget" },
+      { { "circle" },   "btn.circle",       "hint.back" } },
+   [HINTS_BT_ADD] = {         /* Connections, Bluetooth, the search: nothing there is paired yet */
       { { "dpad" },     "btn.dpad",         "hint.move" },
       { { "cross" },    "btn.cross",        "hint.pair" },
-      { { "triangle" }, "btn.triangle",     "hint.forget" },
       { { "circle" },   "btn.circle",       "hint.back" } },
    [HINTS_DASH_TABS] = {      /* dashboard, focus on the system tabs */
       { { "dpad" },     "btn.dpad",         "hint.platform" },
@@ -3007,12 +3011,13 @@ void ui_start_attract(void)
 }
 
 /* draw one hint set centred on (g_hint_cx, y) */
-static void hints_draw(int set, float y, float alpha)
+static void hints_draw(int set, float y, float alpha_in)
 {
    /* glyphs are flat art at 2x (64 px high): drawn at 30 px with linear filtering
     * (the pixel-art icons, when no glyph exists, are scaled the same way) */
    /* icons are used only when every one of the hint loaded (have_icons, h > 0); else
     * the fallback text, and with neither (empty btn.* and no PNG) just the label */
+   const float alpha = alpha_in * (1.0f - panel_toast_amount(now_s()));   /* a toast holds the bar's place */
    const float icon_h = 30.0f, gap_icon = 6.0f, gap_txt = 10.0f;
    const float ic[4] = { 1, 1, 1, alpha }, tc[4] = { 0.86f, 0.86f, 0.90f, alpha };
    float total = 0, x, gap_hint = 42.0f, avail;
@@ -4154,12 +4159,7 @@ static void dash_draw(const platform_t *pl, int sel_plat, int n, int sel, float 
             const float xl = x - 20, cw = W - DASH_X - xl;
             draw_shape(xl, cy - ch * 0.5f, cw, ch, ch * 0.5f, 0, ink);
             draw_shape(xl, cy - ch * 0.5f, cw, ch, ch * 0.5f, 1.0f, edge);
-            if (fa > 0.01f)
-            {
-               float fr[4];
-               theme_color(TC_FOCUS, fr); fr[3] = 0.95f * fa * ua;
-               draw_shape(xl - 7, cy - ch * 0.5f - 7, cw + 14, ch + 14, ch * 0.5f + 7, 3.0f, fr);
-            }
+            ui_ring(xl, cy - ch * 0.5f, cw, ch, ch * 0.5f, 4.0f, fa * ua);   /* the ring every focus has */
          }
          x = W - DASH_X - 20 - l_name.w;
          if (pass) draw_text(&l_name, x, cy - l_name.h * 0.5f, white);
@@ -4304,12 +4304,7 @@ static void dash_draw(const platform_t *pl, int sel_plat, int n, int sel, float 
             float bar[4];
             lit_color(n ? &g_games[pl->first + sel] : NULL, bar); bar[3] = ua;
             draw_shape(x, TAB_Y + ph - 4, pw - (tab_n > 0 ? 5 + l_count.w : 0), 3, 1.5f, 0, bar);
-            if (tabf > 0.01f)
-            {
-               float fring[4];
-               theme_color(TC_FOCUS, fring); fring[3] = 0.95f * tabf * ua;
-               draw_shape(x - 16, TAB_Y - 3, pw + 32, ph + 6, UI_CTL_R, 3.0f, fring);
-            }
+            ui_ring(x - 13, TAB_Y, pw + 26, ph, UI_CTL_R - 3, 0.0f, tabf * ua);   /* no fill to keep apart: no gap */
          }
          cx = x + padx;
          if (p->logo_tex)

@@ -93,6 +93,7 @@ gfx.original = Original
 gfx.enhanced = Melhorado
 gfx.native = Nativa
 gfx.note = «Melhorado» aumenta a resolução ou suaviza a imagem; alguns jogos podem ficar mais lentos.
+gfx.note_native = «Melhorado» aumenta a resolução ou suaviza a imagem, «Nativa» usa a resolução da tela; alguns jogos podem ficar mais lentos.
 gfx.none = Nenhum sistema oferece gráficos melhorados
 
 # biblioteca
@@ -115,7 +116,6 @@ num.decimal = ,
 osk.space = Espaço
 osk.erase = Apagar
 osk.shift = Maiúsc.
-osk.ok = OK
 
 # dashboard
 dash.played = {time} jogado
@@ -520,7 +520,7 @@ net.devices = Dispositivos
 net.bt_add = Adicionar dispositivo
 net.bt_page_note = Controles, teclados, mouses e outros dispositivos Bluetooth. Precisa de um adaptador Bluetooth USB.
 net.bt_none_paired = Ainda não há dispositivos pareados. Use Adicionar dispositivo.
-net.bt_found_n = encontrados: {n}
+net.bt_found_n = Encontrados: {n}
 net.kind_pad = Controle
 net.kind_keyboard = Teclado
 net.kind_mouse = Mouse
@@ -558,7 +558,8 @@ desc.ss_after = Minutos sem usar antes de o protetor de tela começar.
 desc.ss_demos = Durante o protetor, joga sozinho demonstrações curtas, como um fliperama.
 desc.ss_length = Quanto dura cada demonstração antes de passar a outro jogo.
 desc.ss_preview = Mostra o protetor agora. Aperte qualquer botão para sair.
-desc.gfx = Original como o console, Melhorado com mais resolução e filtros, Nativa na resolução da tela.
+desc.gfx = Original como o console, ou Melhorado com mais resolução e filtros.
+desc.gfx_native = Original como o console, Melhorado com mais resolução e filtros, Nativa na resolução da tela.
 desc.sound_music = Música de fundo no menu. Um jogo pode trazer a sua.
 desc.sound_volume = Volume da música do menu e dos sons da interface.
 desc.sound_ui = Os sons ao mover e confirmar no menu.
@@ -576,7 +577,6 @@ desc.lib_audit = Verifica a biblioteca: jogos repetidos, arquivos danificados, c
 desc.lib_transfer = Copia jogos de outro pendrive conectado ao console.
 desc.kernel = O kernel com que o console inicia e a cópia de segurança do original.
 desc.system_reboot = Reinicia o console agora.
-desc.language = O idioma dos menus.
 desc.update_check = Procura uma versão nova do LPSX na internet.
 desc.update_get = Baixa só o que mudou e verifica cada arquivo. Instala ao reiniciar.
 desc.update_cancel = Para o download e apaga o que foi baixado.

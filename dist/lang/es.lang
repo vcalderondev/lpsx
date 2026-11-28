@@ -92,7 +92,8 @@ sound.note = Cada juego puede traer su propia pista (music.ogg en su carpeta); s
 gfx.original = Original
 gfx.enhanced = Mejorado
 gfx.native = Nativa
-gfx.note = «Mejorado» aumenta la resolución o suaviza la imagen, «Nativa» usa la resolución de la pantalla; algunos juegos pueden ir más lentos.
+gfx.note = «Mejorado» aumenta la resolución o suaviza la imagen; algunos juegos pueden ir más lentos.
+gfx.note_native = «Mejorado» aumenta la resolución o suaviza la imagen, «Nativa» usa la resolución de la pantalla; algunos juegos pueden ir más lentos.
 gfx.none = Ningún sistema ofrece gráficos mejorados
 
 # biblioteca
@@ -115,7 +116,6 @@ num.decimal = ,
 osk.space = Espacio
 osk.erase = Borrar
 osk.shift = Mayús
-osk.ok = OK
 
 # dashboard
 dash.played = {time} jugado
@@ -520,7 +520,7 @@ net.devices = Dispositivos
 net.bt_add = Añadir dispositivo
 net.bt_page_note = Mandos, teclados, ratones y otros dispositivos Bluetooth. Necesita un adaptador Bluetooth USB.
 net.bt_none_paired = Aún no hay dispositivos emparejados. Usa Añadir dispositivo.
-net.bt_found_n = encontrados: {n}
+net.bt_found_n = Encontrados: {n}
 net.kind_pad = Mando
 net.kind_keyboard = Teclado
 net.kind_mouse = Ratón
@@ -558,7 +558,8 @@ desc.ss_after = Minutos sin tocar nada antes de que empiece el protector de pant
 desc.ss_demos = Durante el protector, juega solo unas partidas de demostración, como una recreativa.
 desc.ss_length = Cuánto dura cada demostración antes de pasar a otro juego.
 desc.ss_preview = Muestra ahora el protector de pantalla. Pulsa cualquier botón para salir.
-desc.gfx = Original como la consola, Mejorado con más resolución y filtros, Nativa a la resolución de la pantalla.
+desc.gfx = Original como la consola, o Mejorado con más resolución y filtros.
+desc.gfx_native = Original como la consola, Mejorado con más resolución y filtros, Nativa a la resolución de la pantalla.
 desc.sound_music = Música de fondo en el menú. Un juego puede traer la suya.
 desc.sound_volume = Volumen de la música del menú y de los sonidos de la interfaz.
 desc.sound_ui = Los sonidos al moverte y aceptar en el menú.
@@ -576,7 +577,6 @@ desc.lib_audit = Revisa la biblioteca: juegos repetidos, archivos rotos, carátu
 desc.lib_transfer = Copia juegos desde otra memoria USB conectada a la consola.
 desc.kernel = El kernel con el que arranca la consola y la copia de seguridad del original.
 desc.system_reboot = Reinicia la consola ahora.
-desc.language = El idioma de los menús.
 desc.update_check = Busca una versión nueva de LPSX en internet.
 desc.update_get = Descarga solo lo que cambió y comprueba cada archivo. Se instala al reiniciar.
 desc.update_cancel = Detiene la descarga y borra lo descargado.

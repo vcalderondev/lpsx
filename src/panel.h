@@ -7,7 +7,7 @@
 enum { HINTS_CAROUSEL, HINTS_CAROUSEL_FOLDER, HINTS_PANEL_ROOT, HINTS_PANEL_PAGE, HINTS_PANEL_LIST, HINTS_PANEL_INFO,
        HINTS_OSK, HINTS_CONFIRM, HINTS_ATTRACT, HINTS_WELCOME, HINTS_WELCOME_LAST, HINTS_WELCOME_LANG, HINTS_GAMEMENU,
        HINTS_GAMEMENU_FOLDERS, HINTS_FILEPICKER, HINTS_DASH_TABS, HINTS_DASH_PROFILE,
-       HINTS_TRANSFER, HINTS_TRANSFER_COPY, HINTS_AUDIT, HINTS_WIFI, HINTS_BT, HINTS_KERNEL, HINTS_KERNEL_BUSY, HINTS_KERNEL_DONE, HINTS_COUNT };
+       HINTS_TRANSFER, HINTS_TRANSFER_COPY, HINTS_AUDIT, HINTS_WIFI, HINTS_BT, HINTS_BT_ADD, HINTS_KERNEL, HINTS_KERNEL_BUSY, HINTS_KERNEL_DONE, HINTS_COUNT };
 
 void  panel_init(void);                 /* after fonts + i18n + settings */
 void  panel_open(void);
@@ -18,8 +18,9 @@ float panel_amount(void);               /* 0..1 open spring, for the backdrop an
 void  panel_update(const ui_nav_t *nav, double t, float dt);
 void  panel_draw(double t);             /* inside the 2D overlay block, after hints, before flash/fade */
 int   panel_hint_set(void);             /* which HINTS_* to show */
-void  panel_toast(const char *key);     /* translated message in a pill above the help bar, 2.5 s */
+void  panel_toast(const char *key);     /* translated message in a pill in the hint bar's place, 2.5 s */
 void  panel_toast_draw(double t);
+float panel_toast_amount(double t);    /* 0..1, the hint bar fades out by this much */
 /* the on-screen keyboard alone over the dashboard; accept returns NULL (done) or a tr key */
 void  panel_osk(const char *title_key, const char *initial, const char *(*accept)(const char *));
 /* for a card over the open panel (conn.c): the keyboard titled with title_text (password:
