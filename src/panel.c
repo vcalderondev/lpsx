@@ -137,7 +137,7 @@ enum { ID_LANG = 100, ID_PROFILE_ACTIVE = 200, ID_PROFILE_CREATE, ID_PROFILE_REN
        ID_SND_MUSIC = 600, ID_SND_VOLUME, ID_SND_UI, ID_LIB_STOCK = 500, ID_LIB_TRANSFER, ID_LIB_AUDIT,
        ID_DSP_OUTPUT = 700, ID_DSP_COMP, ID_DSP_SCANOUT, ID_DSP_RESTART, ID_DSP_THEME, ID_DSP_THEME_APPLY, ID_DSP_CRT, ID_INFO = 900,
        ID_NET_WIFI = 1000, ID_NET_WIFI_LIST, ID_NET_BT, ID_NET_BT_LIST, ID_NET_ETH, ID_NET_TIME, ID_NET_BT_ADD, ID_NET_IP,
-       ID_KERNEL = 1100, ID_UPD_CHECK = 1200, ID_UPD_GET, ID_UPD_CANCEL, ID_UPD_INSTALL, ID_UPD_AUTO,
+       ID_KERNEL = 1100, ID_KERNEL_PATCH, ID_UPD_CHECK = 1200, ID_UPD_GET, ID_UPD_CANCEL, ID_UPD_INSTALL, ID_UPD_AUTO,
        ID_SYS_REBOOT = 1300, ID_AUDIO_OUT = 1400, ID_AUDIO_BT = 1500,
        ID_MOD_SWITCH = 1600, ID_MOD_STATE, ID_MOD_VERSION, ID_MOD_SOURCE, ID_MOD = 1700 };
 
@@ -521,7 +521,7 @@ static const char *row_desc(int id)
       { ID_NET_WIFI, "desc.net_wifi" }, { ID_NET_WIFI_LIST, "desc.net_network" }, { ID_NET_ETH, "desc.net_cable" }, { ID_NET_IP, "desc.net_ip" }, { ID_NET_BT, "desc.net_bt" },
       { ID_NET_BT_LIST, "desc.net_devices" }, { ID_NET_BT_ADD, "desc.net_bt_add" }, { ID_NET_TIME, "desc.net_time" },
       { ID_LIB_STOCK, "desc.lib_stock" }, { ID_LIB_AUDIT, "desc.lib_audit" }, { ID_LIB_TRANSFER, "desc.lib_transfer" },
-      { ID_KERNEL, "desc.kernel" }, { ID_SYS_REBOOT, "desc.system_reboot" },
+      { ID_KERNEL, "desc.kernel" }, { ID_KERNEL_PATCH, "desc.kernel_patch" }, { ID_SYS_REBOOT, "desc.system_reboot" },
       { ID_UPD_CHECK, "desc.update_check" }, { ID_UPD_GET, "desc.update_get" }, { ID_UPD_CANCEL, "desc.update_cancel" },
       { ID_UPD_INSTALL, "desc.update_install" }, { ID_UPD_AUTO, "desc.update_auto" },
       { P_THEME, "desc.page_theme" }, { P_GRAPHICS, "desc.page_graphics" }, { P_SCREENSAVER, "desc.page_screensaver" },
@@ -861,6 +861,8 @@ static void page_build(void)
       if ((r = row_add(R_ACTION, P_UPDATE, tr("section.update"), update_status(v, sizeof(v))))) { r->enter = 1; r->group = "group.software"; }
       if (*kern_name_key() && (r = row_add(R_ACTION, ID_KERNEL, tr("about.kernel"), tr(kern_name_key()))))
          r->enter = 1;   /* not Sony's stock kernel, or a backup to go back to: kern.c */
+      if (*kern_patch_key() && (r = row_add(R_ACTION, ID_KERNEL_PATCH, tr("kern.patch_row"), tr(kern_patch_key()))))
+         r->enter = 1;   /* the rear-boot patch on the stick, or installed: kern.c */
       if ((r = row_add(R_ACTION, P_ABOUT, tr("section.about"), LUMEN_VERSION))) r->enter = 1;
       if ((r = row_add(R_ACTION, ID_SYS_REBOOT, tr("system.reboot"), NULL))) r->group = "group.power";
       break;
@@ -1177,6 +1179,7 @@ static void row_action(const row_t *r)
       audit_open();
    }
    else if (r->id == ID_KERNEL) kern_open();
+   else if (r->id == ID_KERNEL_PATCH) kern_open_patch();
    else if (r->id == ID_NET_WIFI_LIST) conn_open_wifi();
    else if (r->id == ID_NET_BT_LIST) conn_open_bt();
    else if (r->id == ID_NET_BT_ADD) conn_open_bt_add();

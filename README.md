@@ -19,7 +19,7 @@ made by [Víctor Calderón](https://vcalderon.dev/)
 - per-game background image (`games/<n>/background.jpg|png`) at ~30 % opacity,
   crossfaded and decoded on a worker thread so browsing never stutters
 - launches games in RetroArch and comes back to the same game afterwards
-- small: a single <!-- lumen-size -->~445 KB<!-- /lumen-size --> binary; only covers near
+- small: a single <!-- lumen-size -->~453 KB<!-- /lumen-size --> binary; only covers near
   the selection stay in memory
 - translated UI: English (default), Spanish, Portuguese, French, German, Italian
 - game menu on Start: favourites (shown as their own row) and folders (a tile at the start of
@@ -30,7 +30,7 @@ made by [Víctor Calderón](https://vcalderon.dev/)
   theme, per-system graphics presets, screensaver and game demos), sound (audio output:
   HDMI, USB or Bluetooth; menu music, interface sounds), network (Wi-Fi, USB Ethernet),
   Bluetooth (controllers, keyboards, headphones...), library and system (language, system
-  update, date and time, Sony's stock kernel restore, about)
+  update, date and time, Sony's stock kernel restore, the rear-boot patch, about)
 - system update over Wi-Fi or cable: only what changed is downloaded and verified, installed
   at a restart, saves and settings untouched
 - with no controller connected, a quiet screen (the logo, one line on what to do, a
@@ -115,7 +115,8 @@ USB layout:
 /lumen/run.sh                 session loop (frontend <-> RetroArch)
 /lumen/lumen-buttons          console buttons daemon, demo watcher, game watchdog
 /lumen/power.sh, net.sh,      power button, Connections (Wi-Fi, Bluetooth, Ethernet),
-  kernel.sh                   kernel check and stock kernel restore
+  kernel.sh                   kernel check, stock kernel restore, rear-boot patch
+/lumen/kernel/                optional: BOOTIMG1-lumen-otg.img, the rear-boot patch
 /lumen/compositor/            Wayland + Weston 16 (and SDL3, network) packages, unpacked
                               to RAM at boot
 /lumen/retroarch/             RetroArch 1.22, its config and joypad profiles
@@ -277,9 +278,23 @@ transfer), **Modules** (switch Wi-Fi, network cable and Bluetooth on or off, eac
 short description; Network and Bluetooth leave the rail while their modules are off, see
 [docs/modules.md](docs/modules.md)) and **System** (sub-pages **Language**, applied live, **System update**, **Date
 and time** and **About**: version, games, systems, profiles, free space on the USB; the
-kernel card; restart the console). Wi-Fi and Bluetooth only offer networks and devices
+kernel card; **Boot from the rear port**, see below; restart the console). Wi-Fi and Bluetooth only offer networks and devices
 once switched on with a USB adapter plugged in. Changes are written to `settings.ini` when
 the panel closes.
+
+### Booting from the rear port
+
+Sony's kernel leaves the rear micro-USB port as a USB device, so a stick on an OTG adapter
+there is never seen and the console boots its own menu. **System, Boot from the rear port,
+Patch** writes psc-platform's patched kernel (`kernel/build-otg-kernel.sh`: Sony's kernel and
+config plus one built-in file that makes that port a USB host at boot) to the kernel
+partition, with the same backup, verify and write-back steps as the stock kernel restore.
+It shows when `lumen/kernel/BOOTIMG1-lumen-otg.img` is on the stick and is the known build
+(its md5 is pinned in `scripts/kernel.sh`). The console does not power that port: use an
+OTG adapter that takes the power cable as well. Sony's kernel stays intact in the recovery
+partition; **Remove the patch** on the same row (or on the Kernel row) writes it back.
+Lumen's modules keep loading on the patched kernel (same `uname -v`, same exports).
+The write needs `lumen/kernel-write-ok` on the stick while this is proven on consoles.
 
 ## Layout
 
