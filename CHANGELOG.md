@@ -5,6 +5,11 @@ Each release zip also lists the psc-platform components it ships (`lumen/VERSION
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-04
+
+Booting from the rear micro-USB port, installed from Settings. Checked on a console.
+Platform: psc-platform v2.9.0 (the rear-boot kernel image, the DualSense's battery).
+
 ### Added
 - Settings, System: **Boot from the rear port**. **Patch** writes psc-platform's rear-boot
   kernel (Sony's kernel plus `psc_boot_host`, which makes the rear micro-USB port a USB
