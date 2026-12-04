@@ -1,13 +1,20 @@
 #!/bin/sh
-# The console's kernel: see which one runs, and put Sony's stock kernel back in BOOTIMG1
-# (or the one that was there before). The ONLY part of Lumen that writes to the console's
-# internal memory, and only when the user confirms it in Settings, About, Kernel.
+# The console's kernel: see which one runs, put Sony's stock kernel back in BOOTIMG1 (or the
+# one that was there before), or install the rear-boot patch. The ONLY part of Lumen that
+# writes to the console's internal memory, and only when the user confirms it in Settings.
 #
-#   kernel.sh status         kernel=<stock|eris47|mmc2019|other> boot1=<md5> boot2=<stock|bad>
-#                            backup=<newest backup file or none> uname=<uname -v>
+#   kernel.sh status         kernel=<stock|lumenotg|eris47|mmc2019|other> boot1=<md5>
+#                            boot2=<stock|bad> backup=<newest backup file or none>
+#                            patch=<installed|ready|none> uname=<uname -v>
 #   kernel.sh restore-stock  back up BOOTIMG1 to the stick, then BOOTIMG2 (Sony's, kept
 #                            intact by every console for recovery) -> BOOTIMG1
 #   kernel.sh restore-backup <file>   write a backup made by restore-stock back to BOOTIMG1
+#   kernel.sh patch          the rear-boot patch: <home>/kernel/BOOTIMG1-lumen-otg.img ->
+#                            BOOTIMG1, same steps and checks as restore-stock. That image is
+#                            Sony's kernel plus psc-platform's psc_boot_host (the rear
+#                            micro-USB port is a USB host from boot, so the console boots a
+#                            stick on a powered OTG adapter there); only the build whose md5
+#                            is PATCH_MD5 is written. Undone by restore-stock.
 #   kernel.sh firmware-backup  read-only copy of the system partitions to the stick
 #                              (<home>/backup/firmware: BOOTIMG1/2, SEC_RO, MISC, TEE1/2,
 #                              ROOTFS1/2, USRDATA, mmcblk0boot0/1 + MANIFEST; ~590 MB,
@@ -23,6 +30,7 @@
 #
 # Gates, in order, before anything is written:
 #   - BOOTIMG2 is byte for byte Sony's stock kernel partition (md5 28ce5f…)
+#   - patch: the image is the known build (PATCH_MD5) and looks like a kernel partition
 #   - BOOTIMG1 differs from what is about to be written
 #   - BOOTIMG1 copied to <home>/backup/kernel/BOOTIMG1-<md5>.img on the stick, synced, read
 #     back and compared (an existing copy with that name is checked, never overwritten)
@@ -32,11 +40,14 @@
 # under a second on the eMMC). Then the console needs the external recovery path with the
 # backup above, which is why it is copied first and kept.
 # Tests: KERNEL_BOOT1 / KERNEL_BOOT2 point at files instead of the partitions,
-# KERNEL_STOCK_MD5 replaces Sony's md5, KERNEL_FAULT=write|revert|backup inject a failure.
+# KERNEL_STOCK_MD5 replaces Sony's md5, KERNEL_PATCH_MD5 the patch's, KERNEL_FAULT=write|revert|backup inject a failure.
 LUMEN_HOME="${LUMEN_HOME:-/media/lumen}"
 BOOT1="${KERNEL_BOOT1:-/dev/disk/by-partlabel/BOOTIMG1}"
 BOOT2="${KERNEL_BOOT2:-/dev/disk/by-partlabel/BOOTIMG2}"
 STOCK_MD5="${KERNEL_STOCK_MD5:-28ce5f6de4981764411393310311b517}"
+# psc-platform kernel/build-otg-kernel.sh (out/kernel-otg/BOOTIMG1-lumen-otg.img.md5)
+PATCH_MD5="${KERNEL_PATCH_MD5:-421d4908595c21577e3d4a6e3ca4f357}"
+PATCH_IMG="${KERNEL_PATCH_IMG:-${LUMEN_HOME}/kernel/BOOTIMG1-lumen-otg.img}"
 SIZE=8388608
 BK="${LUMEN_HOME}/backup/kernel"
 FW="${LUMEN_HOME}/backup/firmware"
@@ -56,7 +67,8 @@ md5_part() { dd if="$1" bs=4096 count=$((SIZE / 4096)) 2>/dev/null | md5sum | cu
 
 kernel_name() {
   case "$(uname -v)" in
-    "${STOCK_UNAME}") echo stock ;; "${ERIS47_UNAME}") echo eris47 ;;
+    "${STOCK_UNAME}")   # the patch answers uname -v like Sony's; /proc/version tells it apart
+      if grep -q 'lumen@psc-platform' "${KERNEL_PROC_VERSION:-/proc/version}" 2>/dev/null; then echo lumenotg; else echo stock; fi ;; "${ERIS47_UNAME}") echo eris47 ;;
     "${MMC2019_UNAME}") echo mmc2019 ;; *) echo other ;;
   esac
 }
@@ -143,7 +155,23 @@ case "$1" in
     b2=bad; [ -e "${BOOT2}" ] && [ "$(md5_part "${BOOT2}")" = "${STOCK_MD5}" ] && b2=stock
     last=$(ls -t "${BK}"/BOOTIMG1-*.img 2>/dev/null | head -1)
     echo "kernel=$(kernel_name)"; echo "boot1=$(md5_part "${BOOT1}" 2>/dev/null)"; echo "boot2=${b2}"
-    echo "backup=${last:-none}"; echo "uname=$(uname -v)" ;;
+    echo "backup=${last:-none}"
+    p=none; b1=$(md5_part "${BOOT1}" 2>/dev/null)
+    if [ "${b1}" = "${PATCH_MD5}" ]; then p=installed
+    elif [ -f "${PATCH_IMG}" ] && [ "$(md5_of "${PATCH_IMG}")" = "${PATCH_MD5}" ]; then p=ready; fi
+    echo "patch=${p}"; echo "uname=$(uname -v)" ;;
+  patch)
+    [ "$(id -u)" = 0 ] || fail root "not root"
+    # the same safety net as restore-stock: Sony's kernel intact in BOOTIMG2 for the way back
+    [ "$(md5_part "${BOOT2}")" = "${STOCK_MD5}" ] || fail boot2 "BOOTIMG2 is not Sony's stock kernel partition"
+    [ -f "${PATCH_IMG}" ] || fail image "no ${PATCH_IMG}"
+    check_image "${PATCH_IMG}" || fail image "${PATCH_IMG} is not a kernel partition image"
+    # from a RAM copy, checked there: what is written is what was checked
+    tmp=/tmp/lumen-patch.img
+    cp "${PATCH_IMG}" "${tmp}" && [ "$(md5_of "${tmp}")" = "${PATCH_MD5}" ] ||
+      { rm -f "${tmp}"; fail image "${PATCH_IMG} is not the known patch build (${PATCH_MD5})"; }
+    install_image "${tmp}" "${PATCH_MD5}" "the rear-boot patch"; rc=$?
+    rm -f "${tmp}"; exit ${rc} ;;
   restore-stock)
     [ "$(id -u)" = 0 ] || fail root "not root"
     [ "$(md5_part "${BOOT2}")" = "${STOCK_MD5}" ] || fail boot2 "BOOTIMG2 is not Sony's stock kernel partition"
@@ -163,5 +191,5 @@ case "$1" in
     m=$(md5_of "${f}")
     [ -f "${f}.md5" ] && [ "$(cut -d' ' -f1 "${f}.md5")" != "${m}" ] && fail image "${f} does not match its .md5"
     install_image "${f}" "${m}" "the backup $(basename "${f}")" ;;
-  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

@@ -5,6 +5,17 @@ Each release zip also lists the psc-platform components it ships (`lumen/VERSION
 
 ## [Unreleased]
 
+### Added
+- Settings, System: **Boot from the rear port**. **Patch** writes psc-platform's rear-boot
+  kernel (Sony's kernel plus `psc_boot_host`, which makes the rear micro-USB port a USB
+  host at boot) to BOOTIMG1, so the console boots a Lumen stick on a powered OTG adapter
+  there. Same steps as the stock kernel restore (firmware copy, verified backup of the
+  current kernel, write, verify, write-back on a mismatch); only the known build is written
+  (md5 pinned in `kernel.sh`). **Remove the patch** puts Sony's kernel back. The row shows
+  when `lumen/kernel/BOOTIMG1-lumen-otg.img` is on the stick or the patch is installed.
+- `kernel.sh patch`, and `status` reports `patch=installed|ready|none` and the running
+  patched kernel as `kernel=lumenotg` (from `/proc/version`). `tools/test-kernel.sh` covers it.
+
 ## [0.26.0] - 2026-11-28
 
 The parts of the 0.25.0 redesign that had been left out, and the fixes of a visual audit of

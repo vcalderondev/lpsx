@@ -10,7 +10,7 @@
 # zip has no boot payload, which is refused unless LUMEN_ALLOW_NO_PAYLOAD=1.
 #
 # <platform dir> holds the psc-platform release assets pinned in platform.lock:
-#   psc-weston-16.tar.gz psc-retroarch.tar.gz [psc-sdl3.tar.gz]
+#   psc-weston-16.tar.gz psc-retroarch.tar.gz [psc-sdl3.tar.gz] [BOOTIMG1-lumen-otg.img]
 #   pcsx_rearmed_libretro.so versions.txt
 # out/lumen and out/lumen-buttons must be built (build.sh).
 #
@@ -58,6 +58,8 @@ cp "$PF/psc-weston-16.tar.gz" "$L/compositor/"
 [ -f "$PF/psc-sdl3.tar.gz" ] && cp "$PF/psc-sdl3.tar.gz" "$L/compositor/"
 # Wi-Fi / Bluetooth (scripts/net.sh): unpacked to RAM on demand; optional until psc-platform ships them
 for p in psc-net.tar.gz psc-bt.tar.gz psc-netmod-stock.tar.gz; do [ -f "$PF/$p" ] && cp "$PF/$p" "$L/compositor/"; done
+# the rear-boot patch (kernel.sh patch, Settings, System): optional until psc-platform ships it
+[ -f "$PF/BOOTIMG1-lumen-otg.img" ] && { mkdir -p "$L/kernel"; cp "$PF/BOOTIMG1-lumen-otg.img" "$L/kernel/"; }
 T="$(mktemp -d)"; tar xzf "$PF/psc-retroarch.tar.gz" -C "$T"
 cp "$T/bin/retroarch" "$L/retroarch/retroarch"; chmod 755 "$L/retroarch/retroarch"
 cp -R "$T/share/retroarch/autoconfig/udev" "$L/retroarch/autoconfig/"

@@ -1,6 +1,8 @@
 /* Kernel card, see kern.h.
  *
- * States: the offer (restore Sony's, or go back to the previous kernel, with the steps
+ * Modes: restore Sony's kernel, go back to the previous one (rollback), install the rear-boot
+ * patch, or take it off (Sony's kernel back, other texts).
+ * States: the offer (the mode's action, with the steps
  * and the warning; Cancel is the default focus), running (the steps with the activity
  * dots, no input at all: nothing may interrupt it), done (steps checked, where the backup
  * is, restart now / later) and failed (what happened and what to do). kernel.sh does the
@@ -21,15 +23,18 @@
 #define CH 536.0f
 #define PX 32.0f
 
-enum { K_UNKNOWN, K_STOCK, K_ERIS47, K_MMC2019, K_OTHER };
+enum { K_UNKNOWN, K_STOCK, K_LUMENOTG, K_ERIS47, K_MMC2019, K_OTHER };
 enum { S_OFFER, S_RUNNING, S_DONE, S_FAILED };
+enum { PATCH_NONE, PATCH_READY, PATCH_INSTALLED };   /* kernel.sh status patch= */
+enum { M_PATCH = 1, M_UNPATCH };                   /* s_patch: 0 restore or rollback */
 
 static char  s_script[300];
 static SDL_atomic_t s_known;                 /* status read */
-static int   s_kernel = K_UNKNOWN, s_boot2_ok;
+static int   s_kernel = K_UNKNOWN, s_boot2_ok, s_patch_st = PATCH_NONE;
 static char  s_backup[400];                  /* newest backup file, "" none */
 static int   s_open, s_state, s_btn, s_rollback;
 static int   s_backup_only;                   /* Square in the offer: the firmware copy alone, nothing written */
+static int   s_patch;                         /* 0, M_PATCH or M_UNPATCH */
 static SDL_atomic_t s_step, s_result;        /* 1..3 while running; result: 0 none, 1 ok, 2 failed */
 static char  s_err[24], s_done_file[400];
 static char  s_fw[32];                        /* the partition the firmware copy is reading */
@@ -39,7 +44,7 @@ static label_t s_kick, s_title, s_cap, s_step_l[3], s_warn, s_note, s_path, s_bt
 
 static int kernel_of(const char *v)
 {
-   return !strcmp(v, "stock") ? K_STOCK : !strcmp(v, "eris47") ? K_ERIS47 : !strcmp(v, "mmc2019") ? K_MMC2019 : K_OTHER;
+   return !strcmp(v, "stock") ? K_STOCK : !strcmp(v, "lumenotg") ? K_LUMENOTG : !strcmp(v, "eris47") ? K_ERIS47 : !strcmp(v, "mmc2019") ? K_MMC2019 : K_OTHER;
 }
 
 static int status_thread(void *u)
@@ -56,11 +61,13 @@ static int status_thread(void *u)
          if (!strncmp(line, "kernel=", 7)) s_kernel = kernel_of(line + 7);
          else if (!strncmp(line, "boot2=", 6)) s_boot2_ok = !strcmp(line + 6, "stock");
          else if (!strncmp(line, "backup=", 7)) snprintf(s_backup, sizeof(s_backup), "%s", strcmp(line + 7, "none") ? line + 7 : "");
+         else if (!strncmp(line, "patch=", 6)) s_patch_st = !strcmp(line + 6, "installed") ? PATCH_INSTALLED : !strcmp(line + 6, "ready") ? PATCH_READY : PATCH_NONE;
       }
       pclose(f);
    }
-   logf_("kernel: %s, BOOTIMG2 %s, backup %s", s_kernel == K_STOCK ? "stock" : s_kernel == K_ERIS47 ? "eris47" :
-         s_kernel == K_MMC2019 ? "mmc2019" : "other", s_boot2_ok ? "stock" : "NOT stock", s_backup[0] ? s_backup : "none");
+   logf_("kernel: %s, BOOTIMG2 %s, backup %s, rear-boot patch %s", s_kernel == K_STOCK ? "stock" : s_kernel == K_LUMENOTG ? "lumenotg" :
+         s_kernel == K_ERIS47 ? "eris47" : s_kernel == K_MMC2019 ? "mmc2019" : "other", s_boot2_ok ? "stock" : "NOT stock",
+         s_backup[0] ? s_backup : "none", s_patch_st == PATCH_INSTALLED ? "installed" : s_patch_st == PATCH_READY ? "ready" : "none");
    SDL_AtomicSet(&s_known, 1);
    return 0;
 }
@@ -81,10 +88,17 @@ const char *kern_name_key(void)
    switch (s_kernel)
    {
    case K_STOCK: return "kern.stock";
+   case K_LUMENOTG: return "kern.lumenotg";
    case K_ERIS47: return "kern.eris47";
    case K_MMC2019: return "kern.mmc2019";
    default: return "kern.other";
    }
+}
+
+const char *kern_patch_key(void)
+{
+   if (!SDL_AtomicGet(&s_known)) return "";
+   return s_patch_st == PATCH_INSTALLED ? "kern.patch_on" : s_patch_st == PATCH_READY ? "kern.patch_off" : "";
 }
 
 /* a backup path from kernel.sh: only the characters it writes */
@@ -101,9 +115,11 @@ static int work_thread(void *u)
    int ok = 0;
    (void)u;
    if (s_backup_only) snprintf(cmd, sizeof(cmd), "sh '%s' firmware-backup 2>/dev/null", s_script);
+   else if (s_patch == M_PATCH) snprintf(cmd, sizeof(cmd), "sh '%s' patch 2>/dev/null", s_script);
    else if (s_rollback) snprintf(cmd, sizeof(cmd), "sh '%s' restore-backup '%s' 2>/dev/null", s_script, s_backup);
    else snprintf(cmd, sizeof(cmd), "sh '%s' restore-stock 2>/dev/null", s_script);
-   logf_("kernel: %s", s_rollback ? "restoring the previous kernel" : "restoring Sony's stock kernel");
+   logf_("kernel: %s", s_backup_only ? "firmware copy" : s_patch == M_PATCH ? "installing the rear-boot patch" :
+         s_rollback ? "restoring the previous kernel" : "restoring Sony's stock kernel");
    snprintf(s_err, sizeof(s_err), "other");
    if ((f = popen(cmd, "r")))
    {
@@ -127,16 +143,34 @@ static int work_thread(void *u)
    return 0;
 }
 
-void kern_open(void)
+static void open_card(void)
 {
-   if (s_open || !SDL_AtomicGet(&s_known)) { if (!SDL_AtomicGet(&s_known)) panel_toast("kern.unknown"); return; }
-   s_rollback = s_kernel == K_STOCK; s_backup_only = 0;
-   if (s_rollback && !s_backup[0]) { panel_toast("kern.is_stock"); return; }
    s_open = 1; s_state = S_OFFER; s_btn = 0; s_t0 = now_s();
    SDL_AtomicSet(&s_step, 0); SDL_AtomicSet(&s_result, 0); s_done_file[0] = 0; s_fw[0] = 0;
    if (s_fade.x < 0.02f) { s_fade.x = 0; s_fade.v = 0; }
    music_sfx(SFX_OPEN);
 }
+
+void kern_open(void)
+{
+   if (s_open || !SDL_AtomicGet(&s_known)) { if (!SDL_AtomicGet(&s_known)) panel_toast("kern.unknown"); return; }
+   s_backup_only = 0;
+   /* the patch running: this row takes it off (Sony's kernel back) */
+   s_patch = s_kernel == K_LUMENOTG ? M_UNPATCH : 0;
+   s_rollback = s_kernel == K_STOCK;
+   if (s_rollback && !s_backup[0]) { panel_toast("kern.is_stock"); return; }
+   open_card();
+}
+
+void kern_open_patch(void)
+{
+   if (s_open || !SDL_AtomicGet(&s_known)) { if (!SDL_AtomicGet(&s_known)) panel_toast("kern.unknown"); return; }
+   if (s_patch_st == PATCH_NONE) { panel_toast("kern.err_image"); return; }
+   s_backup_only = 0; s_rollback = 0;
+   s_patch = s_patch_st == PATCH_INSTALLED ? M_UNPATCH : M_PATCH;
+   open_card();
+}
+
 int   kern_active(void) { return s_open || s_fade.x > 0.01f; }
 int   kern_open_now(void) { return s_open; }
 float kern_amount(void) { return clampf(s_fade.x, 0.0f, 1.0f); }
@@ -222,6 +256,11 @@ void kern_draw(double t)
    ui_card(cx, cy, CW, CH, a);
    ui_kicker(&s_kick, tr("about.kernel"), cx + PX, cy + 26, a);
    if (s_state == S_DONE && s_backup_only) { title = tr("kern.fw_done_title"); cap = tr("kern.fw_done_note"); }
+   else if (s_state == S_DONE && s_patch)
+   {
+      title = tr(s_patch == M_PATCH ? "kern.done_patch_title" : "kern.done_unpatch_title");
+      cap = tr(s_patch == M_PATCH ? "kern.done_patch_note" : "kern.done_note");
+   }
    else if (s_state == S_DONE) { title = tr(s_rollback ? "kern.done_rb_title" : "kern.done_title"); cap = tr("kern.done_note"); }
    else if (s_state == S_FAILED)
    {
@@ -229,6 +268,11 @@ void kern_draw(double t)
       snprintf(buf, sizeof(buf), "kern.err_%s", s_err);
       cap = tr(buf);
       if (!strcmp(cap, buf)) cap = tr("kern.err_other");
+   }
+   else if (s_patch)
+   {
+      title = tr(s_patch == M_PATCH ? "kern.patch_title" : "kern.unpatch_title");
+      cap = tr(!s_boot2_ok ? "kern.err_boot2" : s_patch == M_PATCH ? "kern.patch_why" : "kern.unpatch_why");
    }
    else { title = tr(s_rollback ? "kern.stock" : kern_name_key()); cap = tr(s_rollback ? "kern.rb_why" : s_boot2_ok ? "kern.why" : "kern.err_boot2"); }
    label_set(&s_title, g_font_title, title);
@@ -243,10 +287,11 @@ void kern_draw(double t)
    {  /* the steps: numbered in the offer, the dots on the running one, checked when done */
       static const char *const k_restore[3] = { "kern.step1", "kern.step2", "kern.step3" };
       static const char *const k_rb[3] = { "kern.step1", "kern.rb_step2", "kern.step3" };
+      static const char *const k_patch[3] = { "kern.step1", "kern.patch_step2", "kern.step3" };
       const float y = sy, sx = cx + PX + 34;
       char n[4];
       float c[4];
-      wrap(&s_step_l[i], g_font_sub, tr(s_rollback ? k_rb[i] : k_restore[i]), (int)(tw - 40));
+      wrap(&s_step_l[i], g_font_sub, tr(s_patch == M_PATCH ? k_patch[i] : s_rollback ? k_rb[i] : k_restore[i]), (int)(tw - 40));
       memcpy(c, txt, sizeof(c));
       if (s_state == S_RUNNING && i + 1 > step) c[3] *= 0.5f;
       dl(&s_step_l[i], sx, y, c);
@@ -281,7 +326,7 @@ void kern_draw(double t)
          else wrap(&s_warn, g_font_small, tr(s_state == S_RUNNING ? "kern.running" : "kern.warn"), (int)tw);
          dl(&s_warn, cx + PX, y, red);
          y += s_warn.h + 22;
-         if (s_state == S_OFFER) { wrap(&s_note, g_font_small, tr(s_rollback ? "kern.rb_note" : "kern.undo"), (int)tw); dl(&s_note, cx + PX, y, dim); }
+         if (s_state == S_OFFER) { wrap(&s_note, g_font_small, tr(s_patch == M_PATCH ? "kern.patch_undo" : s_patch ? "kern.unpatch_note" : s_rollback ? "kern.rb_note" : "kern.undo"), (int)tw); dl(&s_note, cx + PX, y, dim); }
       }
       else if (s_done_file[0] && (s_state == S_DONE || !strcmp(s_err, "revert") || !strcmp(s_err, "write")))
       {
@@ -304,7 +349,8 @@ void kern_draw(double t)
    }
    /* buttons: Cancel / the action (danger), or Later / Restart (primary), or Close */
    b0 = tr(s_state == S_DONE ? "kern.later" : s_state == S_FAILED ? "kern.close" : "confirm.cancel");
-   b1 = s_state == S_DONE ? tr("kern.reboot") : tr(s_rollback ? "kern.rollback_btn" : "kern.restore_btn");
+   b1 = s_state == S_DONE ? tr("kern.reboot") : tr(s_patch == M_PATCH ? "kern.patch_btn" : s_patch ? "kern.unpatch_btn" :
+                                                   s_rollback ? "kern.rollback_btn" : "kern.restore_btn");
    label_set(&s_btn_l[0], g_font_medium, b0);
    label_set(&s_btn_l[1], g_font_medium, b1);
    {
