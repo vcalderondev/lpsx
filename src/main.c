@@ -5904,6 +5904,7 @@ int main(int argc, char **argv)
       req.profile = profiles_active()->id;
       req.demo = demo;
       req.resume = !demo && g_play_resume;
+      if (!req.app && g->has_cover) req.cover = g->cover;   /* RetroArch's quick menu shows it */
       if (!req.app && crt_level() != CRT_OFF)
       {  /* same filter in the game; crt_shader=quality in settings.ini: the heavier maths */
          static char crt[24];

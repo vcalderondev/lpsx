@@ -52,11 +52,12 @@ slog() { echo "$*" >> "${LOG}/session.log"; }
 export SDL_JOYSTICK_ENHANCED_REPORTS=0
 
 # lumen_parse_launch FILE: sets L_CORE L_CONTENT L_SYSTEM L_TITLE L_PROFILE L_MODE
-# L_DEMO_SECONDS L_GRAPHICS L_OPT_CORE_NAME L_CRT; writes the opt.* pairs to /tmp/lumen-opt.kv
+# L_DEMO_SECONDS L_GRAPHICS L_OPT_CORE_NAME L_CRT L_COVER; writes the opt.* pairs to /tmp/lumen-opt.kv
 # and the ra.* pairs to /tmp/lumen-ra.kv ("key=value" lines). Fails without core/content.
 lumen_parse_launch() {
   L_CORE=""; L_CONTENT=""; L_SYSTEM=""; L_TITLE=""; L_PROFILE=main; L_MODE=normal
   L_DEMO_SECONDS=60; L_GRAPHICS=""; L_OPT_CORE_NAME=""; L_RESUME=0; L_KIND=game; L_CRT=""
+  L_COVER=""
   : > /tmp/lumen-opt.kv; : > /tmp/lumen-ra.kv
   [ -f "$1" ] || return 1
   first="$(sed -n 1p "$1")"
@@ -77,6 +78,7 @@ lumen_parse_launch() {
           resume) L_RESUME=$val ;;
           kind) L_KIND=$val ;;
           crt) L_CRT=$val ;;
+          cover) L_COVER=$val ;;
           opt.*) echo "${key#opt.}=${val}" >> /tmp/lumen-opt.kv ;;
           ra.*) echo "${key#ra.}=${val}" >> /tmp/lumen-ra.kv ;;
         esac
@@ -438,6 +440,10 @@ while true; do
   LUMEN_RA_ENTRYSLOT=""
   [ "${L_RESUME}" = 1 ] && LUMEN_RA_ENTRYSLOT=${LUMEN_RESUME_SLOT}
   export LUMEN_RA_ENTRYSLOT
+  # the game's cover for RetroArch's quick menu (Ozone's Lumen PSX theme reads it)
+  LUMEN_RA_COVER=""
+  [ -n "${L_COVER}" ] && [ -f "${L_COVER}" ] && LUMEN_RA_COVER=${L_COVER}
+  export LUMEN_RA_COVER
   rm -f /tmp/lumen-save-exit; : > /tmp/lumen-t0
   slog "launch: ${L_CONTENT} (system ${L_SYSTEM:-?}, profile ${L_PROFILE}, saves ${L_SAVES:-default}, graphics ${L_GRAPHICS:-default}${L_CRT:+, crt ${L_CRT}}${L_OPT_FILE:+, options ${L_OPT_FILE}}${LUMEN_RA_ENTRYSLOT:+, resume slot ${LUMEN_RA_ENTRYSLOT}})"
   # a truncated copy is the usual reason a game never starts: keep its size in the log

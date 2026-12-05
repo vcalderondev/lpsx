@@ -190,6 +190,14 @@ values and an accent dot for the chosen item, no row icons, and the PlayStation 
 glyphs in the hints. Its fonts and art are installed in `lumen/retroarch/assets/`
 (`scripts/ra-assets.sh`; the theme's art is drawn by `tools/make-ra-theme.py`).
 
+The quick menu shows the game's cover on the right, the same image the shelf shows, from
+any of Lumen's game layouts (`<game>.png`, `cover.png` / `icon.png`, BleemSync's
+`<disc>.png`, `Game.ini` folders): Lumen puts its path in the launch request (`cover=`)
+and `run.sh` hands it to RetroArch as `LUMEN_RA_COVER`. Nothing is copied into RetroArch's
+own thumbnail folders. A game without a cover has no panel. (With RetroArch's state
+screenshots on, `savestate_thumbnail_enable`, off by default on the console, the Save state
+and Load state rows would show the state's screenshot there instead.)
+
 On-screen messages are limited to what answers something the player did or must fix:
 
 | Shown | Not shown |

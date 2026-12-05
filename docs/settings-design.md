@@ -598,6 +598,10 @@ demo_seconds=60                # only meaningful with mode=demo
 crt=soft                       # soft | strong (| soft-quality | strong-quality with crt_shader=quality):
                                # CRT filter on (absent = off; not for apps)
 graphics=original              # original | enhanced                (step 4)
+cover=/media/games/psx/12/Crash Bandicoot.png   # the game's cover, when it has one (not for
+                               # apps): run.sh exports it as LUMEN_RA_COVER, RetroArch's quick
+                               # menu shows it (Ozone's Lumen PSX theme); a path with a line
+                               # break is left out, the request is still written
 opt_core_name=PCSX-ReARMed     # folder/file name of RetroArch's per-core .opt (step 4)
 opt.pcsx_rearmed_neon_enhancement_enable=disabled                     (step 4, 0..n lines)
 ra.video_smooth=false                                                 (step 4, 0..n lines)

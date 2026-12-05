@@ -17,6 +17,9 @@ with an older RetroArch the menu is Ozone's stock dark theme.
   hints, no clock (the console has none), sized like Lumen (x1.5 at 1080p).
   `lumen/retroarch/assets/` holds its fonts and art (`scripts/ra-assets.sh`, art from
   `tools/make-ra-theme.py` in `assets/retroarch/`).
+- RetroArch's quick menu shows the game's cover (the one of the shelf, from any game
+  layout): the launch request carries it (`cover=`), `run.sh` passes it as
+  `LUMEN_RA_COVER`. A game without a cover has no panel.
 - A game starts without RetroArch's messages: no "content loaded" banner, no
   "controller configured", no remap / override / initial disc / patch / refresh-rate lines,
   no FPS or statistics (all set off in `retroarch.cfg`), no BIOS or hack notices from the
