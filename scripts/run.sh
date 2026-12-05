@@ -238,6 +238,9 @@ lumen_build_ra_extra() {
     echo "state_slot = \"${LUMEN_RESUME_SLOT}\"" >> "${LUMEN_RA_EXTRA}"
     echo 'savestate_auto_index = "false"' >> "${LUMEN_RA_EXTRA}"
   fi
+  # a resumed game loads its state as it starts (--entryslot): no "state loaded from
+  # slot 9" over the first frames. That session keeps no save / load state messages.
+  [ "$L_RESUME" = 1 ] && [ "$L_MODE" != demo ] && echo 'notification_show_save_state = "false"' >> "${LUMEN_RA_EXTRA}"
   if [ "$L_MODE" = demo ]; then   # ephemeral: nothing about the demo is kept
     for k in savestate_auto_save savestate_auto_load history_list_enable content_runtime_log \
              content_runtime_log_aggregate sort_savefiles_enable sort_savestates_enable \

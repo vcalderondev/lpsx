@@ -16,7 +16,7 @@
 #
 # Zip layout (unpack at the root of the USB stick, label SONY):
 #   lumen/                      frontend, scripts, data, assets
-#   lumen/retroarch/            RetroArch 1.22 + Lumen's config + joypad profiles
+#   lumen/retroarch/            RetroArch 1.22 + Lumen's config, menu assets + joypad profiles
 #   lumen/cores/                libretro cores
 #   lumen/compositor/           the PSC compositor packages (Wayland 1.26 + Weston)
 #   lumen/logs/                 empty, for the boot payload and Lumen
@@ -70,6 +70,8 @@ grep -l '^input_menu_toggle_btn' "$L/retroarch/autoconfig/udev/"*.cfg 2>/dev/nul
 done
 rm -rf "$T"
 cp psc/retroarch.cfg "$L/retroarch/retroarch.cfg"
+# the menu in Lumen's look: Ozone's Lumen PSX theme art, Outfit, the button glyphs
+sh scripts/ra-assets.sh "$L/retroarch/assets"
 sed -n 's/^retroarch=//p' "$PF/versions.txt" | head -1 > "$L/retroarch/VERSION"
 [ -s "$L/retroarch/VERSION" ] || echo "RetroArch 1.22" > "$L/retroarch/VERSION"
 cp "$PF"/*_libretro.so "$L/cores/"

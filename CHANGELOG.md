@@ -5,6 +5,26 @@ Each release zip also lists the psc-platform components it ships (`lumen/VERSION
 
 ## [Unreleased]
 
+RetroArch's in-game menu in Lumen's look, and games that start without RetroArch's
+messages. Checked in psc-sim (RetroArch 1.22.2 with psc-platform's patches, a demo core);
+not yet on a console. Needs psc-platform's Ozone "Lumen PSX" theme (retroarch patch 0005):
+with an older RetroArch the menu is Ozone's stock dark theme.
+
+### Changed
+- RetroArch's menu (Start + Select in a game) is Ozone with the Lumen PSX colour theme
+  instead of RGUI: Outfit, flat navy-black at 90 % over the game, a white focus ring,
+  Lumen's switches and accent dot, no row icons, the PlayStation button glyphs in the
+  hints, no clock (the console has none), sized like Lumen (x1.5 at 1080p).
+  `lumen/retroarch/assets/` holds its fonts and art (`scripts/ra-assets.sh`, art from
+  `tools/make-ra-theme.py` in `assets/retroarch/`).
+- A game starts without RetroArch's messages: no "content loaded" banner, no
+  "controller configured", no remap / override / initial disc / patch / refresh-rate lines,
+  no FPS or statistics (all set off in `retroarch.cfg`), no BIOS or hack notices from the
+  PlayStation core (`pcsx_rearmed_display_info=disabled` in both graphics presets of
+  `systems/psx.ini`), and no "state loaded" over a game resumed after Save and exit
+  (`run.sh`; that session shows no state messages). Kept: states saved or loaded from the
+  menu, disc changes, screenshots, fast forward, cheats, and a pad RetroArch cannot map.
+
 ## [0.27.0] - 2026-12-04
 
 Booting from the rear micro-USB port, installed from Settings. Checked on a console.
