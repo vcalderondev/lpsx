@@ -28,6 +28,21 @@ with an older RetroArch the menu is Ozone's stock dark theme.
   (`run.sh`; that session shows no state messages). Kept: states saved or loaded from the
   menu, disc changes, screenshots, fast forward, cheats, and a pad RetroArch cannot map.
 
+### Fixed
+- A single boot without a picture no longer turns the PSC compositor (Weston 16) and SDL3
+  off for good: it takes two in a row (`compositor/.strikes-<version>`, cleared by the
+  first frame), and the log says it tries once more. One crash after a long suspend had
+  left a console on Sony's Weston 1.11 with SDL 2.0.4 from then on: a slow dashboard (the
+  frame waited 15 to 90 ms on the swap, up to 1.3 s), a DualSense with Cross / Triangle and
+  L1 / L2 swapped, and games at 720p.
+- A DualSense that SDL has no profile for (SDL 2.0.4, on Sony's Weston) is read with its
+  own button numbers (psc-platform's `hid-dualsense`: Cross, Circle, Triangle, Square, L1,
+  R1, L2, R2, Create, Options, PS) instead of the PlayStation Classic pad's; its PS button
+  goes back to the games.
+- RetroArch on the KMS context (Sony's Weston) runs at 1920x1080 when the dashboard does,
+  instead of switching the TV to 720p, with a RetroArch that has psc-platform's 1080p
+  fallback mode (v2.10.0); an older one keeps 720p.
+
 ## [0.27.0] - 2026-12-04
 
 Booting from the rear micro-USB port, installed from Settings. Checked on a console.
