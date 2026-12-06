@@ -2591,9 +2591,34 @@ static void in_open(int index)
 }
 
 /* Raw button layout of the PlayStation Classic pad (and most PS-style pads):
- * 0 triangle, 1 circle, 2 cross, 3 square, 4 L2, 5 R2, 6 L1, 7 R1, 8 select, 9 start */
-static int in_raw_button(int b)
+ * 0 triangle, 1 circle, 2 cross, 3 square, 4 L2, 5 R2, 6 L1, 7 R1, 8 select, 9 start.
+ * A DualSense is raw only when SDL has no profile for it (SDL 2.0.4, on Sony's Weston):
+ * psc-platform's hid-dualsense gives it hid-playstation's codes, which SDL numbers in code
+ * order: 0 cross, 1 circle, 2 triangle, 3 square, 4 L1, 5 R1, 6 L2, 7 R2, 8 create,
+ * 9 options, 10 PS (the Classic's layout there swapped Cross / Triangle and L1 / L2). */
+static int in_style_of(SDL_JoystickID id)
 {
+   int i;
+   for (i = 0; i < in_nstyle; i++) if (in_style_id[i] == id) return in_style[i];
+   return PAD_PS;
+}
+static int in_raw_button(int b, int style)
+{
+   if (style == PAD_DS5)
+      switch (b)
+      {
+      case 0: return IN_PLAY;
+      case 1: return IN_BACK;
+      case 2: return IN_OPTIONS;
+      case 3: return IN_SQUARE;
+      case 4: return IN_L1;
+      case 5: return IN_R1;
+      case 6: return IN_L2;
+      case 7: return IN_R2;
+      case 8: return IN_SELECT;
+      case 9: return IN_START;
+      default: return -1;
+      }
    switch (b)
    {
    case 0: return IN_OPTIONS;
@@ -2669,7 +2694,14 @@ static void in_event(const SDL_Event *e)
    case SDL_JOYBUTTONDOWN: case SDL_JOYBUTTONUP:
       if (e->type == SDL_JOYBUTTONDOWN) pad_style_use(e->jbutton.which);
       if (!in_is_ctrl(e->jbutton.which))
-         in_set(in_raw_button(e->jbutton.button), e->type == SDL_JOYBUTTONDOWN);
+      {
+         const int style = in_style_of(e->jbutton.which);
+         if (style == PAD_DS5 && e->jbutton.button == 10)
+         {  /* PS: back to the games, as SDL_CONTROLLER_BUTTON_GUIDE */
+            if (e->type == SDL_JOYBUTTONDOWN) { g_home_pump = 12; in_last_activity = now_s(); }
+         }
+         else in_set(in_raw_button(e->jbutton.button, style), e->type == SDL_JOYBUTTONDOWN);
+      }
       break;
    case SDL_JOYAXISMOTION:
       if (!in_is_ctrl(e->jaxis.which)) in_axis(e->jaxis.axis, e->jaxis.value);
