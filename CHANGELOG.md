@@ -5,10 +5,15 @@ Each release zip also lists the psc-platform components it ships (`lumen/VERSION
 
 ## [Unreleased]
 
-RetroArch's in-game menu in Lumen's look, and games that start without RetroArch's
-messages. Checked in psc-sim (RetroArch 1.22.2 with psc-platform's patches, a demo core);
-not yet on a console. Needs psc-platform's Ozone "Lumen PSX" theme (retroarch patch 0005):
-with an older RetroArch the menu is Ozone's stock dark theme.
+## [0.28.0] - 2026-12-06
+
+RetroArch's in-game menu in Lumen's look, games that start without RetroArch's messages,
+and a console that no longer stays on Sony's compositor after one failed boot. The menu
+was checked in psc-sim (RetroArch 1.22.2 with psc-platform's patches, a demo core). On a
+console, the new boot.sh brought the compositor back (DualSense, speed and RetroArch at
+1080p as they should be); the raw DualSense layout and 1080p on the KMS context are not yet
+checked on one.
+Platform: psc-platform v2.10.0 (Ozone's Lumen PSX theme, 1080p in RetroArch's KMS fallback).
 
 ### Changed
 - RetroArch's menu (Start + Select in a game) is Ozone with the Lumen PSX colour theme
