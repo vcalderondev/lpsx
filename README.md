@@ -18,7 +18,10 @@ made by [Víctor Calderón](https://vcalderon.dev/)
   cartridge goes into it, and it fades out
 - per-game background image (`games/<n>/background.jpg|png`) at ~30 % opacity,
   crossfaded and decoded on a worker thread so browsing never stutters
-- launches games in RetroArch and comes back to the same game afterwards
+- launches games in RetroArch and comes back to the same game afterwards; a game starts
+  without RetroArch's banners or debug lines, and RetroArch's in-game menu (Select + Start)
+  wears Lumen's look: Outfit, flat navy-black, a white focus ring, Lumen's switches and the
+  PlayStation button glyphs (Ozone's "Lumen PSX" theme from psc-platform)
 - small: a single <!-- lumen-size -->~453 KB<!-- /lumen-size --> binary; only covers near
   the selection stay in memory
 - translated UI: English (default), Spanish, Portuguese, French, German, Italian
@@ -119,7 +122,10 @@ USB layout:
 /lumen/kernel/                optional: BOOTIMG1-lumen-otg.img, the rear-boot patch
 /lumen/compositor/            Wayland + Weston 16 (and SDL3, network) packages, unpacked
                               to RAM at boot
-/lumen/retroarch/             RetroArch 1.22, its config and joypad profiles
+/lumen/retroarch/             RetroArch 1.22, its config (psc/retroarch.cfg) and joypad
+                              profiles; assets/: its menu in Lumen's look (ozone/: Outfit and
+                              the theme's art, xmb/monochrome/png/: the button glyphs;
+                              scripts/ra-assets.sh)
 /lumen/lumen.conf             optional: RETROARCH=..., LUMEN_MAIN_SAVES/STATES,
                               LUMEN_CORE_OPT_DIR, run_retroarch() override
 /lumen/gamecontrollerdb.txt   controller mappings
@@ -172,6 +178,36 @@ the Spanish key set and keeps its placeholders.
 (`auto`, an ALSA card id or `bt_<address>`), `update_auto` (`0`/`1`), `update_last`, `sdl`
 (`stock` turns SDL3 off), `welcome_hide`, `language_asked`, `version`.
 It is written atomically (temporary file + rename) and only when something changed.
+
+## RetroArch in game
+
+Start + Select in a game opens RetroArch's menu (quick menu: resume, save states, disc,
+core options, controls, quit). It is RetroArch's Ozone menu with the **Lumen PSX** colour
+theme that psc-platform adds to it, set up by `psc/retroarch.cfg`: flat navy-black at 90 %
+over the paused game, Outfit (title 34, rows 21, descriptions and hints 17 px at 720p,
+x1.5 at 1080p), a white focus ring around the selected row, Lumen's switch for on / off
+values and an accent dot for the chosen item, no row icons, and the PlayStation button
+glyphs in the hints. Its fonts and art are installed in `lumen/retroarch/assets/`
+(`scripts/ra-assets.sh`; the theme's art is drawn by `tools/make-ra-theme.py`).
+
+The quick menu shows the game's cover on the right, the same image the shelf shows, from
+any of Lumen's game layouts (`<game>.png`, `cover.png` / `icon.png`, BleemSync's
+`<disc>.png`, `Game.ini` folders): Lumen puts its path in the launch request (`cover=`)
+and `run.sh` hands it to RetroArch as `LUMEN_RA_COVER`. Nothing is copied into RetroArch's
+own thumbnail folders. A game without a cover has no panel. (With RetroArch's state
+screenshots on, `savestate_thumbnail_enable`, off by default on the console, the Save state
+and Load state rows would show the state's screenshot there instead.)
+
+On-screen messages are limited to what answers something the player did or must fix:
+
+| Shown | Not shown |
+|---|---|
+| a state saved or loaded from the menu | the "content loaded" banner when a game starts |
+| a disc ejected, inserted or changed | "controller configured in port N" |
+| a screenshot taken, fast forward | remap / override / initial disc / patch / refresh-rate lines |
+| cheats applied | FPS, frame count, memory and statistics |
+| a pad RetroArch cannot map | the PlayStation core's BIOS and hack notices (`pcsx_rearmed_display_info`, set by `systems/psx.ini`) |
+| | the state loaded when a game resumes after **Save and exit** (`run.sh`) |
 
 ## Enhanced graphics
 
@@ -326,12 +362,14 @@ scripts/boot.sh, run.sh       boot entry, session loop
 scripts/power.sh, net.sh,     power button, connections, kernel restore,
   kernel.sh, package.sh       release packaging
 scripts/update.sh             installs a staged system update (run by boot.sh from RAM)
+scripts/ra-assets.sh          RetroArch's menu assets (fonts, the Lumen PSX theme's art, glyphs)
 tests/run.sh                  host unit tests, no console needed (tests/test_module.c: the module core)
 dist/                         data files installed next to the binary (lang, systems,
                               shaders, themes, controller mappings)
 third_party/                  SDL_image 2.0.1 / SDL_ttf 2.0.14 headers (zlib licence), stb_vorbis
 tools/install.sh              USB installer
 tools/check-lang.sh           checks the translation files against es.lang
+tools/make-ra-theme.py        draws the RetroArch menu theme's art (assets/retroarch/)
 ```
 
 ## Releases and license

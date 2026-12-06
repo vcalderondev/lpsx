@@ -5,6 +5,49 @@ Each release zip also lists the psc-platform components it ships (`lumen/VERSION
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-06
+
+RetroArch's in-game menu in Lumen's look, games that start without RetroArch's messages,
+and a console that no longer stays on Sony's compositor after one failed boot. The menu
+was checked in psc-sim (RetroArch 1.22.2 with psc-platform's patches, a demo core). On a
+console, the new boot.sh brought the compositor back (DualSense, speed and RetroArch at
+1080p as they should be); the raw DualSense layout and 1080p on the KMS context are not yet
+checked on one.
+Platform: psc-platform v2.10.0 (Ozone's Lumen PSX theme, 1080p in RetroArch's KMS fallback).
+
+### Changed
+- RetroArch's menu (Start + Select in a game) is Ozone with the Lumen PSX colour theme
+  instead of RGUI: Outfit, flat navy-black at 90 % over the game, a white focus ring,
+  Lumen's switches and accent dot, no row icons, the PlayStation button glyphs in the
+  hints, no clock (the console has none), sized like Lumen (x1.5 at 1080p).
+  `lumen/retroarch/assets/` holds its fonts and art (`scripts/ra-assets.sh`, art from
+  `tools/make-ra-theme.py` in `assets/retroarch/`).
+- RetroArch's quick menu shows the game's cover (the one of the shelf, from any game
+  layout): the launch request carries it (`cover=`), `run.sh` passes it as
+  `LUMEN_RA_COVER`. A game without a cover has no panel.
+- A game starts without RetroArch's messages: no "content loaded" banner, no
+  "controller configured", no remap / override / initial disc / patch / refresh-rate lines,
+  no FPS or statistics (all set off in `retroarch.cfg`), no BIOS or hack notices from the
+  PlayStation core (`pcsx_rearmed_display_info=disabled` in both graphics presets of
+  `systems/psx.ini`), and no "state loaded" over a game resumed after Save and exit
+  (`run.sh`; that session shows no state messages). Kept: states saved or loaded from the
+  menu, disc changes, screenshots, fast forward, cheats, and a pad RetroArch cannot map.
+
+### Fixed
+- A single boot without a picture no longer turns the PSC compositor (Weston 16) and SDL3
+  off for good: it takes two in a row (`compositor/.strikes-<version>`, cleared by the
+  first frame), and the log says it tries once more. One crash after a long suspend had
+  left a console on Sony's Weston 1.11 with SDL 2.0.4 from then on: a slow dashboard (the
+  frame waited 15 to 90 ms on the swap, up to 1.3 s), a DualSense with Cross / Triangle and
+  L1 / L2 swapped, and games at 720p.
+- A DualSense that SDL has no profile for (SDL 2.0.4, on Sony's Weston) is read with its
+  own button numbers (psc-platform's `hid-dualsense`: Cross, Circle, Triangle, Square, L1,
+  R1, L2, R2, Create, Options, PS) instead of the PlayStation Classic pad's; its PS button
+  goes back to the games.
+- RetroArch on the KMS context (Sony's Weston) runs at 1920x1080 when the dashboard does,
+  instead of switching the TV to 720p, with a RetroArch that has psc-platform's 1080p
+  fallback mode (v2.10.0); an older one keeps 720p.
+
 ## [0.27.0] - 2026-12-04
 
 Booting from the rear micro-USB port, installed from Settings. Checked on a console.

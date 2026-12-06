@@ -132,15 +132,16 @@ LUMEN_WESTON=""
 PW_VER=""; PW_ON=""; PW_SAMPLER=""
 # Guard: <home>/compositor/.trying holds the version being tried and is removed once the
 # frontend has presented frames. Still there at boot = that attempt never showed a
-# picture (crash, black screen, power-off): it becomes .failed-<version> and that
-# version is skipped from then on (the installer clears it, or delete it by hand).
+# picture (crash, black screen, power-off): a strike in .strikes-<version>; at the second
+# in a row it becomes .failed-<version> and that version is skipped from then on (the
+# installer clears it, or delete it by hand). A picture clears the strikes.
 PW_MARK="${LUMEN_HOME}/compositor/.trying"
 # SDL3 (psc-platform's psc-sdl3.tar.gz: SDL3 + sdl2-compat, the SDL2 API on SDL3) goes in
 # the same overlay as the compositor, so it only runs on Weston 16 (SDL3 needs
 # xdg_wm_base; Sony's Weston 1.11 keeps SDL 2.0.4). Its own guard: .trying-sdl3 is set
 # once Weston is up and cleared with the compositor's when Lumen has presented frames.
-# Still there at boot = Lumen never showed a picture with SDL3: it becomes .failed-sdl3,
-# SDL 2.0.4 from then on, and the compositor is not blamed. sdl=stock in settings.ini
+# Still there at boot = Lumen never showed a picture with SDL3: a strike, and at the
+# second in a row .failed-sdl3, SDL 2.0.4 from then on; the compositor is not blamed. sdl=stock in settings.ini
 # turns it off by hand.
 SDL_PKG="${LUMEN_HOME}/compositor/psc-sdl3.tar.gz"
 SDL_MARK="${LUMEN_HOME}/compositor/.trying-sdl3"
@@ -277,16 +278,36 @@ psc_weston_ready() {  # socket up, process alive, an output mode set
     grep -aqE '^ +[0-9]+x[0-9]+@[0-9.]+.*, current' "${LOG}/weston-psc.log"
 }
 
+# strike FILE: one more attempt in a row that showed no picture, counted in FILE; 0 = the
+# second one. A single failure is not enough to give up: one crash (a resume, a power cut
+# at the wrong moment) used to turn Weston 16 and SDL3 off for good, and with them the
+# speed, the DualSense layout and RetroArch at 1080p. The count goes on a picture.
+strike() {
+  n=$(cat "$1" 2>/dev/null | tr -dc 0-9); n=$(( ${n:-0} + 1 ))
+  echo "${n}" > "$1"; sync
+  [ "${n}" -ge 2 ]
+}
 if [ -f "${SDL_MARK}" ]; then   # Weston came up but Lumen showed no picture with SDL3
-  mv -f "${SDL_MARK}" "${SDL_FAILED}"; rm -f "${PW_MARK}"; sync
-  echo "sdl3: the last boot with it showed no picture: SDL 2.0.4 from now on (delete compositor/.failed-sdl3 to retry)"
+  rm -f "${SDL_MARK}" "${PW_MARK}"
+  if strike "${LUMEN_HOME}/compositor/.strikes-sdl3"; then
+    mv -f "${LUMEN_HOME}/compositor/.strikes-sdl3" "${SDL_FAILED}"
+    echo "sdl3: two boots in a row with it showed no picture: SDL 2.0.4 from now on (delete compositor/.failed-sdl3 to retry)"
+  else
+    echo "sdl3: the last boot with it showed no picture: trying it once more"
+  fi
+  sync
 fi
 if [ "${COMPOSITOR}" != stock ]; then
   if [ -f "${PW_MARK}" ]; then   # the last attempt never showed a picture
     v=$(head -1 "${PW_MARK}" | tr -dc 0-9)
-    [ -n "${v}" ] && mv -f "${PW_MARK}" "${LUMEN_HOME}/compositor/.failed-${v}" &&
-      echo "psc compositor ${v}: the last attempt showed no picture, skipped from now on"
-    rm -f "${PW_MARK}"; sync
+    rm -f "${PW_MARK}"
+    if [ -n "${v}" ] && strike "${LUMEN_HOME}/compositor/.strikes-${v}"; then
+      mv -f "${LUMEN_HOME}/compositor/.strikes-${v}" "${LUMEN_HOME}/compositor/.failed-${v}"
+      echo "psc compositor ${v}: two attempts in a row showed no picture, skipped from now on (delete compositor/.failed-${v} to retry)"
+    elif [ -n "${v}" ]; then
+      echo "psc compositor ${v}: the last attempt showed no picture, trying it once more"
+    fi
+    sync
   fi
   for v in 16; do
     [ -n "${STARTED}" ] && break
@@ -399,7 +420,7 @@ if [ -f /tmp/lumen-splash.sh ] || pidof sdl_display >/dev/null 2>&1; then
 fi
 if [ -f "${PW_MARK}" ]; then
   ( i=0; while [ $i -lt 120 ]; do
-      [ -f /tmp/lumen-presented ] && { rm -f "${PW_MARK}" "${SDL_MARK}"; sync; echo "psc compositor: first frame presented${SDL_IN:+ (SDL3)}"; exit 0; }
+      [ -f /tmp/lumen-presented ] && { rm -f "${PW_MARK}" "${SDL_MARK}" "${LUMEN_HOME}"/compositor/.strikes-*; sync; echo "psc compositor: first frame presented${SDL_IN:+ (SDL3)}"; exit 0; }
       sleep 1; i=$((i + 1)); done ) &
 fi
 echo "starting the frontend: $(cut -d' ' -f1 /proc/uptime) s since power-on"
