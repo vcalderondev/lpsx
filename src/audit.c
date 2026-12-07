@@ -19,6 +19,7 @@
 #include "lumen.h"
 #include "audit.h"
 #include "i18n.h"
+#include "settings.h"
 #include "music.h"
 #include "panel.h"
 #include "theme.h"
@@ -48,7 +49,7 @@ static const char *const k_key[K_COUNT] = {
 };
 
 typedef struct { int kind, sysi; char sys[48], name[128], file[200], dir[600]; } issue_t;
-typedef struct { char id[32], name[48], layout[8], paths[512], ports[512], exts[128], core[128]; int order; } asys_t;
+typedef struct { char id[32], name[48], layout[8], paths[512], ports[512], exts[128], core[128], runner[16], engine[32]; int order; } asys_t;
 
 /* ---- worker state: written by the worker while s_running, read by the UI after ---- */
 static issue_t s_iss[MAX_ISS];
@@ -485,6 +486,8 @@ static int systems_load(void)
          else if (!strcmp(sec, "library") && !strcmp(k, "ports")) snprintf(sy->ports, sizeof(sy->ports), "%s", v);
          else if (!strcmp(sec, "library") && !strcmp(k, "extensions")) snprintf(sy->exts, sizeof(sy->exts), "%s", v);
          else if (!strcmp(sec, "launch") && !strcmp(k, "core")) snprintf(sy->core, sizeof(sy->core), "%s", v);
+         else if (!strcmp(sec, "launch") && !strcmp(k, "runner")) snprintf(sy->runner, sizeof(sy->runner), "%s", v);
+         else if (!strcmp(sec, "launch") && !strcmp(k, "engine")) snprintf(sy->engine, sizeof(sy->engine), "%s", v);
       }
       fclose(f);
       if (!sy->id[0]) snprintf(sy->id, sizeof(sy->id), "%.*s", (int)(l - 4 < 31 ? l - 4 : 31), e->d_name);
@@ -535,7 +538,17 @@ static int worker_main(void *arg)
          else audit_files(sy, tok);
       }
       /* games without the core they start with (not asked of a system with no games) */
-      if (s_games > before && strcmp(sy->layout, "apps"))
+      if (s_games > before && strcmp(sy->layout, "apps") && settings_runs_native(sy->id, sy->runner[0] ? sy->runner : "retroarch", sy->core, sy->engine[0] != 0))
+      {  /* a native system: lumen-play and its engine, <home>/engines/lpsx-<engine>.so */
+         char eng[64], dir[300];
+         snprintf(eng, sizeof(eng), "lpsx-%s.so", sy->engine[0] ? sy->engine : sy->id);
+         snprintf(dir, sizeof(dir), "%s/engines", g_home);
+         snprintf(p, sizeof(p), "%s/%s", dir, eng);
+         if (stat(p, &st) != 0) issue(K_NOCORE, sy, sy->name, eng, dir);
+         snprintf(p, sizeof(p), "%s/lumen-play", g_home);
+         if (stat(p, &st) != 0) issue(K_NOCORE, sy, sy->name, "lumen-play", g_home);
+      }
+      else if (s_games > before && strcmp(sy->layout, "apps"))
       {
          snprintf(p, sizeof(p), "%s/%s", g_core_dir, sy->core);
          if (!sy->core[0] || stat(p, &st) != 0) issue(K_NOCORE, sy, sy->name, sy->core[0] ? sy->core : "core =", g_core_dir);

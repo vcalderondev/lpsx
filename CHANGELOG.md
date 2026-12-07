@@ -5,6 +5,46 @@ Each release zip also lists the psc-platform components it ships (`lumen/VERSION
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-07
+
+Lumen's own emulators start, gradually: the NES can run in lumen-play, Lumen's game
+runner, with Lumen's NES emulator (lpsx-nes) instead of RetroArch, as a beta chosen in the
+settings. RetroArch stays the default. Checked in psc-sim (the settings page, both
+launches, the NES launch animation, the pause screen and its timeline) and on a console
+(Super Mario Bros.: 3.3 ms of emulation and 4.2 ms of work a frame, of 16.7 ms; no late
+frame in 20 s). Select + Start for the pause screen was checked in lumen-play on a Mac,
+not yet on a console.
+Platform: psc-platform v2.10.0 (unchanged); lumen-play v0.1.0 and lpsx-nes v0.1.0
+(`native.lock`).
+
+### Added
+- Settings → Library → Emulators: for each system that has both a RetroArch core and an
+  emulator of Lumen's own, RetroArch or Lumen (beta), from the next game
+  (`emulator.<id>` in `settings.ini`). Only the NES has both for now.
+- `[launch] engine` in a system's declaration (docs/systems.md): Lumen's emulator for that
+  system, `<home>/engines/lpsx-<engine>.so`, run by `lumen/lumen-play`. Beside a core it
+  makes the system's emulator a choice; `runner = native` without a core makes it the only one.
+- The pause screen of a game in Lumen's emulator (OPEN or PS): the game as a tile, a
+  timeline of the last minutes with a picture a second to go back to, and continue, save
+  a state, reset, save and exit, quit (`lumen --dialog play`, `src/playdialog.c`).
+  Select + Start opens it too, for controllers without a PS button (the stock controller).
+- The release zip and `tools/install.sh` carry `lumen/lumen-play` and `lumen/engines/`
+  (built in their own repositories, lumen-play and lpsx-nes). `native.lock` pins the tags
+  the release workflow builds, as `platform.lock` pins psc-platform.
+
+### Changed
+- The drawing code every Lumen screen shares (2D programs, text, shapes, cards, tiles,
+  fonts, glyphs) moved from `src/main.c` to `src/render.c`, so the pause screen draws with it.
+- The launch line in `lumen.log` names the emulator (RetroArch or lumen-play).
+
+### Performance (lpsx-nes on the console, Super Mario Bros., 900 frames headless)
+- 14.4 ms a frame for the first version of the emulator, 3.3 ms now (4.4x): the picture
+  and the sound catch up with the processor only when something can see them, whole tiles
+  are drawn eight pixels at a time with NEON, the sound skips the stretches where it does
+  not change.
+- On screen, lumen-play paces frames with a timer under the console's Wayland compositor:
+  its vsync missed a refresh 15 to 37 times in 20 s (26 ms frames), the timer none.
+
 ## [0.28.0] - 2026-12-06
 
 RetroArch's in-game menu in Lumen's look, games that start without RetroArch's messages,

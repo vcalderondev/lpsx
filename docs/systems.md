@@ -29,6 +29,13 @@ ports      = /media/games/psx-native   ; native ports of this system's games (be
 
 [launch]
 core = pcsx_rearmed_libretro.so ; <home>/cores/<core>
+; engine = nes                  ; Lumen's own emulator for this system, <home>/engines/lpsx-<engine>.so,
+                                ; run by lumen-play. With a core as well, the system has two
+                                ; emulators: Settings > Library > Emulators picks one
+                                ; (emulator.<id> = retroarch | lumen in settings.ini)
+; runner = retroarch            ; the emulator without a setting: retroarch (default) or native.
+                                ; runner = native and no core: Lumen's emulator only, with no
+                                ; RetroArch to fall back to (engine defaults to the id)
 
 [media]
 kind   = disc                   ; disc | cartridge | arcade | card: the badge on the tile
@@ -151,11 +158,11 @@ seconds = 0        ; per-system demo length override; 0 = settings "demo_seconds
 ```
 
 Shipped: `psx`, `psxstock` and `arcade` allow demos; every other system has `allowed = 0`.
-A system also needs a `[launch] core` to be picked.
+A system also needs a `[launch] core` (or `runner = native`) to be picked.
 
 Unknown keys are ignored, so declarations stay forward-compatible. Every value
 has a default; a minimal declaration only needs `[system] id/name`,
-`[library]` and `[launch] core`.
+`[library]` and `[launch] core` (or `runner = native`).
 
 ## The launch
 

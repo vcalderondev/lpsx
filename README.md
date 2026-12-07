@@ -22,7 +22,12 @@ made by [Víctor Calderón](https://vcalderon.dev/)
   without RetroArch's banners or debug lines, and RetroArch's in-game menu (Select + Start)
   wears Lumen's look: Outfit, flat navy-black, a white focus ring, Lumen's switches and the
   PlayStation button glyphs (Ozone's "Lumen PSX" theme from psc-platform)
-- small: a single <!-- lumen-size -->~453 KB<!-- /lumen-size --> binary; only covers near
+- Lumen's own emulators (beta): a system that has one besides its RetroArch core (NES) can
+  run its games in lumen-play instead, chosen system by system in Settings → Library →
+  Emulators (RetroArch stays the default). In such a game, OPEN or PS brings Lumen's own
+  pause screen: the game as a tile, a timeline of the last minutes to go back to (one
+  picture a second), continue, save a state, reset, save and exit, quit
+- small: a single <!-- lumen-size -->~465 KB<!-- /lumen-size --> binary; only covers near
   the selection stay in memory
 - translated UI: English (default), Spanish, Portuguese, French, German, Italian
 - game menu on Start: favourites (shown as their own row) and folders (a tile at the start of
@@ -136,6 +141,8 @@ USB layout:
                               installs that keep icons/, fonts/ and systems/<id>/ art
                               directly under /lumen still work (fallback)
 /lumen/cores/*.so             libretro cores (PlayStation: pcsx_rearmed_libretro.so)
+/lumen/lumen-play             Lumen's game runner for its own emulators (built in lumen-play)
+/lumen/engines/lpsx-<id>.so   Lumen's own emulators (NES: lpsx-nes.so, built in lpsx-nes)
 /lumen/shaders/               CRT filter presets for RetroArch
 /lumen/themes/<id>/           themes (docs/themes.md)
 /lumen/state.txt, logs/       last selection, logs (lumen.log and buttons.log are fsync'ed
@@ -172,6 +179,7 @@ the Spanish key set and keeps its placeholders.
 `settings.ini` holds one `key=value` per line; unknown keys are kept. Keys:
 `language`, `profile`, `screensaver_minutes` (0 = off), `demo_enabled`, `demo_seconds`,
 `attract_demo_delay`, `graphics.<system id>` (`original` / `enhanced` / `native`),
+`emulator.<system id>` (`retroarch` / `lumen`; default: the system's `[launch] runner`),
 `show_stock_games` (`0`/`1`), `music`, `music_volume`, `ui_sounds`, `display`, `theme`,
 `crt` (`off` / `soft` / `strong`), `crt_shader` (`fast`, the default, / `quality`),
 `crt_pass` (`pixel`, the default, / `mesh`), `wifi`, `bluetooth`, `net_time`, `audio_out`
@@ -286,6 +294,7 @@ Screensaver page starts the scene at once.
 | Start | game menu (favourites, folders) |
 | Select + Start | leave Lumen (opens the stock Sony menu) |
 | PS / Home | back to the games (closes what is open); in a game, the same as the console's OPEN button |
+| Select + Start, in a game of Lumen's emulator | the same as OPEN: its pause screen (for controllers without a PS button) |
 
 Inside the settings panel: D-pad moves and changes values (left/right), Cross
 selects, Circle or Square goes back (closes the panel on the first page), Triangle
@@ -310,7 +319,8 @@ sounds; sub-page **Audio output**: HDMI, a USB audio card or paired Bluetooth he
 the sound moves to the chosen output at once, and to a Bluetooth headset whenever it connects),
 **Network** (Wi-Fi and its networks, USB Ethernet), **Bluetooth** (paired devices, add a
 device), **Library** (built-in games Hidden / Visible, rescanned live; library check; USB
-transfer), **Modules** (switch Wi-Fi, network cable and Bluetooth on or off, each with a
+transfer; sub-page **Emulators**: RetroArch or Lumen (beta) for each system that has both,
+from the next game), **Modules** (switch Wi-Fi, network cable and Bluetooth on or off, each with a
 short description; Network and Bluetooth leave the rail while their modules are off, see
 [docs/modules.md](docs/modules.md)) and **System** (sub-pages **Language**, applied live, **System update**, **Date
 and time** and **About**: version, games, systems, profiles, free space on the USB; the
@@ -339,6 +349,8 @@ src/main.c, src/gl.h          frontend (src/lumen.h: shared data model and rende
 src/ui.c, src/image.c         UI kit, image helpers
 src/i18n.c, src/settings.c    translation layer, settings store
 src/panel.c                   settings panel, on-screen keyboard, confirm dialog, toast
+src/render.c                  render kit: 2D programs, text, shapes, cards, tiles, fonts, glyphs
+src/playdialog.c              pause screen of a game in Lumen's own emulator (lumen --dialog play)
 src/profiles.c, src/stats.c   profiles (separate memory cards and save states), play statistics
 src/launch.c                  launch request v2 writer
 src/attract.c                 screensaver / attract scene, demo picker

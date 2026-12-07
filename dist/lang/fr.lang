@@ -95,6 +95,11 @@ gfx.native = Native
 gfx.note = « Amélioré » augmente la résolution ou lisse l'image ; certains jeux peuvent ralentir.
 gfx.note_native = « Amélioré » augmente la résolution ou lisse l'image, « Native » utilise la résolution de l'écran ; certains jeux peuvent ralentir.
 gfx.none = Aucun système ne propose de graphismes améliorés
+section.emulators = Émulateurs
+emu.retroarch = RetroArch
+emu.lumen = Lumen (bêta)
+emu.note = L'émulateur de Lumen est en bêta, avec l'écran de pause et la frise de Lumen. S'applique dès le prochain jeu.
+emu.none = Aucun système ne propose encore l'émulateur de Lumen
 
 # bibliothèque
 lib.stock = Jeux intégrés
@@ -601,6 +606,8 @@ desc.update_install = Redémarre et installe la version téléchargée. Sauvegar
 desc.update_auto = Vérifie une fois par jour en ligne et prévient s’il y a du nouveau. N’installe jamais seul.
 desc.page_theme = Choisissez et appliquez le thème du menu.
 desc.page_graphics = Graphismes d’origine ou améliorés pour chaque système.
+desc.page_emulators = Choisissez, système par système, entre RetroArch et l'émulateur de Lumen.
+desc.emu = Avec quel émulateur démarrent les jeux de ce système.
 desc.page_screensaver = Quand l’économiseur démarre, et ses démos.
 desc.page_audio_out = Où sort le son : HDMI, USB ou Bluetooth.
 desc.page_language = La langue des menus.
@@ -665,5 +672,17 @@ group.pairing = Association
 group.general = Général
 group.software = Logiciel
 group.power = Alimentation
+group.emulation = Émulation
 desc.net_cable = Un adaptateur Ethernet USB et un câble réseau.
 desc.net_ip = L’adresse de la console sur votre réseau.
+
+# in-game pause screen of native games (lumen --dialog play)
+play.save_state = Sauvegarder l'état
+play.load_state = Charger l'état
+play.restart = Recommencer le jeu
+play.resume_from = Reprendre à {t}
+play.now = Maintenant
+play.timeline = Chronologie
+play.scrub = Remonter le temps
+play.played = Joué {t}
+play.empty = La chronologie se remplit pendant que vous jouez

@@ -79,6 +79,9 @@ suspend)
   if pidof retroarch >/dev/null 2>&1; then
     killall -s TERM retroarch 2>/dev/null; wait_gone retroarch 80; killall -s KILL retroarch 2>/dev/null
   fi
+  if pidof lumen-play >/dev/null 2>&1; then   # a native game: save RAM is written on SIGTERM
+    killall -s TERM lumen-play 2>/dev/null; wait_gone lumen-play 80; killall -s KILL lumen-play 2>/dev/null
+  fi
   killall -s TERM lumen 2>/dev/null; wait_gone lumen 30; killall -s KILL lumen 2>/dev/null
   say "suspend: game and frontend closed, stopping the compositor"
   killall -s TERM weston 2>/dev/null; wait_gone weston 30; killall -s KILL weston 2>/dev/null

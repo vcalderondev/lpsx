@@ -1,5 +1,5 @@
 /* Lumen version, shown on the About page of the settings panel. */
 #ifndef LUMEN_VERSION_H
 #define LUMEN_VERSION_H
-#define LUMEN_VERSION "0.28.0"
+#define LUMEN_VERSION "0.29.0"
 #endif

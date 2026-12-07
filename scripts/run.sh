@@ -30,6 +30,11 @@
 # /tmp/lumen-save-exit is left; after RetroArch exits the content is recorded in
 # $LUMEN_HOME/profiles/<profile>/resume.tsv ("<content>\t<epoch>"), so the frontend asks
 # "continue?" next time (launch request resume=1 -> --entryslot).
+# Lumen's own emulators (launch request runner=native: the system's emulator in Settings >
+# Library > Emulators, else its [launch] runner in systems/<id>.ini): lumen-play runs the
+# game with $LUMEN_HOME/engines/lpsx-<engine>.so instead of RetroArch, with no fallback to
+# it; its pause screen is Lumen's (lumen --dialog play, from lumen-buttons).
+# Its states are its own format, so they live in <states>/native.
 # Homebrew apps (launch request kind=app): content is a native program, started from its
 # folder with the frontend's video driver; its pid is in /tmp/lumen-app.pid (RESET / OPEN
 # quit it, lumen-buttons).
@@ -57,7 +62,7 @@ export SDL_JOYSTICK_ENHANCED_REPORTS=0
 lumen_parse_launch() {
   L_CORE=""; L_CONTENT=""; L_SYSTEM=""; L_TITLE=""; L_PROFILE=main; L_MODE=normal
   L_DEMO_SECONDS=60; L_GRAPHICS=""; L_OPT_CORE_NAME=""; L_RESUME=0; L_KIND=game; L_CRT=""
-  L_COVER=""
+  L_COVER=""; L_RUNNER=retroarch; L_ENGINE=""
   : > /tmp/lumen-opt.kv; : > /tmp/lumen-ra.kv
   [ -f "$1" ] || return 1
   first="$(sed -n 1p "$1")"
@@ -79,6 +84,8 @@ lumen_parse_launch() {
           kind) L_KIND=$val ;;
           crt) L_CRT=$val ;;
           cover) L_COVER=$val ;;
+          runner) L_RUNNER=$val ;;
+          engine) L_ENGINE=$val ;;
           opt.*) echo "${key#opt.}=${val}" >> /tmp/lumen-opt.kv ;;
           ra.*) echo "${key#ra.}=${val}" >> /tmp/lumen-ra.kv ;;
         esac
@@ -94,6 +101,8 @@ lumen_parse_launch() {
   case "$L_DEMO_SECONDS" in *[!0-9]*|"") L_DEMO_SECONDS=60 ;; esac
   case "$L_RESUME" in 1) ;; *) L_RESUME=0 ;; esac
   case "$L_KIND" in app) ;; *) L_KIND=game ;; esac
+  case "$L_RUNNER" in native) ;; *) L_RUNNER=retroarch ;; esac
+  case "$L_ENGINE" in *[!a-z0-9_-]*) L_ENGINE="" ;; esac
   case "$L_CRT" in soft|strong|soft-quality|strong-quality) ;; *) L_CRT="" ;; esac
   [ "$L_KIND" = app ] && [ -n "$L_CONTENT" ] && return 0
   [ -n "$L_CORE" ] && [ -n "$L_CONTENT" ]
@@ -344,6 +353,31 @@ lumen_resume_mark() {
   slog "save and exit: ${rm_con} (slot ${LUMEN_RESUME_SLOT})"
 }
 
+# lumen_run_native T0REF: the game in lumen-play with the system's engine. No fallback: a
+# game it cannot run goes back to the dashboard, with the reason in logs/lumen-play.log.
+lumen_run_native() {
+  lp_bin="${LUMEN_HOME}/lumen-play"
+  lp_eng="${L_ENGINE:-${L_SYSTEM}}"
+  # its states are not RetroArch's: a folder of their own (also what lumen_resume_mark checks)
+  L_STATES="${L_STATES:-${LUMEN_HOME}/profiles/${L_PROFILE}/states}/native"
+  mkdir -p "${L_STATES}"
+  [ -n "${L_SAVES}" ] && mkdir -p "${L_SAVES}"
+  chmod +x "${lp_bin}" 2>/dev/null
+  [ -x "${lp_bin}" ] || { cp -f "${lp_bin}" /tmp/lumen-play-bin && chmod +x /tmp/lumen-play-bin && lp_bin=/tmp/lumen-play-bin; }
+  slog "native: ${L_CONTENT} (engine ${lp_eng}, profile ${L_PROFILE}, states ${L_STATES}${LUMEN_RA_ENTRYSLOT:+, resume slot ${LUMEN_RA_ENTRYSLOT}})"
+  rm -f /tmp/lumen-play.pid
+  SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-wayland}" "${lp_bin}" --fullscreen \
+    --engines "${LUMEN_HOME}/engines" --core "${lp_eng}" --title "${L_TITLE}" \
+    ${L_SAVES:+--save-dir "${L_SAVES}"} --state-dir "${L_STATES}" \
+    --slot "${LUMEN_RESUME_SLOT}" ${LUMEN_RA_ENTRYSLOT:+--entryslot "${LUMEN_RA_ENTRYSLOT}"} \
+    --pidfile /tmp/lumen-play.pid --controller-db "${LUMEN_HOME}/gamecontrollerdb.txt" \
+    "${L_CONTENT}" > "${LOG}/lumen-play.log" 2>&1
+  lp_rc=$?
+  slog "lumen-play exit=${lp_rc}"
+  [ "${lp_rc}" = 0 ] || slog "native: the game did not run, see logs/lumen-play.log"
+  rm -f /tmp/lumen-play.pid /tmp/lumen-play-bin
+}
+
 # lumen_run_app: a native homebrew program (kind=app), from its own folder. FAT32 sticks
 # may not keep the exec bit: the program then runs from a copy in /tmp.
 lumen_run_app() {
@@ -436,10 +470,18 @@ while true; do
     lumen_playlog "$t0"
     continue
   fi
-  lumen_build_ra_extra
   LUMEN_RA_ENTRYSLOT=""
   [ "${L_RESUME}" = 1 ] && LUMEN_RA_ENTRYSLOT=${LUMEN_RESUME_SLOT}
   export LUMEN_RA_ENTRYSLOT
+  if [ "${L_RUNNER}" = native ]; then
+    rm -f /tmp/lumen-save-exit; : > /tmp/lumen-t0
+    t0=$(date +%s)
+    lumen_run_native
+    lumen_resume_mark /tmp/lumen-t0
+    lumen_playlog "$t0"
+    continue
+  fi
+  lumen_build_ra_extra
   # the game's cover for RetroArch's quick menu (Ozone's Lumen PSX theme reads it)
   LUMEN_RA_COVER=""
   [ -n "${L_COVER}" ] && [ -f "${L_COVER}" ] && LUMEN_RA_COVER=${L_COVER}

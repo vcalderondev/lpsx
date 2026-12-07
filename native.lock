@@ -1,0 +1,4 @@
+# lumen-play and Lumen's own emulators that go into every Lumen PSX release: tags of their
+# (private) repositories, built by release.yml with the PSC toolchain.
+LUMEN_PLAY=v0.1.0
+LPSX_NES=v0.1.0

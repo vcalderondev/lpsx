@@ -95,6 +95,11 @@ gfx.native = Nativ
 gfx.note = „Verbessert“ erhöht die Auflösung oder glättet das Bild; manche Spiele laufen langsamer.
 gfx.note_native = „Verbessert“ erhöht die Auflösung oder glättet das Bild, „Nativ“ nutzt die Auflösung des Bildschirms; manche Spiele laufen langsamer.
 gfx.none = Kein System bietet verbesserte Grafik
+section.emulators = Emulatoren
+emu.retroarch = RetroArch
+emu.lumen = Lumen (Beta)
+emu.note = Lumens eigener Emulator ist in der Beta, mit Lumens Pausenbildschirm und Zeitleiste. Gilt ab dem nächsten Spiel.
+emu.none = Noch kein System bietet Lumens Emulator an
 
 # Bibliothek
 lib.stock = Vorinstallierte Spiele
@@ -601,6 +606,8 @@ desc.update_install = Neustart und Installation der geladenen Version. Spielstä
 desc.update_auto = Sucht online einmal täglich und meldet Neues. Installiert nie von selbst.
 desc.page_theme = Das Menü-Design wählen und übernehmen.
 desc.page_graphics = Originale oder verbesserte Grafik pro System.
+desc.page_emulators = Wähle für jedes System zwischen RetroArch und Lumens eigenem Emulator.
+desc.emu = Mit welchem Emulator die Spiele dieses Systems starten.
 desc.page_screensaver = Wann der Bildschirmschoner startet, und seine Demos.
 desc.page_audio_out = Wo der Ton herauskommt: HDMI, USB oder Bluetooth.
 desc.page_language = Die Sprache der Menüs.
@@ -665,5 +672,17 @@ group.pairing = Kopplung
 group.general = Allgemein
 group.software = Software
 group.power = Energie
+group.emulation = Emulation
 desc.net_cable = Ein USB-Ethernet-Adapter und ein Netzwerkkabel.
 desc.net_ip = Die Adresse der Konsole in deinem Netzwerk.
+
+# in-game pause screen of native games (lumen --dialog play)
+play.save_state = Zustand speichern
+play.load_state = Zustand laden
+play.restart = Spiel neu starten
+play.resume_from = Weiter ab {t}
+play.now = Jetzt
+play.timeline = Zeitleiste
+play.scrub = Zurückspulen
+play.played = Gespielt {t}
+play.empty = Die Zeitleiste füllt sich beim Spielen

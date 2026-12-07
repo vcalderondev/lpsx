@@ -4,10 +4,8 @@
 #define LUMEN_H
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_ttf.h>
-#include "gl.h"
+#include "render.h"
 
-#define W 1280
-#define H 720
 #define MAX_GAMES 2048
 #define MAX_PLATFORMS 32   /* systems + Favourites + folders (collections.h) */
 
@@ -34,6 +32,8 @@ typedef struct {
 /* System declaration: <home>/systems/<id>.ini (see docs/systems.md). */
 typedef struct {
    char id[32], name[48], logo[300], core[128];
+   char runner[16], engine[32];   /* [launch] runner = native: lumen-play with lpsx-<engine>.so, no core */
+   int has_engine;             /* [launch] engine declared: Lumen's emulator is an option (settings_runs_native) */
    char layout[8], paths[512], exts[128], sound[300];
    char meta[300];             /* layout = stock: metadata file next to the declaration */
    char ports[512];            /* native ports listed with this system's games ([library] ports, default <root>/games/<id>-native) */
@@ -64,37 +64,8 @@ extern int        g_ngames;
 extern platform_t g_plat[MAX_PLATFORMS];
 extern int        g_nplat;
 extern int        g_nreal_games, g_nreal_plat;   /* games/platforms of the library; the rest are collections */
-extern char       g_root[256], g_home[256], g_core_dir[256];
-extern TTF_Font  *g_font_title, *g_font_sub, *g_font_small, *g_font_cover;
-extern TTF_Font  *g_font_caps, *g_font_medium;   /* kickers (Medium 15), buttons and names (Medium 21) */
-extern float      g_ui_scale;   /* device px per logical px (1280x720 layout) */
-
-typedef struct { GLuint tex; int w, h; char key[200]; } label_t;
-
-void   logf_(const char *fmt, ...);
-double now_s(void);
-void   draw_2d(GLuint tex, float x, float y, float w, float h, const float rgba[4], int mode);
-/* glass rounded rectangle (FS_2D mode 5): fill rgba with a vertical sheen, 1 px inner border */
-void   draw_round_rect(float x, float y, float w, float h, float radius, const float rgba[4], float border_alpha);
-GLuint text_tex(TTF_Font *f, const char *s, int *w, int *h);
-GLuint text_tex_wrapped(TTF_Font *f, const char *s, int wrap_px, int *w, int *h);   /* honours '\n' */
-void   label_set(label_t *l, TTF_Font *f, const char *s);   /* re-renders only when s changes */
-void   label_free(label_t *l);
-void   gl_use_2d(void);        /* glUseProgram(g_prog_2d) + sampler 0 */
-void   gl_scissor(float x, float y, float w, float h);   /* logical rect, top-left origin */
-void   ui_shadow(float x, float y, float w, float h, float radius, float blur, float dy, float a);
-void   ui_glass_card(float x, float y, float w, float h, float radius, const float rgba[4], float border_alpha,
-                     float blur, float dy, float sh_a);   /* a glass card (draw_round_rect) on its shadow */
-/* flat rounded rectangle: filled (stroke 0) or a ring of `stroke` px inside its edge */
-/* a glyph of assets/glyphs (or the theme's) by name, h logical px tall, tinted with c;
- * glyph_w: its width at that height, 0 when the file is missing */
-void   glyph_draw(const char *name, float x, float y, float h, const float c[4]);
-float  glyph_w(const char *name, float h);
-void   ui_shape(float x, float y, float w, float h, float radius, float stroke, const float rgba[4]);
-GLuint tex_from_surface(SDL_Surface *s);   /* mipmapped RGBA texture; the surface stays the caller's */
-/* image (tw x th texels) cover-fitted into a rounded rectangle; ends in another program:
- * call gl_use_2d() before more draw_2d() */
-void   draw_image(GLuint tex, int tw, int th, float x, float y, float w, float h, float radius, const float rgba[4]);
+extern char       g_root[256], g_core_dir[256];   /* g_home: render.h */
+/* fonts, labels and the drawing primitives: render.h */
 
 /* one frame of navigation for UI modules: press edges, with auto-repeat on the directions.
  * back = Circle or Square; erase = Square alone (the keyboard tells them apart) */
