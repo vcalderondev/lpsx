@@ -5,12 +5,17 @@ Each release zip also lists the psc-platform components it ships (`lumen/VERSION
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-07
+
 Lumen's own emulators start, gradually: the NES can run in lumen-play, Lumen's game
 runner, with Lumen's NES emulator (lpsx-nes) instead of RetroArch, as a beta chosen in the
 settings. RetroArch stays the default. Checked in psc-sim (the settings page, both
 launches, the NES launch animation, the pause screen and its timeline) and on a console
 (Super Mario Bros.: 3.3 ms of emulation and 4.2 ms of work a frame, of 16.7 ms; no late
-frame in 20 s).
+frame in 20 s). Select + Start for the pause screen was checked in lumen-play on a Mac,
+not yet on a console.
+Platform: psc-platform v2.10.0 (unchanged); lumen-play v0.1.0 and lpsx-nes v0.1.0
+(`native.lock`).
 
 ### Added
 - Settings → Library → Emulators: for each system that has both a RetroArch core and an
@@ -24,7 +29,8 @@ frame in 20 s).
   a state, reset, save and exit, quit (`lumen --dialog play`, `src/playdialog.c`).
   Select + Start opens it too, for controllers without a PS button (the stock controller).
 - The release zip and `tools/install.sh` carry `lumen/lumen-play` and `lumen/engines/`
-  (built in their own repositories, lumen-play and lpsx-nes).
+  (built in their own repositories, lumen-play and lpsx-nes). `native.lock` pins the tags
+  the release workflow builds, as `platform.lock` pins psc-platform.
 
 ### Changed
 - The drawing code every Lumen screen shares (2D programs, text, shapes, cards, tiles,

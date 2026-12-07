@@ -1,7 +1,8 @@
-# Release: build Lumen with the PSC toolchain, take the compositor (Wayland 1.26 +
-# Weston), RetroArch 1.22, the cores and the unsigned boot payload from the psc-platform
-# release pinned in platform.lock, sign the payload (console keyring from a private
-# input: never in this repository), and publish the ready-to-use USB package.
+# Release: build Lumen, lumen-play and Lumen's emulators (native.lock) with the PSC
+# toolchain, take the compositor (Wayland 1.26 + Weston), RetroArch 1.22, the cores and
+# the unsigned boot payload from the psc-platform release pinned in platform.lock, sign
+# the payload (console keyring from a private input: never in this repository), and
+# publish the ready-to-use USB package.
 # Push a tag vX.Y.Z equal to LUMEN_VERSION (src/version.h) with a CHANGELOG.md section.
 name: release
 on:
@@ -57,8 +58,21 @@ jobs:
         run: |
           $PSC_TOOLCHAIN/psc sh lumen/build.sh
           sudo chown -R "$(id -u)" lumen/out
+      # lumen-play and Lumen's emulators, at the tags pinned in native.lock, laid out as in the
+      # workspace (core/lumen-play, emulation/lpsx-<id>) so their build scripts find each other
+      - name: Build lumen-play and Lumen's emulators
+        env:
+          GH_TOKEN: ${{ secrets.PSC_SYSROOT_TOKEN }}
+        run: |
+          . lumen/native.lock
+          git -c advice.detachedHead=false clone -q --depth 1 -b "$LUMEN_PLAY" "https://x-access-token:$GH_TOKEN@github.com/vcalderondev/lumen-play.git" core/lumen-play
+          git -c advice.detachedHead=false clone -q --depth 1 -b "$LPSX_NES" "https://x-access-token:$GH_TOKEN@github.com/vcalderondev/lpsx-nes.git" emulation/lpsx-nes
+          $PSC_TOOLCHAIN/psc sh core/lumen-play/build-psc.sh
+          $PSC_TOOLCHAIN/psc sh emulation/lpsx-nes/build-psc.sh
+          sudo chown -R "$(id -u)" core emulation
       - name: Package
         run: |
+          export LUMEN_PLAY_BIN="$GITHUB_WORKSPACE/core/lumen-play/out/psc/lumen-play" LUMEN_ENGINES="$GITHUB_WORKSPACE/emulation/lpsx-nes/out/psc"
           z=$(lumen/scripts/package.sh "$TAG" "$RUNNER_TEMP/platform" "$RUNNER_TEMP/dist" "$RUNNER_TEMP/boot")
           (cd "$RUNNER_TEMP/dist" && sha256sum *.zip *.manifest > SHA256SUMS)
           { cat "$RUNNER_TEMP/notes.md"; echo
