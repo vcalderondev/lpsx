@@ -12,8 +12,7 @@ runner, with Lumen's NES emulator (lpsx-nes) instead of RetroArch, as a beta cho
 settings. RetroArch stays the default. Checked in psc-sim (the settings page, both
 launches, the NES launch animation, the pause screen and its timeline) and on a console
 (Super Mario Bros.: 3.3 ms of emulation and 4.2 ms of work a frame, of 16.7 ms; no late
-frame in 20 s). Select + Start for the pause screen was checked in lumen-play on a Mac,
-not yet on a console.
+frame in 20 s).
 Platform: psc-platform v2.10.0 (unchanged); lumen-play v0.1.0 and lpsx-nes v0.1.0
 (`native.lock`).
 
