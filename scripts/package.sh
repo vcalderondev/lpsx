@@ -12,12 +12,16 @@
 # <platform dir> holds the psc-platform release assets pinned in platform.lock:
 #   psc-weston-16.tar.gz psc-retroarch.tar.gz [psc-sdl3.tar.gz] [BOOTIMG1-lumen-otg.img]
 #   pcsx_rearmed_libretro.so versions.txt
-# out/lumen and out/lumen-buttons must be built (build.sh).
+# out/lumen and out/lumen-buttons must be built (build.sh). The native systems' runner and
+# engines come from their own repositories: LUMEN_PLAY_BIN (lumen-play, default
+# ../lumen-play/out/psc/lumen-play) and LUMEN_ENGINES (a folder of lpsx-*.so, default each
+# ../../emulation/lpsx-*/out/psc).
 #
 # Zip layout (unpack at the root of the USB stick, label SONY):
 #   lumen/                      frontend, scripts, data, assets
 #   lumen/retroarch/            RetroArch 1.22 + Lumen's config, menu assets + joypad profiles
 #   lumen/cores/                libretro cores
+#   lumen/lumen-play, lumen/engines/   native runner and Lumen's own emulators (lpsx-<id>.so)
 #   lumen/compositor/           the PSC compositor packages (Wayland 1.26 + Weston)
 #   lumen/logs/                 empty, for the boot payload and Lumen
 #   d8781dae-.../{diag,LDIAG.BIN}   Lumen's own boot payload: Sony's usb_watch runs it
@@ -29,7 +33,8 @@ VER=$1; PF=$2; OUTD=$3; BOOT=$4
 ID=d8781dae-c45c-4fc1-b961-e03eedebbffb
 [ -n "$VER" ] && [ -d "$PF" ] && [ -n "$OUTD" ] || { echo "usage: $0 <version> <platform dir> <output dir>"; exit 2; }
 cd "$(dirname "$0")/.."
-for f in out/lumen out/lumen-buttons "$PF/psc-weston-16.tar.gz" "$PF/psc-retroarch.tar.gz" "$PF/pcsx_rearmed_libretro.so"; do
+LP_BIN="${LUMEN_PLAY_BIN:-../lumen-play/out/psc/lumen-play}"
+for f in out/lumen out/lumen-buttons "$LP_BIN" "$PF/psc-weston-16.tar.gz" "$PF/psc-retroarch.tar.gz" "$PF/pcsx_rearmed_libretro.so"; do
   [ -f "$f" ] || { echo "missing $f"; exit 1; }
 done
 if [ -n "$BOOT" ]; then
@@ -42,6 +47,15 @@ mkdir -p "$L/retroarch/autoconfig" "$L/cores" "$L/compositor" "$L/systems" "$L/l
          "$L/assets" "$L/logs"
 cp out/lumen out/lumen-buttons scripts/run.sh scripts/boot.sh scripts/power.sh scripts/net.sh scripts/kernel.sh scripts/update.sh psc/lumen.conf "$L/"
 chmod 755 "$L/lumen" "$L/lumen-buttons"
+cp "$LP_BIN" "$L/lumen-play"; chmod 755 "$L/lumen-play"
+mkdir -p "$L/engines"
+for f in ${LUMEN_ENGINES:-../../emulation/lpsx-*/out/psc}/lpsx-*.so; do [ -f "$f" ] && cp "$f" "$L/engines/"; done
+# every system that can run natively (runner = native, or an engine beside its core) needs its engine
+for ini in dist/systems/*.ini; do
+  grep -q '^runner *= *native\|^engine *=' "$ini" || continue
+  eng=$(sed -n 's/^engine *= *//p' "$ini" | head -1); [ -n "$eng" ] || eng=$(basename "$ini" .ini)
+  [ -f "$L/engines/lpsx-$eng.so" ] || { echo "missing engine lpsx-$eng.so for $ini"; exit 1; }
+done
 for f in dist/*; do [ -f "$f" ] && cp "$f" "$L/"; done
 cp dist/systems/* "$L/systems/"
 cp dist/lang/*.lang "$L/lang/"

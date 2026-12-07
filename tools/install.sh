@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install Lumen onto the console's USB stick as /lumen (MD5-verified, no ._ files, ejects).
 #   tools/install.sh [--cores DIR]          binaries + run.sh/boot.sh + data + system declarations
-#                                           + assets (+ libretro cores from DIR)
+#                                           + assets + lumen-play and its engines (+ libretro cores from DIR)
 #   tools/install.sh --bg <system>/<game dir> <img>  per-game background -> /games/<system>/<dir>/background.<ext>
 # USB mount point: $LUMEN_USB (default /Volumes/SONY); LUMEN_NO_EJECT=1 leaves it mounted
 set -e
@@ -41,6 +41,13 @@ else
   for f in assets/brand/*.png; do copy_file "$f" "$VOL/lumen/assets/brand/$(basename "$f")"; done
   for f in assets/ui/*.png; do copy_file "$f" "$VOL/lumen/assets/ui/$(basename "$f")"; done
   mkdir -p "$VOL/lumen/profiles"
+  # native systems (runner = native): lumen-play and the engines, built in their own
+  # repositories (LUMEN_PLAY_BIN, LUMEN_ENGINES: a folder of lpsx-*.so)
+  LP_BIN="${LUMEN_PLAY_BIN:-../lumen-play/out/psc/lumen-play}"
+  [ -f "$LP_BIN" ] && copy_file "$LP_BIN" "$VOL/lumen/lumen-play" || echo "warning: no $LP_BIN, native systems will not start"
+  for f in ${LUMEN_ENGINES:-../../emulation/lpsx-*/out/psc}/lpsx-*.so; do
+    [ -f "$f" ] && copy_file "$f" "$VOL/lumen/engines/$(basename "$f")"
+  done
   if [ "$1" = "--cores" ] && [ -d "$2" ]; then
     for f in "$2"/*.so; do copy_file "$f" "$VOL/lumen/cores/$(basename "$f")"; done
   fi

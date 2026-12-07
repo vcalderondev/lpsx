@@ -90,18 +90,18 @@ static void draw_label(const label_t *l, float x, float y, const float c[4])
  * settings and the sub-pages it opens (a row with ›), which open in the same card with the
  * category as their kicker; Circle goes back up one level, to the row it came from. */
 enum { P_ROOT, P_PROFILE, P_DISPLAY, P_SOUND, P_NETWORK, P_BLUETOOTH, P_LIBRARY, P_MODULES, P_SYSTEM,
-       P_GRAPHICS, P_SCREENSAVER, P_THEME, P_AUDIO_OUT, P_LANGUAGE, P_UPDATE, P_DATETIME, P_ABOUT, P_MODULE, P_COUNT };
+       P_GRAPHICS, P_SCREENSAVER, P_THEME, P_AUDIO_OUT, P_LANGUAGE, P_UPDATE, P_DATETIME, P_ABOUT, P_MODULE, P_EMULATORS, P_COUNT };
 #define P_RAIL_END P_GRAPHICS
 static const char *const k_page_key[P_COUNT] = {
    "panel.title", "section.profile", "section.display", "section.sound", "section.network", "section.bluetooth",
    "section.library", "section.modules", "section.system",
    "section.graphics", "section.screensaver", "section.theme", "section.audio_out", "section.language",
-   "section.update", "section.datetime", "section.about", "section.modules"
+   "section.update", "section.datetime", "section.about", "section.modules", "section.emulators"
 };
 static const int k_parent[P_COUNT] = {
    [P_GRAPHICS] = P_DISPLAY, [P_SCREENSAVER] = P_DISPLAY, [P_THEME] = P_DISPLAY, [P_AUDIO_OUT] = P_SOUND,
    [P_LANGUAGE] = P_SYSTEM, [P_UPDATE] = P_SYSTEM, [P_DATETIME] = P_SYSTEM, [P_ABOUT] = P_SYSTEM,
-   [P_MODULE] = P_MODULES
+   [P_MODULE] = P_MODULES, [P_EMULATORS] = P_LIBRARY
 };
 static int rail_of(int page) { while (page > 0 && page < P_COUNT && k_parent[page]) page = k_parent[page]; return page; }
 
@@ -139,7 +139,7 @@ enum { ID_LANG = 100, ID_PROFILE_ACTIVE = 200, ID_PROFILE_CREATE, ID_PROFILE_REN
        ID_NET_WIFI = 1000, ID_NET_WIFI_LIST, ID_NET_BT, ID_NET_BT_LIST, ID_NET_ETH, ID_NET_TIME, ID_NET_BT_ADD, ID_NET_IP,
        ID_KERNEL = 1100, ID_KERNEL_PATCH, ID_UPD_CHECK = 1200, ID_UPD_GET, ID_UPD_CANCEL, ID_UPD_INSTALL, ID_UPD_AUTO,
        ID_SYS_REBOOT = 1300, ID_AUDIO_OUT = 1400, ID_AUDIO_BT = 1500,
-       ID_MOD_SWITCH = 1600, ID_MOD_STATE, ID_MOD_VERSION, ID_MOD_SOURCE, ID_MOD = 1700 };
+       ID_MOD_SWITCH = 1600, ID_MOD_STATE, ID_MOD_VERSION, ID_MOD_SOURCE, ID_MOD = 1700, ID_EMU = 1800 };
 
 /* ---- Display page: output resolution (and direct scanout), applied by boot.sh at the
  * next boot (settings display / scanout). The compositor is not a choice: boot.sh runs
@@ -526,11 +526,12 @@ static const char *row_desc(int id)
       { ID_UPD_INSTALL, "desc.update_install" }, { ID_UPD_AUTO, "desc.update_auto" },
       { P_THEME, "desc.page_theme" }, { P_GRAPHICS, "desc.page_graphics" }, { P_SCREENSAVER, "desc.page_screensaver" },
       { P_AUDIO_OUT, "desc.page_audio_out" }, { P_LANGUAGE, "desc.page_language" }, { P_UPDATE, "desc.page_update" },
-      { P_DATETIME, "desc.page_datetime" }, { P_ABOUT, "desc.page_about" },
+      { P_DATETIME, "desc.page_datetime" }, { P_ABOUT, "desc.page_about" }, { P_EMULATORS, "desc.page_emulators" },
    };
    size_t i;
    if (id >= ID_LANG && id < ID_LANG + I18N_MAX_LANGS) return NULL;   /* a language's name says it all */
    if (id >= ID_GFX && id < ID_GFX + MAX_PLATFORMS) return "desc.gfx";
+   if (id >= ID_EMU && id < ID_EMU + MAX_PLATFORMS) return "desc.emu";
    if (id > ID_AUDIO_OUT && id <= ID_AUDIO_OUT + AO_MAX) return "desc.audio_card";
    if (id >= ID_AUDIO_BT && id < ID_AUDIO_BT + NET_MAX_DEVS) return "desc.audio_bt";
    for (i = 0; i < sizeof(k) / sizeof(k[0]); i++) if (k[i].id == id) return k[i].key;
@@ -624,6 +625,14 @@ static int gfx_level(int plat)
    return !strcmp(v, "enhanced");
 }
 static const char *const gfx_names[3] = { "original", "enhanced", "native" };
+
+/* the systems with two emulators (a RetroArch core and Lumen's own): emulator.<id> */
+static int emu_choice(int plat) { return g_plat[plat].has_engine && g_plat[plat].core[0]; }
+static int emu_native(int plat)
+{
+   const platform_t *p = &g_plat[plat];
+   return settings_runs_native(p->id, p->runner, p->core, p->has_engine);
+}
 static const char *const gfx_labels[3] = { "gfx.original", "gfx.enhanced", "gfx.native" };
 
 static void page_build(void)
@@ -728,6 +737,20 @@ static void page_build(void)
       snprintf(s_foot, sizeof(s_foot), "%s", tr(!s_nrows ? "gfx.none" : nat ? "gfx.note_native" : "gfx.note"));
       break;
    }
+   case P_EMULATORS:
+      for (i = 0; i < g_nplat; i++)
+      {
+         int nat;
+         if (!emu_choice(i)) continue;
+         nat = emu_native(i);
+         if ((r = row_add(R_CHOICE, ID_EMU + i, g_plat[i].name, tr(nat ? "emu.lumen" : "emu.retroarch"))))
+         {
+            r->at_lo = !nat; r->at_hi = nat; r->nseg = 2; r->seg_sel = nat;
+            r->seg[0] = tr("emu.retroarch"); r->seg[1] = tr("emu.lumen");
+         }
+      }
+      snprintf(s_foot, sizeof(s_foot), "%s", tr(!s_nrows ? "emu.none" : "emu.note"));
+      break;
    case P_SOUND:
    {
       int on = music_on(), vol = music_volume();
@@ -848,6 +871,7 @@ static void page_build(void)
       { r->at_lo = !stock; r->at_hi = stock; r->group = "group.games"; r->seg[0] = tr("lib.hidden"); r->seg[1] = tr("lib.visible"); r->nseg = 2; r->seg_sel = stock; }
       if ((r = row_add(R_ACTION, ID_LIB_AUDIT, tr("audit.title"), NULL))) { r->enter = 1; r->group = "group.tools"; }
       if ((r = row_add(R_ACTION, ID_LIB_TRANSFER, tr("xfer.title"), NULL))) r->enter = 1;
+      if ((r = row_add(R_ACTION, P_EMULATORS, tr("section.emulators"), NULL))) { r->enter = 1; r->group = "group.emulation"; }
       snprintf(s_foot, sizeof(s_foot), "%s", tr("lib.stock_note"));
       break;
    }
@@ -1276,7 +1300,13 @@ static void row_change(const row_t *r, int dir)
       if (i >= 0 && i <= 100) { settings_set_int("music_volume", i); ui_sound_changed(); }
       break;
    default:
-      if (r->id >= ID_GFX && r->id < ID_GFX + g_nplat)
+      if (r->id >= ID_EMU && r->id < ID_EMU + g_nplat)
+      {
+         char k[64];
+         snprintf(k, sizeof(k), "emulator.%s", g_plat[r->id - ID_EMU].id);
+         settings_set(k, dir > 0 ? "lumen" : "retroarch");
+      }
+      else if (r->id >= ID_GFX && r->id < ID_GFX + g_nplat)
       {
          char k[48];
          int p = r->id - ID_GFX, lv = gfx_level(p) + (dir > 0 ? 1 : -1), top = g_plat[p].has_native ? 2 : 1;

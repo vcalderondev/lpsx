@@ -72,6 +72,8 @@ int launch_write(const char *path, const launch_req_t *r)
    if (ok && r->crt && match(r->crt, 1)) ok = fprintf(f, "crt=%s\n", r->crt) > 0;
    if (ok && r->graphics) ok = fprintf(f, "graphics=%s\n", r->graphics) > 0;
    if (ok && r->cover && r->cover[0] && one_line(r->cover)) ok = fprintf(f, "cover=%s\n", r->cover) > 0;
+   if (ok && r->runner && match(r->runner, 1)) ok = fprintf(f, "runner=%s\n", r->runner) > 0;
+   if (ok && r->engine && match(r->engine, 1)) ok = fprintf(f, "engine=%s\n", r->engine) > 0;
    if (ok && r->opt_core_name && r->opt_core_name[0]) ok = fprintf(f, "opt_core_name=%s\n", r->opt_core_name) > 0;
    if (ok && r->opt_list) ok = write_list(f, "opt.", r->opt_list);
    if (ok && r->ra_list) ok = write_list(f, "ra.", r->ra_list);

@@ -16,8 +16,10 @@
  * network command, so RESET / OPEN / Start+Select do nothing and the console looks frozen)
  * is killed, and run.sh brings the dashboard back. See wd_tick().
  * OPEN in a game pauses it and asks (lumen --dialog): continue, change disc, save and exit,
- * exit; in a homebrew app it quits the app. The PS / Home button of a controller does the
- * same (ps_scan).
+ * exit; a native game run by lumen-play gets the pause screen with its timeline (lumen
+ * --dialog play); in a homebrew app it quits the app. The PS / Home button of a controller does the
+ * same (ps_scan), and so does Select + Start in a native game (lumen-play leaves
+ * /tmp/lumen-play.open: it reads the controllers with their mappings, this daemon does not).
  *
  * Power LED: green pulses (breathes) while the Lumen dashboard is on screen, solid green
  * in a game ("powered by LPSX"); settings.ini led=pulse|solid. A gpio LED without
@@ -525,7 +527,7 @@ static int led_tick(int paused)
    if (t - g_led_checked > 1.0)
    {
       g_led_checked = t;
-      g_led_dash = find_proc("lumen") && !find_proc("retroarch") && !exists("/tmp/lumen-app.pid");
+      g_led_dash = find_proc("lumen") && !find_proc("retroarch") && !exists("/tmp/lumen-app.pid") && !exists("/tmp/lumen-play.pid");
    }
    if (!g_led_dash || !g_led_pulse_on) { led_write(g_led_max); return 150; }
    if (g_led_max > 1)
@@ -597,12 +599,56 @@ static void open_in_game(void)
    else ra_cmd("PAUSE_TOGGLE");
 }
 
+/* a native game run by lumen-play (it writes /tmp/lumen-play.pid) */
+static pid_t play_pid(void)
+{
+   long p = read_long("/tmp/lumen-play.pid");
+   if (p > 1 && kill((pid_t)p, 0) == 0) return (pid_t)p;
+   return 0;
+}
+
+/* OPEN in a native game: lumen-play pauses and describes itself in /tmp/lumen-play (its
+ * picture, its timeline), Lumen's pause screen (lumen --dialog play) asks, and the answer
+ * goes back as the same commands RetroArch takes. Going on from an earlier moment of the
+ * timeline is asked by the dialog itself (HISTORY_RESUME); here it is a plain "continue". */
+static void open_in_play(void)
+{
+   char cmd[700];
+   int rc, f;
+   ra_cmd("PAUSE_TOGGLE");
+   usleep(100000);   /* a frame or two: the snapshot is written when the pause is taken */
+   /* its log stays on the stick: what was chosen, and what lumen-play answered */
+   snprintf(cmd, sizeof(cmd), "SDL_VIDEODRIVER=wayland XDG_RUNTIME_DIR=/run/user/0 %s/lumen --home %s --dialog play"
+            " --log %s/logs/dialog.log", g_home, g_home, g_home);
+   signal(SIGCHLD, SIG_DFL);
+   rc = system(cmd);
+   signal(SIGCHLD, SIG_IGN);
+   rc = WIFEXITED(rc) ? WEXITSTATUS(rc) : 0;
+   logf_("open (native game): answer %d (%s)", rc, rc == 2 ? "quit" : rc == 3 ? "save and quit" : rc == 4 ? "save state"
+         : rc == 5 ? "load state" : rc == 6 ? "restart" : "continue");
+   switch (rc)
+   {
+   case 2: ra_cmd("QUIT"); break;
+   case 3:   /* save and exit: the state in the resume slot, then quit; run.sh records the mark */
+      ra_cmd("SAVE_STATE");
+      if ((f = open("/tmp/lumen-save-exit", O_WRONLY | O_CREAT | O_TRUNC, 0644)) >= 0) close(f);
+      usleep(200000);
+      ra_cmd("QUIT");
+      break;
+   case 4: ra_cmd("SAVE_STATE"); ra_cmd("PAUSE_TOGGLE"); break;
+   case 5: ra_cmd("LOAD_STATE"); ra_cmd("PAUSE_TOGGLE"); break;
+   case 6: ra_cmd("RESET"); ra_cmd("PAUSE_TOGGLE"); break;
+   default: ra_cmd("PAUSE_TOGGLE"); break;
+   }
+}
+
 /* OPEN: in a game, pause and ask (change disc / exit / continue); a homebrew app quits */
 static void open_pressed(const char *what)
 {
-   pid_t ra = find_proc("retroarch"), ap = app_pid();
-   logf_("%s pressed%s", what, ra ? "" : (ap ? " (app: quit)" : " (dashboard: nothing)"));
-   if (ra && !find_proc("lumen")) open_in_game();
+   pid_t ra = find_proc("retroarch"), lp = play_pid(), ap = app_pid();
+   logf_("%s pressed%s", what, ra || lp ? "" : (ap ? " (app: quit)" : " (dashboard: nothing)"));
+   if (lp && !find_proc("lumen")) open_in_play();
+   else if (ra && !find_proc("lumen")) open_in_game();
    else if (ap) app_quit(ap);
 }
 
@@ -713,6 +759,13 @@ int main(int argc, char **argv)
          open_pressed("ps button");
          for (k = ps_n - 1; k >= 0; k--) ps_read(k);   /* what was pressed during the question */
       }
+      /* Select + Start in a game of Lumen's emulator: lumen-play asks with a file, for the
+       * controllers without a PS button (lumen-play docs/dashboard-api.md) */
+      if (exists("/tmp/lumen-play.open"))
+      {
+         unlink("/tmp/lumen-play.open");
+         if (!paused) open_pressed("select + start");
+      }
       log_tick();
       wd_tick(paused);
 
@@ -756,9 +809,10 @@ int main(int argc, char **argv)
             if (ev.type != EV_KEY || ev.value != 1) continue;
             if (ev.code == KEY_PLAYPAUSE)
             {  /* RESET: restart the game, or the dashboard */
-               pid_t ra = find_proc("retroarch"), lu = find_proc("lumen"), ap = app_pid();
-               logf_("reset pressed: %s", ra ? "resetting the game" : (ap ? "quitting the app" : "restarting the dashboard"));
-               if (ra && wd_stuck()) wd_kill("RESET pressed on a game that does not answer");
+               pid_t ra = find_proc("retroarch"), lu = find_proc("lumen"), ap = app_pid(), lp = play_pid();
+               logf_("reset pressed: %s", ra || lp ? "resetting the game" : (ap ? "quitting the app" : "restarting the dashboard"));
+               if (lp) ra_cmd("RESET");   /* lumen-play takes RetroArch's commands */
+               else if (ra && wd_stuck()) wd_kill("RESET pressed on a game that does not answer");
                else if (ra) ra_cmd("RESET");
                else if (ap) app_quit(ap);
                else if (lu) { int f = open("/tmp/lumen-restart", O_WRONLY | O_CREAT, 0644); if (f >= 0) close(f); kill(lu, SIGTERM); }

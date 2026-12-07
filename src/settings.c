@@ -173,3 +173,12 @@ int settings_save(void)
    logf_("settings: saved %d keys", s_n);
    return 0;
 }
+
+int settings_runs_native(const char *id, const char *runner, const char *core, int has_engine)
+{
+   const int native = !strcmp(runner, "native");
+   char k[64];
+   if (!core[0] || !(has_engine || native)) return native;   /* one emulator only */
+   snprintf(k, sizeof(k), "emulator.%s", id);
+   return !strcmp(settings_get(k, native ? "lumen" : "retroarch"), "lumen");
+}
