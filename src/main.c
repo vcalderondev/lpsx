@@ -65,6 +65,7 @@
 /* covers kept on the GPU: ~68 square covers at 1080p (halved, cover_halve), ~24 of the
  * wide ones that keep their full size */
 #define COVER_CACHE_BYTES (24.0 * 1024 * 1024)
+static double g_cover_bytes;   /* covers on the GPU now (the cache's count, for the fps line) */
 
 /* ------------------------------------------------------------------------ */
 /* logging                                                                   */
@@ -4743,6 +4744,7 @@ int main(int argc, char **argv)
                if (g->tex_used < t && (oldest < 0 || g->tex_used < g_games[oldest].tex_used)) oldest = k;
             }
             if (bytes > COVER_CACHE_BYTES && oldest >= 0) game_free_tex(&g_games[oldest]);
+            g_cover_bytes = bytes;
          }
       }
 
@@ -5081,7 +5083,7 @@ int main(int argc, char **argv)
       }
       if (t - fps_t >= 5.0)
       {
-         logf_("fps %.1f, rss %ld kB", frames / (t - fps_t), rss_kb());
+         logf_("fps %.1f, rss %ld kB, covers %.1f MB", frames / (t - fps_t), rss_kb(), g_cover_bytes / (1024.0 * 1024.0));
          frames = 0; fps_t = t;
       }
       (void)info_t;
