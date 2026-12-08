@@ -33,7 +33,7 @@ void ui_kicker(label_t *l, const char *text, float x, float y, float a);
 /* ---- Controls: the value side of a row (lumen-design, guidelines/04 "Controls").
  * One component per kind of value, and no screen draws its own:
  *   on / off                      ui_switch
- *   one of 2 or 3 named options   ui_segmented
+ *   one of 2 to 4 named options   ui_segmented
  *   one of many, or a number      ui_stepper     ( < value > inside a well )
  *   an amount, 0 .. 100 %         ui_slider
  *   opens a page or a card        ui_chevron
@@ -43,7 +43,7 @@ void ui_kicker(label_t *l, const char *text, float x, float y, float a);
  * The caller keeps the text caches (label_t), one per row, like every label here. */
 #define UI_CTL_H     36.0f   /* height of segmented, stepper: the wells */
 #define UI_WELL_R    12.0f   /* a well's corners; its inner pill has 9 */
-typedef struct { label_t l[3]; } ui_seg_t;
+typedef struct { label_t l[4]; } ui_seg_t;
 float ui_switch(float xr, float cy, int on, float a);
 float ui_segmented(ui_seg_t *s, float xr, float cy, const char *const *opts, int n, int sel, float a);
 /* dot: the colour of a swatch shown before the value (a profile's colour), NULL none */

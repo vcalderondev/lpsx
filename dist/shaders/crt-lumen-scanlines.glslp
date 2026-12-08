@@ -1,0 +1,9 @@
+# Lumen CRT filter, "scanlines" (Settings -> Display -> CRT filter): the lines alone, the
+# lightest look. Handed to RetroArch by run.sh (--set-shader) when the setting is on.
+# No scale_type: the pass draws straight into the screen at its size.
+shaders = "1"
+shader0 = "crt-lumen-scanlines.glsl"
+filter_linear0 = "true"
+wrap_mode0 = "clamp_to_edge"
+parameters = "SCAN_DEPTH"
+SCAN_DEPTH = "0.4"

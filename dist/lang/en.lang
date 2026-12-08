@@ -97,8 +97,8 @@ gfx.note_native = "Enhanced" raises the resolution or smooths the picture, "Nati
 gfx.none = No system offers enhanced graphics
 section.emulators = Emulators
 emu.retroarch = RetroArch
-emu.lumen = Lumen (beta)
-emu.note = Lumen's own emulator is in beta, with Lumen's pause screen and timeline. Applies from the next game.
+emu.lumen = Lumen
+emu.note = Lumen's own emulator, with Lumen's pause screen and timeline. A game it cannot run yet starts in RetroArch. Applies from the next game.
 emu.none = No system offers Lumen's emulator yet
 
 # library
@@ -237,6 +237,7 @@ display.theme_apply = Apply the theme
 display.no_themes = No themes in lumen/themes
 display.theme_confirm = LPSX will restart to apply the theme.
 display.crt = CRT filter
+display.crt_scanlines = Scanlines
 display.crt_soft = Soft
 display.crt_strong = Strong
 confirm.restart = Restart

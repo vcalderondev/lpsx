@@ -62,7 +62,10 @@
 #include "crt.h"
 #include "playdialog.h"
 
-#define COVER_CACHE_BYTES (32.0 * 1024 * 1024)   /* covers kept on the GPU */
+/* covers kept on the GPU: ~68 square covers at 1080p (halved, cover_halve), ~24 of the
+ * wide ones that keep their full size */
+#define COVER_CACHE_BYTES (24.0 * 1024 * 1024)
+static double g_cover_bytes;   /* covers on the GPU now (the cache's count, for the fps line) */
 
 /* ------------------------------------------------------------------------ */
 /* logging                                                                   */
@@ -307,8 +310,19 @@ static void stuck_report(void)
    g_stuck_n = 0;
 }
 
-static struct { int frames, slow, nin; double upd, draw, swap, upd_max, draw_max, swap_max, in_sum, in_max; Uint32 in_ts[8]; int in_n; } g_pf;
+static struct { int frames, slow, nin; double upd, draw, swap, upd_max, draw_max, swap_max, in_sum, in_max; Uint32 in_ts[8]; int in_n;
+                int nc; double c_dec, c_dec_max, c_up, c_up_max, c_wait, c_wait_max; } g_pf;
 static void perf_input(Uint32 ts) { if (g_perf_on && g_pf.in_n < 8) g_pf.in_ts[g_pf.in_n++] = ts; }
+/* a cover handed over: the decoder's time (read + decode + halve), the upload on this
+ * thread, and from the request to the upload (what the eye waits for), in ms */
+static void perf_cover(double dec, double up, double wait)
+{
+   if (!g_perf_on) return;
+   g_pf.nc++; g_pf.c_dec += dec; g_pf.c_up += up; g_pf.c_wait += wait;
+   if (dec > g_pf.c_dec_max) g_pf.c_dec_max = dec;
+   if (up > g_pf.c_up_max) g_pf.c_up_max = up;
+   if (wait > g_pf.c_wait_max) g_pf.c_wait_max = wait;
+}
 static void perf_frame(double t, double t_upd, double t_pre, double t_end)
 {
    static double last;
@@ -346,6 +360,8 @@ static void perf_frame(double t, double t_upd, double t_pre, double t_end)
             g_pf.frames, g_pf.slow, g_pf.upd * k, g_pf.upd_max * 1000.0, g_pf.draw * k, g_pf.draw_max * 1000.0,
             g_pf.swap * k, g_pf.swap_max * 1000.0);
       if (g_pf.nin) logf_("perf: input latency %.0f ms avg, %.0f ms max (%d presses)", g_pf.in_sum / g_pf.nin, g_pf.in_max, g_pf.nin);
+      if (g_pf.nc) logf_("perf: covers %d, decode %.0f ms (max %.0f), upload %.1f ms (max %.1f), asked -> on screen %.0f ms (max %.0f)",
+                         g_pf.nc, g_pf.c_dec / g_pf.nc, g_pf.c_dec_max, g_pf.c_up / g_pf.nc, g_pf.c_up_max, g_pf.c_wait / g_pf.nc, g_pf.c_wait_max);
    }
    memset(&g_pf, 0, sizeof(g_pf)); last = t;
 }
@@ -1257,17 +1273,18 @@ static void game_placeholder(game_t *g)
    g->col[1] = 0.20f + ((h >> 8) & 255) / 640.0f;
    g->col[2] = 0.30f + ((h >> 16) & 255) / 512.0f;
    g->acc[0] = g->col[2]; g->acc[1] = g->col[0]; g->acc[2] = g->col[1];
-   g->tex_w = g->tex_h = 256;
+   g->tex_w = g->tex_h = 256; g->tex_px = SP(256) * SP(256);
    g->tex = card_tex(g, 0);
    g->tex_state = -1;
 }
 
-static void game_finish_cover(game_t *g, SDL_Surface *s, const float avg[3], const float acc[3])
+/* ow x oh: the image's size before cover_halve(), whose proportions the tile keeps */
+static void game_finish_cover(game_t *g, SDL_Surface *s, int ow, int oh, const float avg[3], const float acc[3])
 {
    if (s)
    {
       g->tex = surface_to_tex(s, g_cover_mip, NULL);
-      g->tex_w = s->w; g->tex_h = s->h;
+      g->tex_w = ow > 0 ? ow : s->w; g->tex_h = oh > 0 ? oh : s->h; g->tex_px = s->w * s->h;
       memcpy(g->col, avg, sizeof(g->col));
       memcpy(g->acc, acc, sizeof(g->acc));
       g->tex_state = 1;
@@ -1392,44 +1409,120 @@ static void make_tile_glow(void)
 /* covers: decoded on a worker thread, uploaded on the main thread           */
 static SDL_mutex   *cv_mx;
 static SDL_cond    *cv_cv;
-static int          cv_req = -1, cv_busy, cv_done = -1, cv_quit;
-static unsigned     cv_gen, cv_req_gen, cv_done_gen;   /* library generation: a rescan drops stale results */
-static char         cv_path[512];
-static SDL_Surface *cv_surf;
-static float        cv_avg[3], cv_acc[3];
-
-static int cover_worker(void *unused)
+static int          cv_quit;
+static unsigned     cv_gen;   /* library generation: a rescan drops stale results */
+/* Two decoders: a page turn or a new system needs a dozen covers at once, and a cover is
+ * ~27 ms of PNG decoding on the A35 (512 px, tools/menu-cost), more with the stick's read.
+ * Each has one slot: a request (req >= 0) and its result (done >= 0), so nothing queues
+ * up behind a selection that has moved on. */
+#define CV_N 2
+static struct
 {
-   (void)unused;
+   int          req, done, busy;
+   unsigned     req_gen, done_gen;
+   char         path[512];
+   float        max_w, max_h;   /* device px: the largest the shelf draws this cover */
+   SDL_Surface *surf;
+   int          ow, oh;         /* the image's size before cover_halve() */
+   float        avg[3], acc[3];
+   double       t_req, ms;      /* perf: when it was asked for, the worker's time */
+} cv_s[CV_N];
+
+/* The covers are sampled in the nearest mipmap level (g_cover_mip 2): a level whose texels
+ * are more than sqrt(2) per screen pixel on the largest tile is never read, the GPU takes
+ * the next one. Such a level is halved here (2 x 2 box, what glGenerateMipmap makes) before
+ * the upload: the same picture on the shelf, a quarter of the memory, the upload and the
+ * mipmap generation. A 512 px cover on a square box at 1080p (the selected tile is 294 px)
+ * goes up at 256. */
+static SDL_Surface *cover_halve(SDL_Surface *c, float max_w, float max_h)
+{
+   while (c->w >= 4 && c->h >= 4 && max_w > 0.0f && max_h > 0.0f)
+   {
+      /* cover-fill (draw_tile): the texture is cropped to the box, so texels per pixel
+       * follow the axis that fills it */
+      const float rho = fminf(c->w / max_w, c->h / max_h);
+      SDL_Surface *h;
+      int x, y;
+      if (rho <= 1.4143f) break;
+      h = SDL_CreateRGBSurface(0, c->w / 2, c->h / 2, 32, 0x000000ffu, 0x0000ff00u, 0x00ff0000u, 0xff000000u);
+      if (!h) break;
+      for (y = 0; y < h->h; y++)
+      {
+         const unsigned char *a = (const unsigned char *)c->pixels + (2 * y) * c->pitch, *b = a + c->pitch;
+         unsigned char *o = (unsigned char *)h->pixels + y * h->pitch;
+         for (x = 0; x < h->w; x++, a += 8, b += 8, o += 4)
+         {
+            o[0] = (unsigned char)((a[0] + a[4] + b[0] + b[4] + 2) >> 2);
+            o[1] = (unsigned char)((a[1] + a[5] + b[1] + b[5] + 2) >> 2);
+            o[2] = (unsigned char)((a[2] + a[6] + b[2] + b[6] + 2) >> 2);
+            o[3] = (unsigned char)((a[3] + a[7] + b[3] + b[7] + 2) >> 2);
+         }
+      }
+      SDL_FreeSurface(c);
+      c = h;
+   }
+   return c;
+}
+
+static int cover_worker(void *arg)
+{
+   const int k = (int)(intptr_t)arg;
    SDL_LockMutex(cv_mx);
    while (!cv_quit)
    {
-      int idx; unsigned gen; char path[512]; SDL_Surface *s, *c = NULL;
-      float avg[3] = { 0.3f, 0.3f, 0.35f }, acc[3] = { 0.3f, 0.3f, 0.35f };
-      while (cv_req < 0 && !cv_quit) SDL_CondWait(cv_cv, cv_mx);
+      int idx, ow = 0, oh = 0; unsigned gen; char path[512]; SDL_Surface *s, *c = NULL;
+      float avg[3] = { 0.3f, 0.3f, 0.35f }, acc[3] = { 0.3f, 0.3f, 0.35f }, mw, mh;
+      double w0;
+      while (cv_s[k].req < 0 && !cv_quit) SDL_CondWait(cv_cv, cv_mx);
       if (cv_quit) break;
-      idx = cv_req; cv_req = -1;
-      gen = cv_req_gen;
-      snprintf(path, sizeof(path), "%s", cv_path);
+      idx = cv_s[k].req; cv_s[k].req = -1;
+      gen = cv_s[k].req_gen; mw = cv_s[k].max_w; mh = cv_s[k].max_h;
+      snprintf(path, sizeof(path), "%s", cv_s[k].path);
       SDL_UnlockMutex(cv_mx);
+      w0 = real_now_s();
       s = IMG_Load(path);
       if (s) { c = SDL_ConvertSurfaceFormat(s, SDL_PIXELFORMAT_ABGR8888, 0); SDL_FreeSurface(s); }
-      if (c) surface_avg(c, avg, acc);
+      if (c) { ow = c->w; oh = c->h; surface_avg(c, avg, acc); }
+      if (c && g_cover_mip == 2) c = cover_halve(c, mw, mh);
       SDL_LockMutex(cv_mx);
-      cv_surf = c; cv_done = idx; cv_done_gen = gen;
-      memcpy(cv_avg, avg, sizeof(avg)); memcpy(cv_acc, acc, sizeof(acc));
+      cv_s[k].surf = c; cv_s[k].ow = ow; cv_s[k].oh = oh; cv_s[k].done = idx; cv_s[k].done_gen = gen; cv_s[k].ms = (real_now_s() - w0) * 1000.0;
+      memcpy(cv_s[k].avg, avg, sizeof(avg)); memcpy(cv_s[k].acc, acc, sizeof(acc));
    }
    SDL_UnlockMutex(cv_mx);
    return 0;
 }
 
-static void cover_request(int idx, const char *path)
+/* a decoder with nothing asked of it and nothing to hand over, or -1 (main thread) */
+static int cover_free_slot(void)
+{
+   int k;
+   for (k = 0; k < CV_N; k++) if (!cv_s[k].busy) return k;
+   return -1;
+}
+
+static void cover_request(int k, int idx, const char *path, float ar)
 {
    SDL_LockMutex(cv_mx);
-   snprintf(cv_path, sizeof(cv_path), "%s", path);
-   cv_req = idx; cv_req_gen = cv_gen; cv_busy = 1;
-   SDL_CondSignal(cv_cv);
+   snprintf(cv_s[k].path, sizeof(cv_s[k].path), "%s", path);
+   cv_s[k].req = idx; cv_s[k].req_gen = cv_gen; cv_s[k].busy = 1; cv_s[k].t_req = now_s();
+   /* the selected tile (TILE_SEL high, the box's width), with a margin for the springs */
+   cv_s[k].max_h = 196.0f * 1.04f * g_ui_scale; cv_s[k].max_w = cv_s[k].max_h * ar;
+   SDL_CondBroadcast(cv_cv);
    SDL_UnlockMutex(cv_mx);
+}
+
+/* the library's indices change (rescan, rows rebuilt): requests not started and results
+ * not taken are dropped; one being decoded comes back with the old generation and is
+ * dropped on arrival. Call with cv_mx held. */
+static void cover_drop_locked(void)
+{
+   int k;
+   cv_gen++;
+   for (k = 0; k < CV_N; k++)
+   {
+      if (cv_s[k].req >= 0) { cv_s[k].req = -1; cv_s[k].busy = 0; }
+      if (cv_s[k].done >= 0) { if (cv_s[k].surf) SDL_FreeSurface(cv_s[k].surf); cv_s[k].surf = NULL; cv_s[k].done = -1; cv_s[k].busy = 0; }
+   }
 }
 
 /* ------------------------------------------------------------------------ */
@@ -2544,13 +2637,7 @@ static void library_rescan(int *sel_plat, int *sel)
       if (g_plat[p].label) glDeleteTextures(1, &g_plat[p].label);
       if (g_plat[p].logo_tex) glDeleteTextures(1, &g_plat[p].logo_tex);
    }
-   SDL_LockMutex(cv_mx);
-   cv_gen++;
-   /* a queued (not started) request or a finished result is for the old indices; one
-    * being decoded comes back with the old generation and is dropped on arrival */
-   if (cv_req >= 0) { cv_req = -1; cv_busy = 0; }
-   if (cv_done >= 0) { if (cv_surf) SDL_FreeSurface(cv_surf); cv_surf = NULL; cv_done = -1; cv_busy = 0; }
-   SDL_UnlockMutex(cv_mx);
+   SDL_LockMutex(cv_mx); cover_drop_locked(); SDL_UnlockMutex(cv_mx);
    g_ngames = 0; g_nplat = 0; g_nreal_games = 0; g_nreal_plat = 0;
    scan_library();
    build_platform_index();
@@ -2679,11 +2766,7 @@ static void coll_rows_build(void)
    {
       for (i = g_nreal_games; i < g_ngames; i++) game_free_tex(&g_games[i]);
       for (i = g_nreal_plat; i < g_nplat; i++) if (g_plat[i].label) glDeleteTextures(1, &g_plat[i].label);
-      SDL_LockMutex(cv_mx);
-      cv_gen++;
-      if (cv_req >= 0) { cv_req = -1; cv_busy = 0; }
-      if (cv_done >= 0) { if (cv_surf) SDL_FreeSurface(cv_surf); cv_surf = NULL; cv_done = -1; cv_busy = 0; }
-      SDL_UnlockMutex(cv_mx);
+      SDL_LockMutex(cv_mx); cover_drop_locked(); SDL_UnlockMutex(cv_mx);
       /* the real games in flight are dropped too: they are requested again */
       for (i = 0; i < g_nreal_games; i++) if (g_games[i].tex_state == 2) g_games[i].tex_state = 0;
    }
@@ -2740,11 +2823,7 @@ static void folder_row_close(void)
    r = &g_plat[g_nplat - 1];
    for (i = r->first; i < r->first + r->count; i++) game_free_tex(&g_games[i]);
    if (r->label) glDeleteTextures(1, &r->label);
-   SDL_LockMutex(cv_mx);
-   cv_gen++;   /* a cover on its way is for a game that leaves */
-   if (cv_req >= 0) { cv_req = -1; cv_busy = 0; }
-   if (cv_done >= 0) { if (cv_surf) SDL_FreeSurface(cv_surf); cv_surf = NULL; cv_done = -1; cv_busy = 0; }
-   SDL_UnlockMutex(cv_mx);
+   SDL_LockMutex(cv_mx); cover_drop_locked(); SDL_UnlockMutex(cv_mx);
    for (i = g_nreal_games; i < g_ngames; i++) if (g_games[i].tex_state == 2) g_games[i].tex_state = 0;
    g_ngames = r->first;
    g_nplat--;
@@ -4130,7 +4209,7 @@ int main(int argc, char **argv)
    SDL_CreateThread(bg_worker, "bg", NULL);
    cv_mx = SDL_CreateMutex();
    cv_cv = SDL_CreateCond();
-   SDL_CreateThread(cover_worker, "covers", NULL);
+   for (i = 0; i < CV_N; i++) { cv_s[i].req = cv_s[i].done = -1; SDL_CreateThread(cover_worker, "covers", (void *)(intptr_t)i); }
 
    g_font_title = open_font(fonts_semi, 34);
    if (!g_font_sub) g_font_sub = open_font(fonts_reg, 21);
@@ -4602,24 +4681,37 @@ int main(int argc, char **argv)
 
       /* cover streaming: decoded on the worker, nearest to the selection first */
       {
-         int done = -1, k;
-         SDL_Surface *cs = NULL; float avg[3], acc[3];
-         SDL_LockMutex(cv_mx);
-         if (cv_done >= 0) { done = cv_done; cs = cv_surf; memcpy(avg, cv_avg, sizeof(avg)); memcpy(acc, cv_acc, sizeof(acc)); cv_done = -1; cv_surf = NULL; cv_busy = 0; }
-         if (done >= 0 && cv_done_gen != cv_gen) { done = -1; if (cs) SDL_FreeSurface(cs); cs = NULL; }   /* before a rescan */
-         SDL_UnlockMutex(cv_mx);
-         if (done >= 0)
-         {
-            double ps = now_s();
-            game_finish_cover(&g_games[done], cs, avg, acc);
-            if (cs) SDL_FreeSurface(cs);
-            perf_stall("cover upload", ps);
+         int k, slot;
+         for (slot = 0; slot < CV_N; slot++)
+         {  /* the decoders' results: uploaded here (a cover is a quarter of what it was,
+             * cover_halve, so both fit in a frame) */
+            int done = -1, ow = 0, oh = 0;
+            SDL_Surface *cs = NULL; float avg[3], acc[3]; double asked = 0.0, wms = 0.0;
+            SDL_LockMutex(cv_mx);
+            if (cv_s[slot].done >= 0)
+            {
+               done = cv_s[slot].done; cs = cv_s[slot].surf; ow = cv_s[slot].ow; oh = cv_s[slot].oh; asked = cv_s[slot].t_req; wms = cv_s[slot].ms;
+               memcpy(avg, cv_s[slot].avg, sizeof(avg)); memcpy(acc, cv_s[slot].acc, sizeof(acc));
+               cv_s[slot].done = -1; cv_s[slot].surf = NULL; cv_s[slot].busy = 0;
+               if (cv_s[slot].done_gen != cv_gen) { done = -1; if (cs) SDL_FreeSurface(cs); cs = NULL; }   /* before a rescan */
+            }
+            SDL_UnlockMutex(cv_mx);
+            if (done >= 0)
+            {
+               double ps = now_s();
+               game_finish_cover(&g_games[done], cs, ow, oh, avg, acc);
+               if (cs) SDL_FreeSurface(cs);
+               perf_cover(wms, (now_s() - ps) * 1000.0, (now_s() - asked) * 1000.0);
+               perf_stall("cover upload", ps);
+            }
          }
          if (n)
          {
             /* what is on screen first (the selection, the row to its right, the tile
              * leaving on the left), then the page R1 would show and the one L1 would:
-             * a page turn finds its covers decoded instead of filling in one by one */
+             * a page turn finds its covers decoded instead of filling in one by one.
+             * Every free decoder gets the next cover missing; a placeholder (drawn on this
+             * thread) is one a frame. */
             static const signed char order[] = { 0, 1, -1, 2, 3, 4, 5, 6, 7, -2,
                                                  8, 9, 10, 11, 12, 13, -3, -4, -5, -6, -7, -8 };
             int placed = 0, oldest = -1;
@@ -4634,11 +4726,11 @@ int main(int argc, char **argv)
                   game_t *mg = &g_games[g->members[m]];
                   mg->tex_used = t;
                   if (placed || mg->tex_state) continue;
-                  if (mg->has_cover) { if (!cv_busy) { mg->tex_state = 2; cover_request(g->members[m], mg->cover); } placed = 1; }
+                  if (mg->has_cover) { if ((slot = cover_free_slot()) >= 0) { mg->tex_state = 2; cover_request(slot, g->members[m], mg->cover, pl->tile_ar); } else placed = 1; }
                   else { game_placeholder(mg); placed = 1; }
                }
                if (placed || g->tex_state) continue;
-               if (g->has_cover) { if (!cv_busy) { g->tex_state = 2; cover_request(gi, g->cover); } placed = 1; }
+               if (g->has_cover) { if ((slot = cover_free_slot()) >= 0) { g->tex_state = 2; cover_request(slot, gi, g->cover, pl->tile_ar); } else placed = 1; }
                else { double ps = now_s(); game_placeholder(g); placed = 1; perf_stall("placeholder", ps); }
             }
             /* covers away from the selection (and other systems' rows) stay on the GPU,
@@ -4648,10 +4740,11 @@ int main(int argc, char **argv)
             {
                game_t *g = &g_games[k];
                if (g->tex_state != 1 && g->tex_state != -1) continue;
-               bytes += (g->tex_state == 1 ? (double)g->tex_w * g->tex_h : (double)SP(256) * SP(256)) * 5.34;   /* RGBA with its mipmaps */
+               bytes += (double)g->tex_px * 5.34;   /* RGBA with its mipmaps */
                if (g->tex_used < t && (oldest < 0 || g->tex_used < g_games[oldest].tex_used)) oldest = k;
             }
             if (bytes > COVER_CACHE_BYTES && oldest >= 0) game_free_tex(&g_games[oldest]);
+            g_cover_bytes = bytes;
          }
       }
 
@@ -4990,7 +5083,7 @@ int main(int argc, char **argv)
       }
       if (t - fps_t >= 5.0)
       {
-         logf_("fps %.1f, rss %ld kB", frames / (t - fps_t), rss_kb());
+         logf_("fps %.1f, rss %ld kB, covers %.1f MB", frames / (t - fps_t), rss_kb(), g_cover_bytes / (1024.0 * 1024.0));
          frames = 0; fps_t = t;
       }
       (void)info_t;
@@ -5026,8 +5119,10 @@ int main(int argc, char **argv)
       if (req.app) snprintf(core, sizeof(core), "app");   /* no libretro core: run.sh runs the program */
       else if (settings_runs_native(lp->id, lp->runner, lp->core, lp->has_engine))
       {  /* lumen-play runs it with the system's own emulator (docs/systems.md, [launch]; the
-          * Emulators page of the settings when the system also has a RetroArch core) */
-         snprintf(core, sizeof(core), "native");
+          * Emulators page of the settings when the system also has a RetroArch core). The
+          * core stays in the request when there is one: run.sh starts the game in it when
+          * Lumen's emulator refuses it (a chip or a mapper it does not have yet) */
+         if (!lp->core[0]) snprintf(core, sizeof(core), "native");
          req.runner = "native"; req.engine = lp->engine;
       }
       req.core = core; req.content = g->content; req.system = lp->id; req.title = g->title;
@@ -5043,7 +5138,7 @@ int main(int argc, char **argv)
          req.crt = crt;
       }
       req.demo_seconds = demo && lp->demo_seconds > 0 ? lp->demo_seconds : settings_get_int("demo_seconds", 60, 20, 300);
-      if (lp->has_gfx && !req.app && !req.runner)   /* a native port or engine has no core to configure */
+      if (lp->has_gfx && !req.app && lp->core[0])   /* also for an engine: its RetroArch fallback */
       {
          char gkey[48];
          const char *gv, *nat;
@@ -5073,7 +5168,7 @@ int main(int argc, char **argv)
       else { logf_("launch request refused, not launching"); exit_code = 1; }
    }
    SDL_LockMutex(bg_mx); bg_quit = 1; SDL_CondSignal(bg_cv); SDL_UnlockMutex(bg_mx);
-   SDL_LockMutex(cv_mx); cv_quit = 1; SDL_CondSignal(cv_cv); SDL_UnlockMutex(cv_mx);
+   SDL_LockMutex(cv_mx); cv_quit = 1; SDL_CondBroadcast(cv_cv); SDL_UnlockMutex(cv_mx);
    logf_("exit %d", exit_code);
    SDL_GL_DeleteContext(ctx);
    SDL_DestroyWindow(win);

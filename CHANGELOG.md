@@ -5,6 +5,76 @@ Each release zip also lists the psc-platform components it ships (`lumen/VERSION
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-08
+
+Lumen's own emulators become the default for the NES, the Super Nintendo, the Game Boy
+Advance and the Mega Drive: their games run in lumen-play with lpsx-nes and the new
+lpsx-snes, lpsx-gba and lpsx-md instead of RetroArch's fceumm, snes9x, gpSP and Genesis
+Plus GX. A game they cannot run yet starts in RetroArch's core on its own, and saves carry
+over: both write the same `.srm` files. Save states made in RetroArch cannot be loaded by
+Lumen's emulators; they stay in place and load again if RetroArch is picked for the system.
+lpsx-snes runs a frame in about 7.3 ms on the console, of 16.7 ms.
+The dashboard starts about 0.8 s sooner and fills covers in faster with a quarter of the
+GPU memory, and the CRT filter gains a Scanlines level, the lightest pass.
+Platform: lumen-play v0.2.0; lpsx-nes and lpsx-snes v0.2.0; lpsx-gba and lpsx-md v0.1.0
+(`native.lock`).
+
+### Added
+- lpsx-snes, Lumen's Super Nintendo emulator (`lumen/engines/lpsx-snes.so`), built by the
+  release workflow at the tag in `native.lock`, with the console profile its repository
+  keeps for profile-guided optimization. It does not run games with a coprocessor chip
+  (DSP, Super FX, SA-1, S-DD1 and the like) or ROMs over 4 MB yet.
+- lpsx-gba, Lumen's Game Boy Advance emulator (`lumen/engines/lpsx-gba.so`): SRAM, Flash,
+  EEPROM and the real-time clock, with gpSP's `.srm` layout, so gpSP saves load as they are.
+  Without a BIOS file it uses its own; a real one in `retroarch/system/gba_bios.bin` is
+  used when present.
+- lpsx-md, Lumen's Mega Drive emulator (`lumen/engines/lpsx-md.so`): save RAM and Sega's
+  EEPROM in Genesis Plus GX's `.srm` layout, the Super Street Fighter II mapper. No 32X,
+  Sega CD or Master System yet.
+- The first time Lumen's emulator runs a game, RetroArch's save of it is copied to
+  `<saves>/retroarch-backup/<game>.srm`, once; that copy is never changed or removed. A
+  save RetroArch kept in a core folder (`<saves>/<core>/`) is copied to `<saves>/`, where
+  both emulators read it.
+- `debug/perf`: a line per second on the covers (decode, upload, request to on screen);
+  the `fps` line every 5 s says how much the covers hold on the GPU.
+- `tools/menu-cost`: the dashboard's CPU costs on the A35 (covers, backgrounds, texts, the
+  interface sounds), estimated on the Mac under qemu-arm.
+- CRT filter level "Scanlines" (Settings -> Display -> CRT filter: Off, Scanlines, Soft,
+  Strong; `crt = scanlines`): the lines alone, the lightest pass. A parabola per line, no
+  mask, curvature or glow; on psc-sim's software GPU it adds about 0.3 ms to a frame in
+  RetroArch against 2.6 ms for Soft. In the menu it needs no offscreen frame: the menu draws
+  straight to the screen and the lines are blended over it (no extra 1080p buffer, about
+  2 ms less per frame there than a pass through one). The same in the menu, in RetroArch
+  (`shaders/crt-lumen-scanlines.glslp`) and in Lumen's own emulators.
+- Lumen's own emulators get scanlines (lumen-play's `video_scanlines`) whenever the CRT
+  filter is on: lumen-play has no other CRT look yet.
+
+### Changed
+- `systems/nes.ini`, `snes.ini`, `gba.ini` and `megadrive.ini`: `runner = native`, so
+  Lumen's emulator runs these systems unless Settings → Library → Emulators says RetroArch
+  (`emulator.nes`, `emulator.snes`, `emulator.gba`, `emulator.megadrive`); a choice already
+  saved is kept. The setting no longer says "beta".
+- A game Lumen's emulator cannot run (an unsupported chip or mapper, no engine, a `.zip`)
+  starts in the system's RetroArch core instead of going back to the dashboard. The launch
+  request keeps the RetroArch core beside `runner=native` for this, and the system's
+  graphics preset applies to that core.
+- Save states: RetroArch's and Lumen's are different formats. Lumen's emulators keep theirs
+  in `<states>/native/`, and a state made in RetroArch cannot be loaded by them (nor the
+  other way round); "Save and exit" in RetroArch does not resume in Lumen's emulator.
+- The dashboard shows about 0.8 s sooner at every start, the return from a game included.
+  It waited for the audio thread (`boot: audio wait 962 ms` of a 1763 ms start on the
+  console), which spent ~0.9 s synthesising the interface sounds with a `sinf` / `cosf` /
+  `expf` per sample. They are now made with recurrences: 1.1 G -> 77 M instructions
+  (`tools/menu-cost`), the same sounds within one step of the 16-bit output.
+- Covers fill in faster on a new system or a page turn: two decoders instead of one (a
+  512 px PNG cover is ~27 ms of the A35), and both results uploaded in the frame they
+  arrive.
+- Covers take a quarter of the GPU memory and of the upload: the top mipmap level, which
+  the shelf never samples (more than sqrt(2) texels per pixel on the selected tile), is
+  halved before the upload. Same picture on the shelf (psc-sim, 1080p, real GBA covers:
+  the selected tile within 4/255). `cover_trilinear=1` keeps every level.
+- The cover cache is 24 MB instead of 32: about 68 square covers at 1080p instead of 23.
+
 ## [0.29.0] - 2026-12-07
 
 Lumen's own emulators start, gradually: the NES can run in lumen-play, Lumen's game

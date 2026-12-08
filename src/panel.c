@@ -372,7 +372,7 @@ typedef struct {
    const char *why;             /* disabled row: tr key shown as a toast on Cross */
    const char *desc;            /* what the row does: tr key; its first sentence under the label, the rest in the help line */
    const char *group;           /* tr key of the group this row opens (a small caps header above it), NULL none */
-   const char *seg[3];          /* a segmented control instead of "< value >": every option, nseg of them */
+   const char *seg[4];          /* a segmented control instead of "< value >": every option, nseg of them */
    int nseg, seg_sel;
    float slider;                /* an amount 0..1 drawn as a slider, < 0 not one */
    char label[96], value[96];
@@ -674,12 +674,12 @@ static void page_build(void)
       { r->at_lo = !sc; r->at_hi = sc; }
       if (display_pending()) row_add(R_ACTION, ID_DSP_RESTART, tr("display.restart"), NULL);
       {  /* CRT filter: the dashboard changes at once, games from their next launch */
-         static const char *const k_crt_key[CRT_LEVELS] = { "value.off", "display.crt_soft", "display.crt_strong" };
+         static const char *const k_crt_key[CRT_LEVELS] = { "value.off", "display.crt_scanlines", "display.crt_soft", "display.crt_strong" };
          int cl = crt_level(), k;
          if ((r = row_add(R_CHOICE, ID_DSP_CRT, tr("display.crt"), tr(k_crt_key[cl]))))
          {
             r->at_lo = cl == CRT_OFF; r->at_hi = cl == CRT_LEVELS - 1; r->group = "group.look";
-            for (k = 0; k < CRT_LEVELS && k < 3; k++) r->seg[k] = tr(k_crt_key[k]);
+            for (k = 0; k < CRT_LEVELS && k < 4; k++) r->seg[k] = tr(k_crt_key[k]);
             r->nseg = k; r->seg_sel = cl;
          }
       }

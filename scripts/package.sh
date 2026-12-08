@@ -14,8 +14,9 @@
 #   pcsx_rearmed_libretro.so versions.txt
 # out/lumen and out/lumen-buttons must be built (build.sh). The native systems' runner and
 # engines come from their own repositories: LUMEN_PLAY_BIN (lumen-play, default
-# ../lumen-play/out/psc/lumen-play) and LUMEN_ENGINES (a folder of lpsx-*.so, default each
-# ../../emulation/lpsx-*/out/psc).
+# ../lumen-play/out/psc/lumen-play) and LUMEN_ENGINES (a folder of lpsx-*.so, or a pattern
+# of folders such as .../emulation/lpsx-*/out/psc, which is the default from
+# ../../emulation).
 #
 # Zip layout (unpack at the root of the USB stick, label SONY):
 #   lumen/                      frontend, scripts, data, assets

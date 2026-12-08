@@ -97,8 +97,8 @@ gfx.note_native = «Migliorata» aumenta la risoluzione o ammorbidisce l'immagin
 gfx.none = Nessun sistema offre grafica migliorata
 section.emulators = Emulatori
 emu.retroarch = RetroArch
-emu.lumen = Lumen (beta)
-emu.note = L'emulatore di Lumen è in beta, con la schermata di pausa e la linea del tempo di Lumen. Vale dal prossimo gioco.
+emu.lumen = Lumen
+emu.note = L'emulatore di Lumen, con la schermata di pausa e la linea del tempo di Lumen. Un gioco che non può ancora avviare si apre in RetroArch. Vale dal prossimo gioco.
 emu.none = Nessun sistema offre ancora l'emulatore di Lumen
 
 # libreria
@@ -237,6 +237,7 @@ display.theme_apply = Applica il tema
 display.no_themes = Nessun tema in lumen/themes
 display.theme_confirm = LPSX si riavvierà per applicare il tema.
 display.crt = Filtro CRT
+display.crt_scanlines = Linee
 display.crt_soft = Leggero
 display.crt_strong = Forte
 confirm.restart = Riavvia
