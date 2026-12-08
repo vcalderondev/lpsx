@@ -421,7 +421,15 @@ static void audit_apps(const asys_t *sy, const char *dir)
       snprintf(gdir, sizeof(gdir), "%s/%s", dir, e->d_name);
       s_games++;
       if (list_dir(gdir) <= 0) { issue(K_EMPTYDIR, sy, e->d_name, NULL, gdir); continue; }
-      if ((i = list_find("app.ini", 0)) < 0) { issue(K_APPINI, sy, e->d_name, "app.ini", gdir); continue; }
+      if ((i = list_find("app.ini", 0)) < 0)
+      {  /* a recompiled port of Lumen's own engine (<ports>/<DISC-ID>/lpsx-<engine>-port.so) is
+          * not an app: the engine finds it by the disc's ID, the disc is the library entry */
+         char port[64];
+         snprintf(port, sizeof(port), "lpsx-%s-port.so", sy->engine[0] ? sy->engine : sy->id);
+         if (list_find(port, 0) >= 0) { s_games--; continue; }
+         issue(K_APPINI, sy, e->d_name, "app.ini", gdir);
+         continue;
+      }
       read_text(gdir, w_list[i], ini, sizeof(ini));
       ini_val(ini, "Title", title, sizeof(title));
       if (!title[0]) snprintf(title, sizeof(title), "%s", e->d_name);

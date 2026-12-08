@@ -76,6 +76,14 @@ jobs:
           $PSC_TOOLCHAIN/psc sh emulation/lpsx-snes/build-psc.sh
           $PSC_TOOLCHAIN/psc sh emulation/lpsx-gba/build-psc.sh
           $PSC_TOOLCHAIN/psc sh emulation/lpsx-md/build-psc.sh
+          # lpsx-psx: its runtime is psx-recompiler's, exported at the commit in runtime.lock
+          # on the runner (git), then built in the toolchain
+          if [ -n "${LPSX_PSX:-}" ]; then
+            git -c advice.detachedHead=false clone -q --depth 1 -b "$LPSX_PSX" "https://x-access-token:$GH_TOKEN@github.com/vcalderondev/lpsx-psx.git" emulation/lpsx-psx
+            git clone -q --filter=blob:none --no-checkout "https://x-access-token:$GH_TOKEN@github.com/vcalderondev/psx-recompiler.git" tooling/psx-recompiler
+            make -C emulation/lpsx-psx export
+            $PSC_TOOLCHAIN/psc sh emulation/lpsx-psx/build-psc.sh
+          fi
           sudo chown -R "$(id -u)" core emulation
       - name: Package
         run: |

@@ -98,6 +98,7 @@ gfx.none = Ningún sistema ofrece gráficos mejorados
 section.emulators = Emuladores
 emu.retroarch = RetroArch
 emu.lumen = Lumen
+emu.lumen_alpha = Lumen (alfa)
 emu.note = El emulador propio de Lumen, con la pantalla de pausa y la línea de tiempo de Lumen. Un juego que aún no puede ejecutar se abre en RetroArch. Se aplica desde el siguiente juego.
 emu.none = Ningún sistema ofrece todavía el emulador de Lumen
 

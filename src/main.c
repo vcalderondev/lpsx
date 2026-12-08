@@ -538,6 +538,8 @@ static void platform_from_decl(platform_t *pl, const char *ini)
    decl_get(ini, "launch", "runner", pl->runner, sizeof(pl->runner), "retroarch");
    decl_get(ini, "launch", "engine", pl->engine, sizeof(pl->engine), "");
    pl->has_engine = pl->engine[0] != 0;
+   decl_get(ini, "launch", "engine_status", v, sizeof(v), "");
+   pl->engine_alpha = !strcmp(v, "alpha");
    if (!pl->engine[0]) snprintf(pl->engine, sizeof(pl->engine), "%s", pl->id);
    decl_get(ini, "media", "kind", v, sizeof(v), "disc");
    pl->kind = !strcmp(v, "cartridge") || !strcmp(v, "card") ? KIND_CART : (!strcmp(v, "arcade") ? KIND_ARCADE : KIND_DISC);
@@ -2701,7 +2703,7 @@ static void coll_row_add(const char *id, const char *name, int folder)
    snprintf(p->id, sizeof(p->id), "%s", id);
    snprintf(p->name, sizeof(p->name), "%s", name);
    p->logo[0] = 0; p->logo_tex = 0; p->label = 0; p->show_name = 1;
-   p->has_gfx = 0; p->has_native = 0; p->demo_allowed = 0; p->has_engine = 0;
+   p->has_gfx = 0; p->has_native = 0; p->demo_allowed = 0; p->has_engine = 0; p->engine_alpha = 0;
    p->first = g_ngames; p->count = n;
    p->label = text_tex(g_font_tab ? g_font_tab : g_font_small, p->name, &p->label_w, &p->label_h);
    for (k = 0; k < n; k++)

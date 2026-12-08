@@ -742,11 +742,12 @@ static void page_build(void)
       {
          int nat;
          if (!emu_choice(i)) continue;
+         const char *lumen = g_plat[i].engine_alpha ? "emu.lumen_alpha" : "emu.lumen";
          nat = emu_native(i);
-         if ((r = row_add(R_CHOICE, ID_EMU + i, g_plat[i].name, tr(nat ? "emu.lumen" : "emu.retroarch"))))
+         if ((r = row_add(R_CHOICE, ID_EMU + i, g_plat[i].name, tr(nat ? lumen : "emu.retroarch"))))
          {
             r->at_lo = !nat; r->at_hi = nat; r->nseg = 2; r->seg_sel = nat;
-            r->seg[0] = tr("emu.retroarch"); r->seg[1] = tr("emu.lumen");
+            r->seg[0] = tr("emu.retroarch"); r->seg[1] = tr(lumen);
          }
       }
       snprintf(s_foot, sizeof(s_foot), "%s", tr(!s_nrows ? "emu.none" : "emu.note"));

@@ -22,7 +22,8 @@
 #   lumen/                      frontend, scripts, data, assets
 #   lumen/retroarch/            RetroArch 1.22 + Lumen's config, menu assets + joypad profiles
 #   lumen/cores/                libretro cores
-#   lumen/lumen-play, lumen/engines/   native runner and Lumen's own emulators (lpsx-<id>.so)
+#   lumen/lumen-play, lumen/engines/   native runner and Lumen's own emulators (lpsx-<id>.so,
+#                               psx-emulator.so for lpsx-psx.so)
 #   lumen/compositor/           the PSC compositor packages (Wayland 1.26 + Weston)
 #   lumen/logs/                 empty, for the boot payload and Lumen
 #   d8781dae-.../{diag,LDIAG.BIN}   Lumen's own boot payload: Sony's usb_watch runs it
@@ -50,7 +51,9 @@ cp out/lumen out/lumen-buttons scripts/run.sh scripts/boot.sh scripts/power.sh s
 chmod 755 "$L/lumen" "$L/lumen-buttons"
 cp "$LP_BIN" "$L/lumen-play"; chmod 755 "$L/lumen-play"
 mkdir -p "$L/engines"
-for f in ${LUMEN_ENGINES:-../../emulation/lpsx-*/out/psc}/lpsx-*.so; do [ -f "$f" ] && cp "$f" "$L/engines/"; done
+# an engine may come with helper libraries it loads itself (*-emulator.so: lpsx-psx.so's
+# emulator mode); the recompiled ports (out/psc/ports/) are per game and never packaged
+for f in ${LUMEN_ENGINES:-../../emulation/lpsx-*/out/psc}/lpsx-*.so ${LUMEN_ENGINES:-../../emulation/lpsx-*/out/psc}/*-emulator.so; do [ -f "$f" ] && cp "$f" "$L/engines/"; done
 # every system that can run natively (runner = native, or an engine beside its core) needs its engine
 for ini in dist/systems/*.ini; do
   grep -q '^runner *= *native\|^engine *=' "$ini" || continue
