@@ -10,7 +10,7 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
   folder (`lpsx/`, the console's `/media/lpsx`), the programs (`lpsx`, `lpsx-buttons`,
   `lpsx-play`), the release (`lpsx-<ver>.zip` and `.manifest`), the CRT shaders
   (`crt-lpsx*`), RetroArch's Ozone theme art (`ozone/png/lpsx/`) and every `LPSX_*`
-  variable. Platform: psc-platform v2.11.0.
+  variable. Platform: psc-platform v2.11.1.
 
 ### Added
 - A stick from before the rename moves to the new folder by itself: at the next start the

@@ -1,3 +1,3 @@
 # psc-platform release whose assets go into every LPSX release
 # (github.com/vcalderondev/psc-platform/releases): compositor, RetroArch, cores.
-PSC_PLATFORM=v2.11.0
+PSC_PLATFORM=v2.11.1
