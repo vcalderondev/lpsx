@@ -5,6 +5,8 @@ Each release zip also lists the psc-platform components it ships (`lumen/VERSION
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-08
+
 Lumen's own emulators become the default for the NES, the Super Nintendo, the Game Boy
 Advance and the Mega Drive: their games run in lumen-play with lpsx-nes and the new
 lpsx-snes, lpsx-gba and lpsx-md instead of RetroArch's fceumm, snes9x, gpSP and Genesis
@@ -12,6 +14,8 @@ Plus GX. A game they cannot run yet starts in RetroArch's core on its own, and s
 over: both write the same `.srm` files. Save states made in RetroArch cannot be loaded by
 Lumen's emulators; they stay in place and load again if RetroArch is picked for the system.
 lpsx-snes runs a frame in about 7.3 ms on the console, of 16.7 ms.
+The dashboard starts about 0.8 s sooner and fills covers in faster with a quarter of the
+GPU memory, and the CRT filter gains a Scanlines level, the lightest pass.
 Platform: lumen-play v0.2.0; lpsx-nes and lpsx-snes v0.2.0; lpsx-gba and lpsx-md v0.1.0
 (`native.lock`).
 
