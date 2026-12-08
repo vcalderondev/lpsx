@@ -2,10 +2,16 @@
  * The lightest of Lumen's CRT looks (setting crt = scanlines), the same as the dashboard's
  * scanlines pass (src/crt.c, FS_LINE): each line of the game gets a bright middle and darker
  * edges, a parabola 1 - depth * (2f)^2 times a gain that wins back the light it takes. No
- * mask, no curvature, no halation, no vignette. Per pixel: one bilinear fetch (at the
- * line's centre for native lines, so a line keeps one colour) and a handful of mediump
- * operations; everything else is worked out per vertex. Cores that render above 300 lines
- * (480i, enhanced resolutions) get one scanline per 2 (or 4...) of their lines.
+ * mask, no curvature, no halation, no vignette. Cores that render above 300 lines (480i,
+ * enhanced resolutions) get one scanline per 2 (or 4...) of their lines.
+ * Per pixel: one fract, one bilinear fetch, two multiply-adds and the colour's multiply.
+ * With t the place in the line (0..1, f = t - 1/2) the parabola is rewritten as
+ *    gain (1 - depth (2f)^2) = gain (1 - depth) + 4 depth gain (t - t^2)
+ * (two constants from the vertex), and the line's centre, where native lines are sampled
+ * so a line keeps one colour, is the pixel's own y moved by (1/2 - t) lines:
+ *    y = (y_pixel + span / 2) - t span     (span = 0: the pixel's own y)
+ * so the pixel needs no floor, no subtraction of 1/2 and no per-pixel products of
+ * constants. Same output as the first version (commit 4a04769) to the rounding.
  * Preset: crt-lumen-scanlines.glslp. */
 #version 130
 
@@ -29,9 +35,9 @@
 
 COMPAT_ATTRIBUTE vec4 VertexCoord;
 COMPAT_ATTRIBUTE vec4 TexCoord;
-COMPAT_VARYING vec2 vT;                 /* texture coordinates */
-COMPAT_VARYING float vL;                /* virtual line (its fraction is the place in the line) */
-COMPAT_FLAT COMPAT_VARYING vec4 vK;     /* texture y = line * x + y (native lines), 1 - native; depth * 4, gain */
+COMPAT_VARYING vec2 vT;                 /* texture x; texture y + half a line (native lines) */
+COMPAT_VARYING float vL;                /* line coordinate: its fraction is the place in the line */
+COMPAT_FLAT COMPAT_VARYING vec4 vK;     /* a line in the texture (0: not native); gain (1 - depth); 4 depth gain */
 uniform mat4 MVPMatrix;
 uniform vec2 TextureSize;
 uniform vec2 InputSize;
@@ -48,9 +54,11 @@ void main()
    float span = InputSize.y / TextureSize.y;     /* the image inside the (padded) texture */
    float lines = InputSize.y / exp2(max(ceil(log2(InputSize.y / 300.0)), 0.0));
    float nat = lines < InputSize.y - 0.5 ? 0.0 : 1.0;
-   vT = TexCoord.xy;
+   float ls = nat * span / lines;
+   float gain = 1.0 / (1.0 - SCAN_DEPTH / 3.0);
+   vT = vec2(TexCoord.x, TexCoord.y + 0.5 * ls);
    vL = TexCoord.y / span * lines;
-   vK = vec4(nat * span / lines, 1.0 - nat, SCAN_DEPTH * 4.0, 1.0 / (1.0 - SCAN_DEPTH / 3.0));
+   vK = vec4(ls, gain * (1.0 - SCAN_DEPTH), 4.0 * SCAN_DEPTH * gain, 0.0);
 }
 
 #elif defined(FRAGMENT)
@@ -83,10 +91,9 @@ COMPAT_FLAT COMPAT_VARYING HP vec4 vK;
 
 void main()
 {
-   HP float fl = floor(vL);
-   /* native lines: the line's centre (fl + 0.5 lines); otherwise the pixel's own place */
-   vec3 c = COMPAT_TEXTURE(Texture, vec2(vT.x, (fl + 0.5) * vK.x + vT.y * vK.y)).rgb;
-   float f = vL - fl - 0.5;
-   FragColor = vec4(c * (vK.w - vK.w * vK.z * f * f), 1.0);
+   HP float t = fract(vL);
+   vec3 c = COMPAT_TEXTURE(Texture, vec2(vT.x, vT.y - t * vK.x)).rgb;
+   float u = t;                                 /* the parabola in mediump (FP16: twice the rate) */
+   FragColor = vec4(c * (vK.y + vK.z * (u - u * u)), 1.0);
 }
 #endif
