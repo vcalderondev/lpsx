@@ -40,6 +40,9 @@
 # 3: no engine, or 5: the engine refused it, e.g. a chip or mapper it lacks; or an archive
 # such as .zip, which lpsx-play does not open) starts in the request's RetroArch core
 # instead, when the request names one (core= a path, not "native").
+# The PlayStation engine (lpsx-psx.so, an alpha) runs a game's recompiled port when
+# $LPX_PSX_PORTS/<DISC-ID>/lpsx-psx-port.so exists and every other .cue in its emulator; a
+# .chd or .pbp goes to RetroArch without trying it.
 # Its states are its own format, so they live in <states>/native. Its save RAM is
 # RetroArch's: the same <saves>/<content name>.srm, the same raw bytes (lpsx_native_saves).
 # With the CRT filter on (any level) it draws its own scanlines: --option video_scanlines=on.
@@ -447,6 +450,8 @@ lpsx_run_native() {
   [ -x "${lp_bin}" ] || { cp -f "${lp_bin}" /tmp/lpsx-play-bin && chmod +x /tmp/lpsx-play-bin && lp_bin=/tmp/lpsx-play-bin; }
   slog "native: ${L_CONTENT} (engine ${lp_eng}, profile ${L_PROFILE}, states ${L_STATES}${LPSX_RA_ENTRYSLOT:+, resume slot ${LPSX_RA_ENTRYSLOT}})"
   rm -f /tmp/lpsx-play.pid
+  # lpsx-psx.so: a game's recompiled port is <ports>/<DISC-ID>/lpsx-psx-port.so
+  LPX_PSX_PORTS="${LPX_PSX_PORTS:-/media/games/psx-native}" \
   SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-wayland}" "${lp_bin}" --fullscreen \
     --engines "${LPSX_HOME}/engines" --core "${lp_eng}" --title "${L_TITLE}" \
     ${L_SAVES:+--save-dir "${L_SAVES}"} --state-dir "${L_STATES}" \
@@ -563,6 +568,9 @@ while true; do
     # nat_why: why RetroArch runs the game instead (empty: lpsx-play ran it)
     nat_why=""
     case "${L_CONTENT##*.}" in [Zz][Ii][Pp]|7[Zz]) nat_why="lpsx-play does not open .${L_CONTENT##*.} archives" ;; esac
+    # LPSX's PlayStation engine reads .cue (and .m3u) discs only: lpsx-play would load a
+    # whole .chd or .pbp into memory before the engine refused it
+    case "${L_SYSTEM}:${L_CONTENT##*.}" in psx:[Cc][Hh][Dd]|psx:[Pp][Bb][Pp]) nat_why="LPSX's PlayStation engine does not read .${L_CONTENT##*.} yet" ;; esac
     [ -z "${nat_why}" ] && { lpsx_native_saves || nat_why="its save RAM could not be backed up"; }
     if [ -z "${nat_why}" ]; then
       nat_states=${L_STATES}

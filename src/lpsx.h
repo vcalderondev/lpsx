@@ -35,6 +35,7 @@ typedef struct {
    char id[32], name[48], logo[300], core[128];
    char runner[16], engine[32];   /* [launch] runner = native: lpsx-play with lpsx-<engine>.so, no core */
    int has_engine;             /* [launch] engine declared: LPSX's emulator is an option (settings_runs_native) */
+   int engine_alpha;           /* [launch] engine_status = alpha: Settings shows LPSX's emulator as an alpha */
    char layout[8], paths[512], exts[128], sound[300];
    char meta[300];             /* layout = stock: metadata file next to the declaration */
    char ports[512];            /* native ports listed with this system's games ([library] ports, default <root>/games/<id>-native) */

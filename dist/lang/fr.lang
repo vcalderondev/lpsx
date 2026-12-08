@@ -98,6 +98,7 @@ gfx.none = Aucun système ne propose de graphismes améliorés
 section.emulators = Émulateurs
 emu.retroarch = RetroArch
 emu.lpsx = LPSX
+emu.lpsx_alpha = LPSX (alpha)
 emu.note = L'émulateur de LPSX, avec l'écran de pause et la frise de LPSX. Un jeu qu'il ne lance pas encore s'ouvre dans RetroArch. S'applique dès le prochain jeu.
 emu.none = Aucun système ne propose encore l'émulateur de LPSX
 
