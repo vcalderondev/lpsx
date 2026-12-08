@@ -204,6 +204,15 @@ static const partial_t k_plastic[] = { { 1.00f, 1.00f, 0.011f }, { 1.83f, 0.55f,
 static const partial_t k_switch[]  = { { 1.00f, 1.00f, 0.016f }, { 2.21f, 0.50f, 0.010f }, { 3.72f, 0.28f, 0.006f }, { 5.90f, 0.12f, 0.004f } };
 static const partial_t k_light[]   = { { 1.00f, 1.00f, 0.30f }, { 2.76f, 0.42f, 0.16f }, { 5.40f, 0.20f, 0.07f }, { 8.93f, 0.08f, 0.035f } };
 
+/* The damped sines run as recurrences (a phasor turned by a fixed rotation, a decay
+ * multiplied by a fixed factor, in double): the samples of sinf / cosf / expf of every
+ * index within one step of the S16 output, for 77 M instructions instead of 1.1 G. Per
+ * sample, those calls were ~0.9 s of the A35 at every start, and the dashboard waits for
+ * the audio thread before it shows ("boot: audio wait"). */
+typedef struct { double c, s, cr, sr; } osc_t;   /* cos, sin of the phase; cos, sin of the step */
+static void osc_init(osc_t *o, double w) { o->c = 1.0; o->s = 0.0; o->cr = cos(w); o->sr = sin(w); }
+static void osc_step(osc_t *o) { const double c = o->c * o->cr - o->s * o->sr; o->s = o->s * o->cr + o->c * o->sr; o->c = c; }
+
 static void fx_strike(float *b, int n, float at, float f, const partial_t *mat, float amp, float attack, float body)
 {
    const int i0 = (int)(at * dev_rate), m = (int)(attack * dev_rate);
@@ -213,20 +222,31 @@ static void fx_strike(float *b, int n, float at, float f, const partial_t *mat, 
       const float fk = f * mat[k].ratio;
       const double w = 6.2831853 * fk / dev_rate;
       int last = (int)(mat[k].tau * 9.0f * dev_rate);   /* under -78 dB after 9 decays */
+      osc_t tone, beat;   /* sin(1.0006 x) + sin(0.9994 x) = 2 sin(x) cos(0.0006 x) */
+      double e = 1.0;
+      const double de = exp(-1.0 / ((double)mat[k].tau * dev_rate));
       if (fk > 0.45f * dev_rate) continue;
       if (last > n - i0) last = n - i0;
+      osc_init(&tone, w); osc_init(&beat, w * 0.0006);
       for (i = 0; i < last; i++)
-      {  /* sin(1.0006 x) + sin(0.9994 x) = 2 sin(x) cos(0.0006 x) */
-         float e = expf(-(float)i / (mat[k].tau * dev_rate)) * (i < m ? 0.5f - 0.5f * cosf(3.14159265f * i / m) : 1.0f);
-         b[i0 + i] += amp * mat[k].amp * sinf((float)(w * i)) * cosf((float)(w * i * 0.0006)) * e;
+      {
+         const float a = i < m ? 0.5f - 0.5f * cosf(3.14159265f * i / m) : 1.0f;
+         b[i0 + i] += amp * mat[k].amp * (float)(tone.s * beat.c * e) * a;
+         osc_step(&tone); osc_step(&beat); e *= de;
       }
    }
    if (body > 0)
+   {
+      osc_t o;
+      double e = 1.0;
+      const double de = exp(-1.0 / (0.010 * dev_rate));
+      osc_init(&o, 6.2831853 * 150.0 / dev_rate);
       for (i = 0; i < dev_rate / 10 && i0 + i < n; i++)
       {
-         float t = (float)i / dev_rate;
-         b[i0 + i] += amp * body * sinf(6.2831853f * 150.0f * t) * expf(-t / 0.010f) * (i < m ? 0.5f - 0.5f * cosf(3.14159265f * i / m) : 1.0f);
+         b[i0 + i] += amp * body * (float)(o.s * e) * (i < m ? 0.5f - 0.5f * cosf(3.14159265f * i / m) : 1.0f);
+         osc_step(&o); e *= de;
       }
+   }
 }
 
 static void sfx_make(int id)
