@@ -17,12 +17,13 @@
 #include "settings.h"
 #include "crt.h"
 
-static const char *const k_ids[CRT_LEVELS] = { "off", "soft", "strong" };
+static const char *const k_ids[CRT_LEVELS] = { "off", "scanlines", "soft", "strong" };
 
 /* per level: scanline depth, mask depth, curvature, halation, vignette, scanline period
  * at 720p and 1080p (device px per virtual line: whole numbers, so no moire at the centre) */
 static const struct { float scan, mask, curv, halo, vig; int per720, per1080; } k_lv[CRT_LEVELS] = {
    { 0, 0, 0, 0, 0, 0, 0 },
+   { 0.40f, 0, 0, 0, 0, 3, 4 },   /* scanlines: drawn by its own light pass (FS_LINE) */
    { 0.30f, 0.16f, 0.022f, 0.14f, 0.22f, 2, 3 },
    { 0.55f, 0.32f, 0.045f, 0.24f, 0.34f, 3, 4 },
 };
@@ -129,6 +130,36 @@ static const char *FS_MESH =
    "   float k = vK;\n"
    FS_TAIL;
 
+/* The "scanlines" level: the lines alone, the lightest pass there is. One triangle, one
+ * bilinear fetch and three mediump operations per pixel (a parabola per virtual line,
+ * 1 - depth * (2f)^2, times a gain that wins back the light it takes); no mask, no
+ * curvature, no edge, no vignette. */
+static const char *VS_LINE =
+   "#version 300 es\n"
+   "uniform vec4 kC;\n"           /* virtual lines, line phase, depth, gain */
+   "out highp vec2 vUv;\n"
+   "out highp float vYl;\n"
+   "flat out mediump vec2 vS;\n"
+   "void main() {\n"
+   "   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));\n"
+   "   vUv = p;\n"
+   "   vYl = p.y * kC.x + kC.y;\n"
+   "   vS = vec2(kC.z * 4.0, kC.w);\n"
+   "   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);\n"
+   "}\n";
+static const char *FS_LINE =
+   "#version 300 es\n"
+   "precision mediump float;\n"
+   "uniform sampler2D uTex;\n"
+   "in highp vec2 vUv;\n"
+   "in highp float vYl;\n"
+   "flat in mediump vec2 vS;\n"
+   "out vec4 oc;\n"
+   "void main() {\n"
+   "   float f = fract(vYl) - 0.5;\n"
+   "   oc = vec4(texture(uTex, vUv).rgb * (vS.y - vS.y * vS.x * f * f), 1.0);\n"
+   "}\n";
+
 /* mesh: cells per half width / height up to where the corner starts, lines across each
  * corner (the arc's segments), plus the antialiasing ring */
 #ifndef MESH_NX
@@ -142,6 +173,8 @@ static const char *FS_MESH =
 typedef void (*fbtex_ms_fn)(GLenum, GLenum, GLenum, GLuint, GLint, GLsizei);
 typedef void (*rb_ms_fn)(GLenum, GLsizei, GLenum, GLsizei, GLsizei);
 
+static GLuint s_lprog;                         /* the scanlines level's program (FS_LINE) */
+static GLint  s_luTex, s_luC;
 static GLuint s_prog, s_vao, s_vbo, s_ibo, s_fbo, s_tex, s_depth, s_msfbo, s_mscol;
 static GLint  s_uTex, s_uA, s_uB, s_uC, s_uE, s_uK;
 static int    s_mesh = -1;                     /* the program in s_prog: 0 per pixel, 1 mesh */
@@ -206,6 +239,30 @@ static int program_init(int mesh)
    }
    s_mesh = mesh;
    s_mesh_w = s_mesh_h = 0;
+   return 0;
+}
+
+static int line_init(void)
+{
+   GLuint vs = compile(GL_VERTEX_SHADER, VS_LINE), fs = compile(GL_FRAGMENT_SHADER, FS_LINE);
+   GLint ok = 0;
+   if (!vs || !fs) return -1;
+   s_lprog = glCreateProgram();
+   glAttachShader(s_lprog, vs);
+   glAttachShader(s_lprog, fs);
+   glLinkProgram(s_lprog);
+   glDeleteShader(vs);
+   glDeleteShader(fs);
+   glGetProgramiv(s_lprog, GL_LINK_STATUS, &ok);
+   if (!ok) { logf_("crt: scanlines program link failed"); glDeleteProgram(s_lprog); s_lprog = 0; return -1; }
+   s_luTex = glGetUniformLocation(s_lprog, "uTex");
+   s_luC = glGetUniformLocation(s_lprog, "kC");
+   if (!s_vao)
+   {
+      glGenVertexArrays(1, &s_vao);
+      glGenBuffers(1, &s_vbo);
+      glGenBuffers(1, &s_ibo);
+   }
    return 0;
 }
 
@@ -361,9 +418,16 @@ int crt_begin(int w, int h)
    s_level = crt_level();
    if (s_level != CRT_OFF && !s_failed)
    {
-      const int mesh = !strcmp(settings_get("crt_pass", "pixel"), "mesh");
-      if (s_prog && mesh != s_mesh) { glDeleteProgram(s_prog); s_prog = 0; }   /* the setting changed */
-      if (!s_prog && program_init(mesh) < 0) s_failed = 1;
+      if (s_level == CRT_SCANLINES)
+      {
+         if (!s_lprog && line_init() < 0) s_failed = 1;
+      }
+      else
+      {
+         const int mesh = !strcmp(settings_get("crt_pass", "pixel"), "mesh");
+         if (s_prog && mesh != s_mesh) { glDeleteProgram(s_prog); s_prog = 0; }   /* the setting changed */
+         if (!s_prog && program_init(mesh) < 0) s_failed = 1;
+      }
       if (!s_failed && (w != s_w || h != s_h) && target_init(w, h) < 0) s_failed = 1;
       if (s_failed) logf_("crt: filter unavailable, drawing without it");
       else s_on = 1;
@@ -412,6 +476,19 @@ void crt_end(void)
    blend = glIsEnabled(GL_BLEND); depth = glIsEnabled(GL_DEPTH_TEST); scissor = glIsEnabled(GL_SCISSOR_TEST);
    glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST); glDisable(GL_SCISSOR_TEST);
    glViewport(0, 0, s_w, s_h);
+   if (lv == CRT_SCANLINES)
+   {  /* the light pass: the parabola's mean is 1 - depth / 3, the gain gives it back */
+      const float d = k_lv[lv].scan;
+      per = (float)(s_h >= 1000 ? k_lv[lv].per1080 : k_lv[lv].per720);
+      glUseProgram(s_lprog);
+      glUniform1i(s_luTex, 0);
+      glUniform4f(s_luC, s_h / per, 0.5f - 0.5f / per, d, 1.0f / (1.0f - d / 3.0f));
+      glBindTexture(GL_TEXTURE_2D, s_tex);
+      glBindVertexArray(s_vao);
+      glDisableVertexAttribArray(0);                      /* gl_VertexID only */
+      glDrawArrays(GL_TRIANGLES, 0, 3);
+      goto restore;
+   }
    /* the mask and the scanlines take light away: win most of it back (bright parts clip) */
    gain = powf(1.0f / ((1.0f - 0.35f * k_lv[lv].scan) * (1.0f - 0.667f * k_lv[lv].mask)), 0.85f);
    per = (float)(s_h >= 1000 ? k_lv[lv].per1080 : k_lv[lv].per720);
@@ -444,6 +521,7 @@ void crt_end(void)
       glDrawArrays(GL_TRIANGLES, 0, 3);
    }
 
+restore:
    glClearColor(cc[0], cc[1], cc[2], cc[3]);
    glBindBuffer(GL_ARRAY_BUFFER, (GLuint)abuf);
    glBindVertexArray(vao);

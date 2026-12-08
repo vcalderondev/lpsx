@@ -17,7 +17,7 @@
  *            (extract-dash.py pulls its shaders out of that src/crt.c) or dash-off (a copy)
  *   live   - the dashboard's CRT pass as it is: this program links src/crt.c and calls
  *            crt_begin() / crt_end() on a 1280x720 pbuffer; the level is soft, or strong
- *            when SCAN > 0.5
+ *            when SCAN > 0.5, scanlines when MASK is 0
  * prints: ms/frame (best of 3 runs of FRAMES frames each) */
 #define EGL_EGLEXT_PROTOTYPES
 #include <EGL/egl.h>
@@ -128,6 +128,7 @@ static void uniforms(GLuint p, float ow, float oh, float iw, float ih, float tw,
    glUseProgram(p);
    glUniformMatrix4fv(glGetUniformLocation(p, "MVPMatrix"), 1, GL_FALSE, mvp);
    glUniform2f(glGetUniformLocation(p, "OutputSize"), ow, oh);
+   glUniform1f(glGetUniformLocation(p, "SCAN_DEPTH"), par[0]);   /* crt-lumen-scanlines.glsl */
    glUniform2f(glGetUniformLocation(p, "InputSize"), iw, ih);
    glUniform2f(glGetUniformLocation(p, "TextureSize"), tw, th);
    glUniform1i(glGetUniformLocation(p, "Texture"), 0);
@@ -249,7 +250,7 @@ int main(int argc, char **argv)
 
    stock = program(STOCK);
    live = !strcmp(mode, "live");
-   if (live) g_level = par[0] > 0.5f ? "strong" : "soft";
+   if (live) g_level = par[0] > 0.5f ? "strong" : (par[1] == 0.0f ? "scanlines" : "soft");   /* no mask: the scanlines level */
    else if (!strcmp(mode, "dash")) crt = dash_program(argv[2]);
    else if (strcmp(mode, "none")) crt = program(slurp(argv[2]));
    glGenVertexArrays(1, &vao); glBindVertexArray(vao);

@@ -237,6 +237,7 @@ display.theme_apply = Design anwenden
 display.no_themes = Keine Designs in lumen/themes
 display.theme_confirm = LPSX startet neu, um das Design anzuwenden.
 display.crt = CRT-Filter
+display.crt_scanlines = Zeilen
 display.crt_soft = Sanft
 display.crt_strong = Stark
 confirm.restart = Neu starten

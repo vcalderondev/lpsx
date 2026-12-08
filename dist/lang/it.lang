@@ -237,6 +237,7 @@ display.theme_apply = Applica il tema
 display.no_themes = Nessun tema in lumen/themes
 display.theme_confirm = LPSX si riavvierà per applicare il tema.
 display.crt = Filtro CRT
+display.crt_scanlines = Linee
 display.crt_soft = Leggero
 display.crt_strong = Forte
 confirm.restart = Riavvia
