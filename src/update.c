@@ -20,18 +20,18 @@
 #include <time.h>
 #include <unistd.h>
 #include <zlib.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "settings.h"
 #include "update.h"
 #include "version.h"
 
-#define REPO        "vcalderondev/lumen-psx"
-#define RELEASES    "https://lpsx.dev/services/releases"      /* lumen-web netlify/functions/releases.mts */
+#define REPO        "vcalderondev/lpsx"
+#define RELEASES    "https://lpsx.dev/services/releases"      /* lpsx-web netlify/functions/releases.mts */
 #define GH_LATEST   "https://api.github.com/repos/" REPO "/releases/latest"
 #define CDN         "https://github.com/" REPO "/releases/download/"
 #define BOOT_DIR    "d8781dae-c45c-4fc1-b961-e03eedebbffb"
-#define TMP         "/tmp/lumen-update"
-#define GAP_MERGE   (256 * 1024)        /* entries closer than this share one request (lumen-web zip-remote.ts) */
+#define TMP         "/tmp/lpsx-update"
+#define GAP_MERGE   (256 * 1024)        /* entries closer than this share one request (lpsx-web zip-remote.ts) */
 #define GROUP_MAX   (8 * 1024 * 1024)   /* bytes of one request, in RAM (/tmp) */
 #define DAY         86400.0
 
@@ -210,11 +210,11 @@ static int rm_rf(const char *path)
 }
 static int exists(const char *p) { struct stat st; return stat(p, &st) == 0; }
 
-/* stick path of a manifest path: lumen/... lives in <home>, the rest at the stick root */
+/* stick path of a manifest path: lpsx/... lives in <home>, the rest at the stick root */
 static void stick_path(char *out, size_t n, const char *mp)
 {
-   if (!strncmp(mp, "lumen/", 6)) snprintf(out, n, "%s/%s", g_home, mp + 6);
-   else if (!strcmp(mp, "lumen")) snprintf(out, n, "%s", g_home);
+   if (!strncmp(mp, "lpsx/", 5)) snprintf(out, n, "%s/%s", g_home, mp + 5);
+   else if (!strcmp(mp, "lpsx")) snprintf(out, n, "%s", g_home);
    else snprintf(out, n, "%s/%s", g_root, mp);
 }
 
@@ -308,7 +308,7 @@ static int json_obj(const char *s, const char *e, const char *key, const char **
 }
 
 /* ------------------------------------------------------------------------ */
-/* versions (lumen-web src/app/core/version.ts compareVersions)              */
+/* versions (lpsx-web src/app/core/version.ts compareVersions)              */
 static int vcmp(const char *a, const char *b)
 {
    int i;
@@ -332,13 +332,14 @@ static int vcmp(const char *a, const char *b)
 static void installed_version(char *out, size_t n)
 {
    char path[300], *t, *p;
-   snprintf(out, n, "%s", LUMEN_VERSION);
+   snprintf(out, n, "%s", LPSX_VERSION);
    snprintf(path, sizeof(path), "%s/VERSION", g_home);
    if (!(t = read_all(path, NULL))) return;
-   if ((p = strstr(t, "Lumen PSX ")))
+   /* "LPSX v1.2.3"; "Lumen PSX v1.2.3" before the rename */
+   if ((p = strstr(t, "LPSX ")) || (p = strstr(t, "Lumen PSX ")))
    {
       size_t l;
-      p += 10; if (*p == 'v') p++;
+      p = strchr(p, ' ') + 1; if (*p == 'v') p++;
       l = strspn(p, "0123456789.-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ");
       if (l && l < n) { memcpy(out, p, l); out[l] = 0; }
    }
@@ -406,7 +407,7 @@ static int fetch_latest(char *version, size_t vn)
             if (p >= ae) break;
             os = p; oe = skip_val(p, ae); p = oe;
             if (json_str(os, oe, "name", name, sizeof(name)) != 0) continue;
-            if (!strncmp(name, "lumen-psx-", 10) && strlen(name) > 4 && !strcmp(name + strlen(name) - 4, ".zip"))
+            if (!strncmp(name, "lpsx-", 5) && strlen(name) > 4 && !strcmp(name + strlen(name) - 4, ".zip"))
             { snprintf(w_zip, sizeof(w_zip), "%s", name); w_zip_size = json_num(os, oe, "size"); }
          }
          ok = w_zip[0] != 0;
@@ -424,7 +425,7 @@ static int fetch_latest(char *version, size_t vn)
    }
    /* the names go into URLs and file names: only what a release can be called */
    if (strspn(w_tag, "v0123456789.-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") != strlen(w_tag) ||
-       strncmp(w_zip, "lumen-psx-", 10) || strchr(w_zip, '/') || strchr(w_man, '/')) return -1;
+       strncmp(w_zip, "lpsx-", 5) || strchr(w_zip, '/') || strchr(w_man, '/')) return -1;
    return 0;
 }
 
@@ -505,19 +506,19 @@ static const ment_t *man_find(const man_t *m, const char *path)
 }
 static void man_free(man_t *m) { free(m->e); free(m->text); memset(m, 0, sizeof(*m)); }
 
-/* lumen-web update.ts: isPreserved / CONFIG / scope */
+/* lpsx-web update.ts: isPreserved / CONFIG / scope */
 static int preserved(const char *p)
 {
-   static const char *const pre[] = { "lumen/settings.ini", "lumen/state.txt", "lumen/disable-boot" };
-   static const char *const dirs[] = { "lumen/profiles/", "lumen/logs/", "lumen/backup/", "lumen/.update/" };
+   static const char *const pre[] = { "lpsx/settings.ini", "lpsx/state.txt", "lpsx/disable-boot" };
+   static const char *const dirs[] = { "lpsx/profiles/", "lpsx/logs/", "lpsx/backup/", "lpsx/.update/" };
    size_t i, l = strlen(p);
    for (i = 0; i < sizeof(pre) / sizeof(pre[0]); i++) if (!strcmp(p, pre[i])) return 1;
    for (i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) if (!strncmp(p, dirs[i], strlen(dirs[i]))) return 1;
-   return !strncmp(p, "lumen/debug/", 12) && l > 4 && !strcmp(p + l - 4, ".log");
+   return !strncmp(p, "lpsx/debug/", 11) && l > 4 && !strcmp(p + l - 4, ".log");
 }
-static int is_config(const char *p) { return !strcmp(p, "lumen/lumen.conf") || !strcmp(p, "lumen/retroarch/retroarch.cfg"); }
+static int is_config(const char *p) { return !strcmp(p, "lpsx/lpsx.conf") || !strcmp(p, "lpsx/retroarch/retroarch.cfg"); }
 static int is_boot(const char *p) { return !strncmp(p, BOOT_DIR "/", sizeof(BOOT_DIR)); }
-static int in_scope(const char *p) { return !strncmp(p, "lumen/", 6) || is_boot(p); }
+static int in_scope(const char *p) { return !strncmp(p, "lpsx/", 5) || is_boot(p); }
 
 /* ------------------------------------------------------------------------ */
 /* the release zip, read over byte ranges                                    */
@@ -722,7 +723,7 @@ static int prepare_worker(void *unused)
       int has, act = -1;
       if (cancelled()) goto out;
       progress("update.phase_compare", (float)i / (float)nm.n * 0.999f);
-      if (e->dir || !in_scope(e->path) || !strcmp(e->path, "lumen/MANIFEST")) continue;
+      if (e->dir || !in_scope(e->path) || !strcmp(e->path, "lpsx/MANIFEST")) continue;
       stick_path(local, sizeof(local), e->path);
       has = stat(local, &st) == 0 && S_ISREG(st.st_mode);
       if (preserved(e->path)) { if (has) continue; act = A_WRITE; }
@@ -750,7 +751,7 @@ static int prepare_worker(void *unused)
       for (i = 0; i < om.n; i++)
       {
          const ment_t *o = &om.e[i];
-         if (!in_scope(o->path) || preserved(o->path) || !strcmp(o->path, "lumen/MANIFEST") || man_find(&nm, o->path)) continue;
+         if (!in_scope(o->path) || preserved(o->path) || !strcmp(o->path, "lpsx/MANIFEST") || man_find(&nm, o->path)) continue;
          if (!o->dir)
          {
             stick_path(local, sizeof(local), o->path);
@@ -812,18 +813,18 @@ static int prepare_worker(void *unused)
    progress("update.phase_finish", 1.0f);
    {
       int v = -1;
-      sb_add(&plan, "#", "Lumen PSX update plan 1");
+      sb_add(&plan, "#", "LPSX update plan 1");
       for (i = 0; i < nm.n; i++)
-         if (nm.e[i].dir && (in_scope(nm.e[i].path) || !strcmp(nm.e[i].path, "lumen") || !strcmp(nm.e[i].path, BOOT_DIR) ||
+         if (nm.e[i].dir && (in_scope(nm.e[i].path) || !strcmp(nm.e[i].path, "lpsx") || !strcmp(nm.e[i].path, BOOT_DIR) ||
                              (!strncmp(nm.e[i].path, "games/", 6) && !strchr(nm.e[i].path + 6, '/'))))
             sb_add(&plan, "d", nm.e[i].path);
       for (i = 0; i < ni; i++) if (items[i].boot_backup) sb_add(&plan, "b", items[i].m.path);
       for (i = 0; i < ni; i++)
       {
-         if (!strcmp(items[i].m.path, "lumen/VERSION")) { v = i; continue; }
+         if (!strcmp(items[i].m.path, "lpsx/VERSION")) { v = i; continue; }
          sb_add(&plan, items[i].act == A_NEWCOPY ? "n" : "w", items[i].m.path);
       }
-      if (v >= 0) sb_add(&plan, "w", "lumen/VERSION");
+      if (v >= 0) sb_add(&plan, "w", "lpsx/VERSION");
       for (i = 0; i < ndrop; i++) if (!man_find(&om, drop[i])->dir) sb_add(&plan, "x", drop[i]);
       {
          const char **dirs = drop ? calloc((size_t)ndrop + 1, sizeof(char *)) : NULL;
@@ -886,7 +887,7 @@ int update_staged(void)
 
 void update_init(void)
 {
-   const char *e = getenv("LUMEN_NET_SH");
+   const char *e = getenv("LPSX_NET_SH");
    s_mx = SDL_CreateMutex();
    snprintf(s_script, sizeof(s_script), "%s", e && *e ? e : "");
    if (!s_script[0]) snprintf(s_script, sizeof(s_script), "%s/net.sh", g_home);

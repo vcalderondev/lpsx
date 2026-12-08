@@ -2,9 +2,9 @@
  *
  * Three parts:
  *   device  a watcher thread polls /sys/block once a second for a USB disk that is not
- *           the one Lumen runs from, mounts its first partition read-only on MNT (the
+ *           the one LPSX runs from, mounts its first partition read-only on MNT (the
  *           system's `mount`, so the FUSE helpers of patched consoles work too) and
- *           notices when it goes away. LUMEN_USB2=<folder> replaces all of it with a
+ *           notices when it goes away. LPSX_USB2=<folder> replaces all of it with a
  *           folder (psc-sim: the drive is "plugged in" while the folder exists).
  *   worker  one thread for everything that touches a drive: folder listings, the copy,
  *           remounts, sync, eject. The render thread only posts requests and reads
@@ -14,7 +14,7 @@
  *
  * Copy rules: folders are merged; a file that is already on the destination with the
  * same size is skipped (so a copy cut short can simply be repeated); every other file is
- * written as "<name>.lumen-part", flushed every few MB and at its end, then renamed. On
+ * written as "<name>.lpsx-part", flushed every few MB and at its end, then renamed. On
  * an error, a stop or a drive that disappears the unfinished part is removed. The second
  * drive is mounted read-only and made writable only while it is the destination. */
 #define _GNU_SOURCE
@@ -32,7 +32,7 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/wait.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "transfer.h"
 #include "i18n.h"
 #include "music.h"
@@ -41,7 +41,7 @@
 #include "ui.h"
 
 /* ------------------------------------------------------------------------ */
-/* geometry (logical 1280x720), lumen-design usb-transfer*.html              */
+/* geometry (logical 1280x720), lpsx-design usb-transfer*.html              */
 #define CW       1120.0f   /* card                          */
 #define CH       540.0f
 #define CY       96.0f
@@ -58,12 +58,12 @@
 #define DVIS     6         /* destination rows visible      */
 #define NAME_LEN 256
 #define PATH_LEN 1024
-#define MNT      "/tmp/lumen-usb2"
-#define SEEN     "/tmp/lumen-usb2.seen"
-#define PART     ".lumen-part"
+#define MNT      "/tmp/lpsx-usb2"
+#define SEEN     "/tmp/lpsx-usb2.seen"
+#define PART     ".lpsx-part"
 #define OFFER_S  8.0
 
-enum { SIDE_OTHER, SIDE_LUMEN };
+enum { SIDE_OTHER, SIDE_LPSX };
 
 typedef struct { char name[NAME_LEN]; unsigned char dir, mark; } ent_t;
 
@@ -85,12 +85,12 @@ static struct {
 } s_dev;
 static int  s_events;            /* EV_*, taken by the render thread                  */
 static volatile int s_lost;      /* the second drive went away (a running copy stops) */
-static char s_sim[300];          /* LUMEN_USB2: a folder plays the second drive       */
-static char s_root_disk[32];     /* "sda": the disk Lumen runs from, never touched    */
+static char s_sim[300];          /* LPSX_USB2: a folder plays the second drive       */
+static char s_root_disk[32];     /* "sda": the disk LPSX runs from, never touched    */
 static char s_root_fs[16];
-static int  s_utf8;              /* mount FAT with utf8 names (not when the Lumen stick is FAT without it) */
-static long s_kbps;              /* LUMEN_USB2_KBPS: test hook, slows the copy down   */
-static long s_free_mb = -1;      /* LUMEN_USB2_FREE_MB: test hook, the free space a copy believes in */
+static int  s_utf8;              /* mount FAT with utf8 names (not when the LPSX stick is FAT without it) */
+static long s_kbps;              /* LPSX_USB2_KBPS: test hook, slows the copy down   */
+static long s_free_mb = -1;      /* LPSX_USB2_FREE_MB: test hook, the free space a copy believes in */
 
 /* the mount of `what` (a device node, or a mount point when by_dir) in /proc/mounts */
 static int mount_find(const char *what, int by_dir, char *dir, size_t dn, char *type, size_t tn, char *opts, size_t on)
@@ -135,7 +135,7 @@ static void root_find(void)
       snprintf(s_root_disk, sizeof(s_root_disk), "%s", best + 5);
       for (l = strlen(s_root_disk); l > 0 && s_root_disk[l - 1] >= '0' && s_root_disk[l - 1] <= '9'; ) s_root_disk[--l] = 0;
    }
-   /* names must mean the same bytes on both drives: a FAT Lumen stick mounted with the
+   /* names must mean the same bytes on both drives: a FAT LPSX stick mounted with the
     * kernel's default (iso8859-1) gets a FAT second drive mounted the same way */
    s_utf8 = strcmp(s_root_fs, "vfat") || strstr(bopts, "utf8") != NULL;
 }
@@ -300,7 +300,7 @@ static int watcher_main(void *arg)
          char opts[256] = "";
          if (s_sim[0])
          {
-            const char *e = getenv("LUMEN_USB2_FS");
+            const char *e = getenv("LPSX_USB2_FS");
             snprintf(mnt, sizeof(mnt), "%s", s_sim); snprintf(fs, sizeof(fs), "%s", e ? e : "vfat"); ok = 1;
          }
          else
@@ -308,7 +308,7 @@ static int watcher_main(void *arg)
             SDL_Delay(700);   /* let the kernel finish reading the partition table */
             SDL_LockMutex(s_op_mx);
             if (mount_find(node, 0, mnt, sizeof(mnt), fs, sizeof(fs), opts, sizeof(opts)))
-            {  /* someone mounted it already (or a previous Lumen left it): use it as it is */
+            {  /* someone mounted it already (or a previous LPSX left it): use it as it is */
                ok = 1; fuse = !strncmp(fs, "fuse", 4); mine = !strcmp(mnt, MNT);
             }
             else if (dev_mount(node, 0, fs, sizeof(fs), &fuse) == 0) { ok = 1; mine = 1; snprintf(mnt, sizeof(mnt), "%s", MNT); snprintf(opts, sizeof(opts), "ro"); }
@@ -719,7 +719,7 @@ static void do_copy(void)
    SDL_LockMutex(s_mx);
    s_cp.phase = PH_FINISH;
    SDL_UnlockMutex(s_mx);
-   if (w.status != C_LOST || dst_side == SIDE_LUMEN)
+   if (w.status != C_LOST || dst_side == SIDE_LPSX)
    {  /* renames and folders on the drive before anyone is told it is done */
       if ((fd = open(dst, O_RDONLY | O_CLOEXEC)) >= 0) { if (syncfs(fd) != 0) sync(); close(fd); }
       else if (w.files_done) sync();
@@ -787,7 +787,7 @@ static char    s_dev_mnt[300], s_dev_fs[16];
 static struct { char label[64], path[PATH_LEN], shown[200]; } s_dest[MAX_DEST];
 static int     s_ndest, s_dsel, s_dtop, s_dgen;
 static int     s_nsel;                     /* how many entries the copy takes */
-static char    s_dst_txt[300];             /* "Lumen USB / games / psx" */
+static char    s_dst_txt[300];             /* "LPSX USB / games / psx" */
 
 /* result of the last copy */
 static struct { int status, files, files_done, skipped, dst_side; long long bytes_done, need, avail; char name[NAME_LEN]; } s_res;
@@ -797,7 +797,7 @@ static label_t s_sk, s_st, s_l1, s_l2, s_l3, s_l4, s_b[2], s_offer;
 static label_t s_dl[POOL], s_dv[POOL];
 static int     s_dslot[POOL], s_dslot_gen[POOL];
 
-static const char *side_name(int side) { return tr(side == SIDE_LUMEN ? "xfer.lumen" : "xfer.other"); }
+static const char *side_name(int side) { return tr(side == SIDE_LPSX ? "xfer.lpsx" : "xfer.other"); }
 
 static void size_text(char *out, size_t n, long long b)
 {
@@ -944,7 +944,7 @@ void transfer_open(void)
    if (!s_threads || s_dev_state != DEV_READY) { panel_toast(s_dev_state == DEV_UNREADABLE ? "xfer.unreadable" : "xfer.none"); return; }
    snprintf(games, sizeof(games), "%s/games", g_root);
    pane_init(0, SIDE_OTHER, s_dev_mnt, s_dev_mnt, t);
-   pane_init(1, SIDE_LUMEN, g_root, stat(games, &st) == 0 && S_ISDIR(st.st_mode) ? games : g_root, t);
+   pane_init(1, SIDE_LPSX, g_root, stat(games, &st) == 0 && S_ISDIR(st.st_mode) ? games : g_root, t);
    s_act = 0; s_open = 1; s_view = V_BROWSE; s_t0 = t; s_offer_t = -100.0;
    if (s_fade.x < 0.02f) { s_fade.x = 0; s_fade.v = 0; }
    s_sub.x = s_sub.v = 0;
@@ -1040,7 +1040,7 @@ static void dest_build(void)
    snprintf(s_dest[0].label, sizeof(s_dest[0].label), "%s", tr("xfer.dest_open"));
    snprintf(s_dest[0].path, PATH_LEN, "%s", o->dir);
    s_ndest = 1;
-   for (i = 0; o->side == SIDE_LUMEN && i < s_nsys && s_ndest < MAX_DEST; i++)
+   for (i = 0; o->side == SIDE_LPSX && i < s_nsys && s_ndest < MAX_DEST; i++)
    {
       for (k = 1; k < s_ndest; k++) if (!strcmp(s_dest[k].path, s_sys[i].path)) break;
       if (k < s_ndest) continue;
@@ -1086,13 +1086,13 @@ static void copy_start(double t)
    s_view = V_COPY; s_copy_t0 = t;
 }
 
-/* the Lumen stick's own folder, and anything that holds it, is not deleted from here */
+/* the LPSX stick's own folder, and anything that holds it, is not deleted from here */
 static int delete_refused(void)
 {
    const pane_t *a = &s_pane[s_act];
    size_t hl = strlen(g_home);
    int i;
-   if (a->side != SIDE_LUMEN) return 0;
+   if (a->side != SIDE_LPSX) return 0;
    for (i = 0; i < a->n; i++)
    {
       char p[PATH_LEN];
@@ -1142,7 +1142,7 @@ static void copy_collect(double t)
    {  /* a delete that went well needs no card: back to the list */
       s_view = V_BROWSE;
       pane_reload(0, t); pane_reload(1, t);
-      if (s_res.dst_side == SIDE_LUMEN) ui_library_changed();
+      if (s_res.dst_side == SIDE_LPSX) ui_library_changed();
       panel_toast("xfer.deleted");
       music_sfx(SFX_CONFIRM);
       return;
@@ -1150,7 +1150,7 @@ static void copy_collect(double t)
    s_view = V_RESULT; s_btn = 0;
    s_sub.x = 0.6f;
    if (s_res.status != C_LOST) { pane_reload(0, t); pane_reload(1, t); }
-   if (s_res.dst_side == SIDE_LUMEN && s_res.files_done > 0) ui_library_changed();
+   if (s_res.dst_side == SIDE_LPSX && s_res.files_done > 0) ui_library_changed();
    music_sfx(s_res.status == C_OK ? SFX_CONFIRM : SFX_BACK);
 }
 
@@ -1411,7 +1411,7 @@ static void draw_pane(int p, float x, float y, double t, float a)
    const float k = a * (act ? 1.0f : 0.55f), ly = y + LIST_DY, lh = VIS * ROW;
    float txt[4], dim[4], acc[4];
    char buf[560], sz[48], info[120], n1[16], n2[16];
-   const char *fs = fs_label(pn->side == SIDE_LUMEN ? s_root_fs : s_dev_fs);
+   const char *fs = fs_label(pn->side == SIDE_LPSX ? s_root_fs : s_dev_fs);
    int i;
    col4(txt, TC_TEXT, k); col4(dim, TC_DIM, k); col4(acc, TC_ACCENT, k);
 
@@ -1773,13 +1773,13 @@ void transfer_draw(double t)
 /* ------------------------------------------------------------------------ */
 void transfer_init(void)
 {
-   const char *e = getenv("LUMEN_USB2");
+   const char *e = getenv("LPSX_USB2");
    SDL_Thread *a, *b;
    int i;
    for (i = 0; i < POOL; i++) s_dslot[i] = -1;
    if (e && e[0]) snprintf(s_sim, sizeof(s_sim), "%s", e);
-   if ((e = getenv("LUMEN_USB2_KBPS"))) s_kbps = atol(e);
-   if ((e = getenv("LUMEN_USB2_FREE_MB"))) s_free_mb = atol(e);
+   if ((e = getenv("LPSX_USB2_KBPS"))) s_kbps = atol(e);
+   if ((e = getenv("LPSX_USB2_FREE_MB"))) s_free_mb = atol(e);
    root_find();
    systems_load();
    if (!s_sim[0] && !s_root_disk[0])

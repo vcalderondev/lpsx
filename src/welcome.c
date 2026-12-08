@@ -1,4 +1,4 @@
-/* First-run presentation: what Lumen changes compared with the stock PlayStation
+/* First-run presentation: what LPSX changes compared with the stock PlayStation
  * Classic, in a few full-screen pages. Shown at start while the setting welcome_hide
  * is 0; the "don't show again" box (Triangle) sets it when the presentation ends.
  * Pages: Cross next / finish, Circle back, Triangle toggles the box.
@@ -7,7 +7,7 @@
  * shown even when the presentation itself is hidden, and never again once answered. */
 #include <stdio.h>
 #include <string.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "welcome.h"
 #include "i18n.h"
 #include "settings.h"

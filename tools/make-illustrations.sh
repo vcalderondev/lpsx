@@ -1,6 +1,6 @@
 #!/bin/sh
 # Render the interface illustrations to the PNGs the console draws, with headless Chrome
-# like lumen-design's tools/export-launch.sh. <name>.png at 720p (half the SVG's size) and
+# like lpsx-design's tools/export-launch.sh. <name>.png at 720p (half the SVG's size) and
 # <name>-1080.png (0.75x), both into assets/ui. Sources: assets/ui/*.svg (drawn for LPSX)
 # and tools/pad-lines/src/*.svg (the controllers of the "pair your controller" card, which
 # are PNG only in assets/ui: one of them, pad.png, is not made from an SVG at all, see

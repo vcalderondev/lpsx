@@ -1,39 +1,60 @@
 #!/bin/sh
-# Lumen boot entry for the PlayStation Classic.
+# LPSX boot entry for the PlayStation Classic.
 #
 # Called once at power-on, after the USB stick (label SONY) is mounted on /media
 # and the console's own UI has been stopped. It must never simply return: the
 # caller reboots the console when this script ends.
 #
 #  1. stop the Sony UI processes and make sure Weston (Wayland) is running
-#  2. run a Lumen session (frontend <-> RetroArch loop, see run.sh)
-#  3. when the session ends (Select+Start) or Lumen fails, hand the console to
+#  2. run a LPSX session (frontend <-> RetroArch loop, see run.sh)
+#  3. when the session ends (Select+Start) or LPSX fails, hand the console to
 #     the stock Sony menu so it always stays usable; the power button works there.
-LUMEN_HOME="/media/lumen"
-LOG="${LUMEN_HOME}/logs"
+LPSX_HOME="/media/lpsx"
+# HOME FOLDER. It was lumen/ before the rename to LPSX. psc-platform's boot payload moves it
+# before this script runs; this covers a console started through psc/execute. A rename on
+# the same volume, or, beside an lpsx/ that is already there, a merge: what lpsx/ lacks
+# moves in (settings, profiles, saves, backups), lpsx/'s own files win, and the old folder
+# goes only when every move worked. The installed MANIFEST follows the new paths.
+OLD_HOME=/media/lumen
+merge_into() {  # src dst
+  for e in "$1"/* "$1"/.[!.]*; do
+    [ -e "$e" ] || continue
+    t="$2/${e##*/}"
+    if [ ! -e "$t" ]; then mv "$e" "$t" || merge_fail=1
+    elif [ -d "$e" ] && [ -d "$t" ]; then merge_into "$e" "$t"
+    fi
+  done
+}
+if [ -d "${OLD_HOME}" ]; then
+  if [ ! -e "${LPSX_HOME}" ]; then mv "${OLD_HOME}" "${LPSX_HOME}"
+  else merge_fail=0; merge_into "${OLD_HOME}" "${LPSX_HOME}"; [ "${merge_fail}" = 0 ] && rm -rf "${OLD_HOME}"; fi
+  [ -f "${LPSX_HOME}/MANIFEST" ] && sed -i 's#lumen/#lpsx/#g; s#^d lumen$#d lpsx#; s#^\# Lumen PSX #\# LPSX #' "${LPSX_HOME}/MANIFEST"
+  case "$0" in "${OLD_HOME}"/*) [ -f "${LPSX_HOME}/boot.sh" ] && exec sh "${LPSX_HOME}/boot.sh" "$@" ;; esac
+fi
+LOG="${LPSX_HOME}/logs"
 # POWER. Sony's power manager unmounts the stick before its suspend to RAM, and at the
 # resume the kernel disconnects the stick and finds it again a few seconds later: whatever
 # has to live through a suspend must not run from the stick or hold a file open on it
 # (a shell reading its script from it, a binary paged in from it, an open log). So this
-# script, run.sh, power.sh and lumen-buttons run from copies in RAM (/tmp/lumen-run) and
+# script, run.sh, power.sh and lpsx-buttons run from copies in RAM (/tmp/lpsx-run) and
 # log there; logsync.sh appends those logs to the stick. Verified on the console with a
 # FAT32 stick (three suspend / resume cycles, 2026-11-15).
 # <home>/debug/no-power-suspend turns it off: everything runs from the stick as before
 # 0.14.1 and POWER is ignored.
-RUN=/tmp/lumen-run
-if [ ! -f "${LUMEN_HOME}/debug/no-power-suspend" ] && [ "${LUMEN_RAM}" != 1 ]; then
+RUN=/tmp/lpsx-run
+if [ ! -f "${LPSX_HOME}/debug/no-power-suspend" ] && [ "${LPSX_RAM}" != 1 ]; then
   rm -rf "${RUN}"; mkdir -p "${RUN}"
-  if cp "${LUMEN_HOME}/boot.sh" "${LUMEN_HOME}/run.sh" "${LUMEN_HOME}/power.sh" "${LUMEN_HOME}/lumen-buttons" "${RUN}/" 2>/dev/null &&
-     chmod 755 "${RUN}/lumen-buttons"; then
-    LUMEN_RAM=1; export LUMEN_RAM
+  if cp "${LPSX_HOME}/boot.sh" "${LPSX_HOME}/run.sh" "${LPSX_HOME}/power.sh" "${LPSX_HOME}/lpsx-buttons" "${RUN}/" 2>/dev/null &&
+     chmod 755 "${RUN}/lpsx-buttons"; then
+    LPSX_RAM=1; export LPSX_RAM
     cd /
     exec sh "${RUN}/boot.sh" "$@"
   fi
   rm -rf "${RUN}"   # no room or no files: the usual way, POWER stays ignored
 fi
 mkdir -p "${LOG}"
-: > /tmp/lumen-usb-writers.pids   # processes that write to the stick (power.sh pauses them)
-if [ "${LUMEN_RAM}" = 1 ]; then
+: > /tmp/lpsx-usb-writers.pids   # processes that write to the stick (power.sh pauses them)
+if [ "${LPSX_RAM}" = 1 ]; then
   SCRIPTS="${RUN}"; BUTTONS_LOG="${RUN}/buttons.log"
   exec >> "${RUN}/boot.log" 2>&1
   # RAM logs -> the stick every 2 s, one open-append-close per file. The offset of a log
@@ -41,10 +62,10 @@ if [ "${LUMEN_RAM}" = 1 ]; then
   # process paused by power.sh) is simply taken again
   cat > "${RUN}/logsync.sh" <<'LOGSYNC'
 #!/bin/sh
-L=/media/lumen/logs
+L=/media/lpsx/logs
 while :; do
   for n in boot buttons suspend; do
-    f=/tmp/lumen-run/$n.log
+    f=/tmp/lpsx-run/$n.log
     [ -f "$f" ] || continue
     off=$(cat "$f.off" 2>/dev/null || echo 0); size=$(wc -c < "$f")
     [ "$size" -gt "$off" ] || continue
@@ -56,24 +77,24 @@ while :; do
 done
 LOGSYNC
   sh "${RUN}/logsync.sh" &
-  echo $! >> /tmp/lumen-usb-writers.pids
+  echo $! >> /tmp/lpsx-usb-writers.pids
 else
-  SCRIPTS="${LUMEN_HOME}"; BUTTONS_LOG="${LOG}/buttons.log"
+  SCRIPTS="${LPSX_HOME}"; BUTTONS_LOG="${LOG}/buttons.log"
   exec >> "${LOG}/boot.log" 2>&1
 fi
-echo "=== lumen boot $(date) ($(cut -d' ' -f1 /proc/uptime) s since power-on)"
+echo "=== lpsx boot $(date) ($(cut -d' ' -f1 /proc/uptime) s since power-on)"
 
 # SOFTWARE UPDATE (src/update.c, update.sh). The installer runs from a RAM copy, never from
 # the stick it rewrites. An install cut short by a power cut is finished here, before
-# anything of Lumen starts, and the console restarts on the new files; when it cannot
+# anything of LPSX starts, and the console restarts on the new files; when it cannot
 # finish, the boot goes on with what is there (update.sh gives up after three tries).
 update_install() {
-  cp "${LUMEN_HOME}/update.sh" /tmp/lumen-update.sh 2>/dev/null || { echo "update: no update.sh"; return 1; }
-  LUMEN_HOME="${LUMEN_HOME}" sh /tmp/lumen-update.sh apply; r=$?
-  rm -f /tmp/lumen-update.sh; sync
+  cp "${LPSX_HOME}/update.sh" /tmp/lpsx-update.sh 2>/dev/null || { echo "update: no update.sh"; return 1; }
+  LPSX_HOME="${LPSX_HOME}" sh /tmp/lpsx-update.sh apply; r=$?
+  rm -f /tmp/lpsx-update.sh; sync
   return $r
 }
-if [ -f "${LUMEN_HOME}/.update/READY" ]; then
+if [ -f "${LPSX_HOME}/.update/READY" ]; then
   echo "update: an install was left unfinished, finishing it"
   if update_install; then echo "update: done, restarting the console"; sync; reboot; sleep 30; fi
 fi
@@ -100,17 +121,17 @@ killall -s KILL showLogo sonyapp ui_menu auto_dimmer pcsx 2>/dev/null
 
 # Boot splash. The boot payload shows it (a process named sdl_display) on Sony's Weston
 # before this script runs: the logo with its letters dark, which is also the first frame
-# of Lumen's own splash, and "Loading" in the language of settings.ini. It stays up for
+# of LPSX's own splash, and "Loading" in the language of settings.ini. It stays up for
 # as long as its compositor lives, so the screen is black only while the compositor is
 # swapped: splash_off right before a compositor stops, splash_on once the session's
-# compositor is up (the payload leaves /tmp/lumen-splash.sh to start it again; without
+# compositor is up (the payload leaves /tmp/lpsx-splash.sh to start it again; without
 # it, an older payload, the screen stays black as before), and it goes for good when
-# Lumen has drawn its own splash (below, before run.sh).
+# LPSX has drawn its own splash (below, before run.sh).
 splash_off() { killall -s TERM sdl_display 2>/dev/null; }
 splash_on() {  # 1080p | 720p
-  [ -f /tmp/lumen-splash.sh ] || return 0
+  [ -f /tmp/lpsx-splash.sh ] || return 0
   pidof sdl_display >/dev/null 2>&1 && return 0
-  sh /tmp/lumen-splash.sh "$1" > /tmp/lumen-splash.out 2>&1 &
+  sh /tmp/lpsx-splash.sh "$1" > /tmp/lpsx-splash.out 2>&1 &
 }
 
 # Output resolution: Sony's weston.ini forces HDMI 1280x720. With display=1080p in
@@ -122,10 +143,10 @@ splash_on() {  # 1080p | 720p
 # back to the stock 720p.
 MODE_1080P="148.50 1920 2008 2052 2200 1080 1084 1089 1125 +hsync +vsync"
 MODE_720P="74.25 1280 1390 1430 1650 720 725 730 750 +hsync +vsync"   # CEA-861 720p60
-LUMEN_WESTON=""
+LPSX_WESTON=""
 # Compositor: the PSC compositor built from source by psc-platform, psc-weston-16
 # (Wayland 1.26 + Weston 16.0.2). Not a user choice; Sony's Weston 1.11 is only the
-# fallback (RetroArch then runs with its KMS context, see lumen.conf), or forced by hand
+# fallback (RetroArch then runs with its KMS context, see lpsx.conf), or forced by hand
 # with compositor=stock in settings.ini. The
 # package is unpacked to RAM and overlaid on /usr (overlayfs: nothing on the eMMC
 # changes, gone at power-off).
@@ -135,20 +156,20 @@ PW_VER=""; PW_ON=""; PW_SAMPLER=""
 # picture (crash, black screen, power-off): a strike in .strikes-<version>; at the second
 # in a row it becomes .failed-<version> and that version is skipped from then on (the
 # installer clears it, or delete it by hand). A picture clears the strikes.
-PW_MARK="${LUMEN_HOME}/compositor/.trying"
+PW_MARK="${LPSX_HOME}/compositor/.trying"
 # SDL3 (psc-platform's psc-sdl3.tar.gz: SDL3 + sdl2-compat, the SDL2 API on SDL3) goes in
 # the same overlay as the compositor, so it only runs on Weston 16 (SDL3 needs
 # xdg_wm_base; Sony's Weston 1.11 keeps SDL 2.0.4). Its own guard: .trying-sdl3 is set
-# once Weston is up and cleared with the compositor's when Lumen has presented frames.
-# Still there at boot = Lumen never showed a picture with SDL3: a strike, and at the
+# once Weston is up and cleared with the compositor's when LPSX has presented frames.
+# Still there at boot = LPSX never showed a picture with SDL3: a strike, and at the
 # second in a row .failed-sdl3, SDL 2.0.4 from then on; the compositor is not blamed. sdl=stock in settings.ini
 # turns it off by hand.
-SDL_PKG="${LUMEN_HOME}/compositor/psc-sdl3.tar.gz"
-SDL_MARK="${LUMEN_HOME}/compositor/.trying-sdl3"
-SDL_FAILED="${LUMEN_HOME}/compositor/.failed-sdl3"
+SDL_PKG="${LPSX_HOME}/compositor/psc-sdl3.tar.gz"
+SDL_MARK="${LPSX_HOME}/compositor/.trying-sdl3"
+SDL_FAILED="${LPSX_HOME}/compositor/.failed-sdl3"
 SDL_IN=""
 pw_tar() {  # version -> package path
-  [ -f "${LUMEN_HOME}/compositor/psc-weston-$1.tar.gz" ] && echo "${LUMEN_HOME}/compositor/psc-weston-$1.tar.gz"
+  [ -f "${LPSX_HOME}/compositor/psc-weston-$1.tar.gz" ] && echo "${LPSX_HOME}/compositor/psc-weston-$1.tar.gz"
 }
 # stop Weston politely first: Weston 16's libseat gives the VT back (text mode, keyboard)
 # only when it exits normally; a SIGKILL leaves it in graphics mode
@@ -163,12 +184,12 @@ psc_weston_off() {
   pw_stop_weston
   if umount -l /usr; then rm -rf /tmp/pw_upper /tmp/pw_work; echo "psc compositor overlay removed"
   else echo "psc compositor: umount /usr failed"; fi
-  PW_ON=""; LUMEN_WESTON=""
+  PW_ON=""; LPSX_WESTON=""
   rm -f "${SDL_MARK}"; SDL_IN=""   # SDL3 lived in that overlay
 }
 weston_stock() {
   psc_weston_off
-  [ -n "${LUMEN_WESTON}" ] && { splash_off; killall -s KILL weston 2>/dev/null; sleep 1; LUMEN_WESTON=""; }
+  [ -n "${LPSX_WESTON}" ] && { splash_off; killall -s KILL weston 2>/dev/null; sleep 1; LPSX_WESTON=""; }
   if ! systemctl status weston.service | grep -qE 'active\s+\(running\)'; then
     echo "starting weston (stock)"
     splash_off
@@ -180,24 +201,24 @@ weston_up() {  # seconds: wait for the Wayland socket
   while [ $i -lt $(( $1 * 10 )) ]; do [ -S "${XDG_RUNTIME_DIR}/wayland-0" ] && return 0; sleep 0.1; i=$((i + 1)); done
   return 1
 }
-weston_custom() {  # log file, extra weston args...: start Weston with /tmp/lumen-weston.ini
+weston_custom() {  # log file, extra weston args...: start Weston with /tmp/lpsx-weston.ini
   wlog=$1; shift
   splash_off
   systemctl stop weston.service
   killall -s KILL weston 2>/dev/null
   rm -f "${XDG_RUNTIME_DIR}/wayland-0" "${XDG_RUNTIME_DIR}/wayland-0.lock"
-  /usr/bin/weston-launch -u root -- --idle-time=4294967 --tty=1 --config=/tmp/lumen-weston.ini "$@" \
+  /usr/bin/weston-launch -u root -- --idle-time=4294967 --tty=1 --config=/tmp/lpsx-weston.ini "$@" \
     > "${wlog}" 2>&1 &
-  LUMEN_WESTON=$!
+  LPSX_WESTON=$!
 }
-setting() { sed -n "s/^$1=//p" "${LUMEN_HOME}/settings.ini" 2>/dev/null | tr -d '\r' | tail -1; }
+setting() { sed -n "s/^$1=//p" "${LPSX_HOME}/settings.ini" 2>/dev/null | tr -d '\r' | tail -1; }
 DISPLAY_MODE=$(setting display)
 COMPOSITOR=$(setting compositor)
 [ -f /etc/xdg/weston/weston.ini ] || { DISPLAY_MODE=720p; COMPOSITOR=""; }
 if [ "${DISPLAY_MODE}" = 1080p ]; then
-  sed "/^name=HDMI-A-1/{n;s/^mode=.*/mode=${MODE_1080P}/;}" /etc/xdg/weston/weston.ini > /tmp/lumen-weston.ini
+  sed "/^name=HDMI-A-1/{n;s/^mode=.*/mode=${MODE_1080P}/;}" /etc/xdg/weston/weston.ini > /tmp/lpsx-weston.ini
 else
-  cp /etc/xdg/weston/weston.ini /tmp/lumen-weston.ini 2>/dev/null
+  cp /etc/xdg/weston/weston.ini /tmp/lpsx-weston.ini 2>/dev/null
 fi
 STARTED=""
 # Weston 16 settings for the PSC: the shell key that hides the panel was renamed;
@@ -206,10 +227,10 @@ STARTED=""
 # to match and Weston exits). pageflip-timeout: a lost page flip makes Weston exit
 # instead of freezing. (Sony's 1.11 ignores these keys.)
 [ "${DISPLAY_MODE}" = 1080p ] ||
-  sed -i "/^name=HDMI-A-1/{n;s/^mode=.*/mode=${MODE_720P}/;}" /tmp/lumen-weston.ini
+  sed -i "/^name=HDMI-A-1/{n;s/^mode=.*/mode=${MODE_720P}/;}" /tmp/lpsx-weston.ini
 sed -i -e '/^panel-location=none/a panel-position=none' \
        -e '/^name=HDMI-A-1/a force-on=true' \
-       -e '/^\[core\]/a pageflip-timeout=1500' /tmp/lumen-weston.ini
+       -e '/^\[core\]/a pageflip-timeout=1500' /tmp/lpsx-weston.ini
 
 # start one PSC compositor version from its package; 0 = up with a mode set
 try_psc_weston() {  # version package
@@ -252,17 +273,17 @@ try_psc_weston() {  # version package
     if [ "${kms}" = legacy ]; then export WESTON_DISABLE_ATOMIC=1; else unset WESTON_DISABLE_ATOMIC; fi
     # --socket: Weston 16 picks wayland-1 by default; clients (SDL, RetroArch) look for wayland-0
     LIBSEAT_BACKEND=builtin /usr/bin/weston --backend=drm --shell=desktop --idle-time=0 \
-      --socket=wayland-0 --config=/tmp/lumen-weston.ini --debug > "${LOG}/weston-psc.log" 2>&1 &
-    LUMEN_WESTON=$!
+      --socket=wayland-0 --config=/tmp/lpsx-weston.ini --debug > "${LOG}/weston-psc.log" 2>&1 &
+    LPSX_WESTON=$!
     if psc_weston_ready; then echo "weston ${v}: ${kms} KMS"; break; fi
     echo "weston ${v} (${kms} KMS) did not come up: $(tail -4 "${LOG}/weston-psc.log" 2>/dev/null)"
     cp -f "${LOG}/weston-psc.log" "${LOG}/weston-psc-${kms}.log" 2>/dev/null
-    pw_stop_weston; LUMEN_WESTON=""
+    pw_stop_weston; LPSX_WESTON=""
   done
-  [ -n "${LUMEN_WESTON}" ] || { psc_weston_off; return 1; }
+  [ -n "${LPSX_WESTON}" ] || { psc_weston_off; return 1; }
   PW_VER=${v}
   [ -n "${SDL_IN}" ] && { : > "${SDL_MARK}"; sync; }
-  echo "psc compositor up (${LUMEN_WESTON}): $(/usr/bin/weston --version 2>&1 | head -1)"
+  echo "psc compositor up (${LPSX_WESTON}): $(/usr/bin/weston --version 2>&1 | head -1)"
   grep -aiE 'video modes|, current|scanout|atomic|renderer:|enabled with head' "${LOG}/weston-psc.log" | head -8
   grep -aqE '^ +1920x1080@[0-9.]+.*, current' "${LOG}/weston-psc.log" || DISPLAY_MODE=720p
   # evidence: which plane each view lands on, sampled twice while the frontend runs
@@ -274,7 +295,7 @@ try_psc_weston() {  # version package
   return 0
 }
 psc_weston_ready() {  # socket up, process alive, an output mode set
-  weston_up 8 && sleep 1 && kill -0 "${LUMEN_WESTON}" 2>/dev/null &&
+  weston_up 8 && sleep 1 && kill -0 "${LPSX_WESTON}" 2>/dev/null &&
     grep -aqE '^ +[0-9]+x[0-9]+@[0-9.]+.*, current' "${LOG}/weston-psc.log"
 }
 
@@ -287,10 +308,10 @@ strike() {
   echo "${n}" > "$1"; sync
   [ "${n}" -ge 2 ]
 }
-if [ -f "${SDL_MARK}" ]; then   # Weston came up but Lumen showed no picture with SDL3
+if [ -f "${SDL_MARK}" ]; then   # Weston came up but LPSX showed no picture with SDL3
   rm -f "${SDL_MARK}" "${PW_MARK}"
-  if strike "${LUMEN_HOME}/compositor/.strikes-sdl3"; then
-    mv -f "${LUMEN_HOME}/compositor/.strikes-sdl3" "${SDL_FAILED}"
+  if strike "${LPSX_HOME}/compositor/.strikes-sdl3"; then
+    mv -f "${LPSX_HOME}/compositor/.strikes-sdl3" "${SDL_FAILED}"
     echo "sdl3: two boots in a row with it showed no picture: SDL 2.0.4 from now on (delete compositor/.failed-sdl3 to retry)"
   else
     echo "sdl3: the last boot with it showed no picture: trying it once more"
@@ -301,8 +322,8 @@ if [ "${COMPOSITOR}" != stock ]; then
   if [ -f "${PW_MARK}" ]; then   # the last attempt never showed a picture
     v=$(head -1 "${PW_MARK}" | tr -dc 0-9)
     rm -f "${PW_MARK}"
-    if [ -n "${v}" ] && strike "${LUMEN_HOME}/compositor/.strikes-${v}"; then
-      mv -f "${LUMEN_HOME}/compositor/.strikes-${v}" "${LUMEN_HOME}/compositor/.failed-${v}"
+    if [ -n "${v}" ] && strike "${LPSX_HOME}/compositor/.strikes-${v}"; then
+      mv -f "${LPSX_HOME}/compositor/.strikes-${v}" "${LPSX_HOME}/compositor/.failed-${v}"
       echo "psc compositor ${v}: two attempts in a row showed no picture, skipped from now on (delete compositor/.failed-${v} to retry)"
     elif [ -n "${v}" ]; then
       echo "psc compositor ${v}: the last attempt showed no picture, trying it once more"
@@ -312,7 +333,7 @@ if [ "${COMPOSITOR}" != stock ]; then
   for v in 16; do
     [ -n "${STARTED}" ] && break
     tar=$(pw_tar "${v}") || continue
-    [ -f "${LUMEN_HOME}/compositor/.failed-${v}" ] && { echo "psc compositor ${v}: skipped (.failed-${v})"; continue; }
+    [ -f "${LPSX_HOME}/compositor/.failed-${v}" ] && { echo "psc compositor ${v}: skipped (.failed-${v})"; continue; }
     try_psc_weston "${v}" "${tar}" && STARTED=psc
   done
 fi
@@ -320,7 +341,7 @@ if [ -z "${STARTED}" ] && [ "${DISPLAY_MODE}" = 1080p ]; then
   echo "display 1080p: restarting stock weston at 1920x1080"
   weston_custom "${LOG}/weston.log"
   if weston_up 6 && sleep 1 && grep -aq 'mode 1920x1080.*current' "${LOG}/weston.log"; then
-    echo "weston 1080p up (${LUMEN_WESTON}): $(grep -a 'mode 1920x1080' "${LOG}/weston.log" | head -1)"
+    echo "weston 1080p up (${LPSX_WESTON}): $(grep -a 'mode 1920x1080' "${LOG}/weston.log" | head -1)"
     STARTED=stock1080
   else
     echo "weston 1080p failed: $(grep -aE '^ +mode |failed to set mode|atomic commit failed' "${LOG}/weston.log" | head -3), back to 720p"
@@ -328,10 +349,10 @@ if [ -z "${STARTED}" ] && [ "${DISPLAY_MODE}" = 1080p ]; then
   fi
 fi
 [ -n "${STARTED}" ] || { weston_stock; DISPLAY_MODE=720p; }
-export LUMEN_DISPLAY="${DISPLAY_MODE:-720p}"
-splash_on "${LUMEN_DISPLAY}"   # back on the session's compositor (still up if it never stopped)
+export LPSX_DISPLAY="${DISPLAY_MODE:-720p}"
+splash_on "${LPSX_DISPLAY}"   # back on the session's compositor (still up if it never stopped)
 echo "compositor ready: $(cut -d' ' -f1 /proc/uptime) s since power-on"
-case "${STARTED}" in psc) export LUMEN_COMPOSITOR="weston${PW_VER}" ;; *) export LUMEN_COMPOSITOR=stock ;; esac
+case "${STARTED}" in psc) export LPSX_COMPOSITOR="weston${PW_VER}" ;; *) export LPSX_COMPOSITOR=stock ;; esac
 # how to start the compositor again after a suspend (power.sh: the PowerVR / display
 # driver cannot suspend under a running GL compositor, so it is stopped first)
 { echo '#!/bin/sh'
@@ -342,20 +363,20 @@ case "${STARTED}" in psc) export LUMEN_COMPOSITOR="weston${PW_VER}" ;; *) export
       echo 'chvt 1 2>/dev/null'
       [ -n "${WESTON_FORCE_RENDERER}" ] && echo 'export WESTON_FORCE_RENDERER=1'
       [ -n "${WESTON_DISABLE_ATOMIC}" ] && echo 'export WESTON_DISABLE_ATOMIC=1'
-      echo "LIBSEAT_BACKEND=builtin /usr/bin/weston --backend=drm --shell=desktop --idle-time=0 --socket=wayland-0 --config=/tmp/lumen-weston.ini > ${LOG}/weston-psc.log 2>&1 &" ;;
+      echo "LIBSEAT_BACKEND=builtin /usr/bin/weston --backend=drm --shell=desktop --idle-time=0 --socket=wayland-0 --config=/tmp/lpsx-weston.ini > ${LOG}/weston-psc.log 2>&1 &" ;;
     stock1080)
-      echo "/usr/bin/weston-launch -u root -- --idle-time=4294967 --tty=1 --config=/tmp/lumen-weston.ini > ${LOG}/weston.log 2>&1 &" ;;
+      echo "/usr/bin/weston-launch -u root -- --idle-time=4294967 --tty=1 --config=/tmp/lpsx-weston.ini > ${LOG}/weston.log 2>&1 &" ;;
     *) echo 'systemctl restart weston.service' ;;
   esac
   echo 'i=0; while [ $i -lt 100 ] && [ ! -S "${XDG_RUNTIME_DIR}/wayland-0" ]; do sleep 0.1; i=$((i + 1)); done; sleep 0.5'
-} > /tmp/lumen-weston-start.sh
+} > /tmp/lpsx-weston-start.sh
 # Sony's power manager runs /usr/bin/resume_run after every resume: it starts Sony's
-# Weston and menu ("An error has occurred" over Lumen). For this session it runs Lumen's
+# Weston and menu ("An error has occurred" over LPSX). For this session it runs LPSX's
 # resume instead (bind mount from RAM, nothing on the eMMC changes), and it waits up to
 # 15 s (default 5) for apps_okay: closing a game with its save takes a few seconds.
-printf '#!/bin/sh\n/usr/bin/cpu_mode full 2>/dev/null\nsh /tmp/lumen-power.sh resume resume_run\n' > /tmp/lumen-resume_run
-chmod 755 /tmp/lumen-resume_run
-mount --bind /tmp/lumen-resume_run /usr/bin/resume_run && echo "resume_run: Lumen's for this session"
+printf '#!/bin/sh\n/usr/bin/cpu_mode full 2>/dev/null\nsh /tmp/lpsx-power.sh resume resume_run\n' > /tmp/lpsx-resume_run
+chmod 755 /tmp/lpsx-resume_run
+mount --bind /tmp/lpsx-resume_run /usr/bin/resume_run && echo "resume_run: LPSX's for this session"
 for d in /dev/shm/power /data/power; do [ -d "$d" ] && echo 15 > "$d/apps_timeout"; done
 /usr/bin/wait_sdl
 
@@ -363,23 +384,23 @@ for d in /dev/shm/power /data/power; do [ -d "$d" ] && echo 15 > "$d/apps_timeou
 # RESET quits a running game. Only hand POWER to the system if the daemon runs.
 rm -f /data/power/prepare_suspend /data/power/apps_okay
 BUTTONS_PID=""
-# POWER (Sony's suspend): power.sh, run by lumen-buttons, pauses the processes that use
+# POWER (Sony's suspend): power.sh, run by lpsx-buttons, pauses the processes that use
 # the USB stick; it runs from RAM and the stick's writers are recorded for it
-cp "${SCRIPTS}/power.sh" /tmp/lumen-power.sh 2>/dev/null
-if [ -x "${SCRIPTS}/lumen-buttons" ] || chmod +x "${SCRIPTS}/lumen-buttons" 2>/dev/null; then
-  "${SCRIPTS}/lumen-buttons" --log "${BUTTONS_LOG}" > /tmp/lumen-buttons.out 2>&1 &
+cp "${SCRIPTS}/power.sh" /tmp/lpsx-power.sh 2>/dev/null
+if [ -x "${SCRIPTS}/lpsx-buttons" ] || chmod +x "${SCRIPTS}/lpsx-buttons" 2>/dev/null; then
+  "${SCRIPTS}/lpsx-buttons" --log "${BUTTONS_LOG}" > /tmp/lpsx-buttons.out 2>&1 &
   BUTTONS_PID=$!
   # up to 5 s: the first start from a cold FAT32 stick took longer than 1 s (POWER then
   # stayed disabled for the whole session)
-  i=0; while [ $i -lt 50 ] && ! grep -q ready /tmp/lumen-buttons.out 2>/dev/null; do sleep 0.1; i=$((i + 1)); done
+  i=0; while [ $i -lt 50 ] && ! grep -q ready /tmp/lpsx-buttons.out 2>/dev/null; do sleep 0.1; i=$((i + 1)); done
 fi
 # Power LED: Sony's start-up leaves green and red both on (orange, its "standby" colour) and
-# only its power manager turns the red one off. lumen-buttons drives the green one alone,
-# so without this the LED stayed orange for the whole Lumen session.
+# only its power manager turns the red one off. lpsx-buttons drives the green one alone,
+# so without this the LED stayed orange for the whole LPSX session.
 echo 0 > /sys/class/leds/red/brightness 2>/dev/null
-if [ -n "${BUTTONS_PID}" ] && grep -q ready /tmp/lumen-buttons.out 2>/dev/null; then
+if [ -n "${BUTTONS_PID}" ] && grep -q ready /tmp/lpsx-buttons.out 2>/dev/null; then
   # POWER: Sony's suspend, when the session runs from RAM (above); otherwise ignored
-  if [ "${LUMEN_RAM}" = 1 ]; then
+  if [ "${LPSX_RAM}" = 1 ]; then
     echo 1 > /data/power/disable      # power manager suspends after our apps_okay
     echo "POWER: suspend enabled (session in RAM: ${RUN})"
   else
@@ -400,36 +421,36 @@ fi
 dmesg > "${LOG}/kernel.log" 2>/dev/null
 ( while IFS= read -r kl; do printf '%s\n' "$kl" >> "${LOG}/kernel.log"; sync; done < /proc/kmsg ) &
 KLOG_PID=$!
-echo "${KLOG_PID}" >> /tmp/lumen-usb-writers.pids
+echo "${KLOG_PID}" >> /tmp/lpsx-usb-writers.pids
 # Sony's power manager (power_manage: POWER -> prepare_suspend / apps_okay -> suspend to
 # RAM) logs to /tmp/power.log: copied to the USB line by line, for the POWER button
 ( tail -f /tmp/power.log 2>/dev/null | while IFS= read -r pl; do printf '%s %s\n' "$(date +%T)" "$pl" >> "${LOG}/power.log"; sync; done ) &
-echo $! >> /tmp/lumen-usb-writers.pids
+echo $! >> /tmp/lpsx-usb-writers.pids
 
-# 2. Lumen session
-# the one-shot marker only guards the window until a frame is on screen: Lumen writes
-# /tmp/lumen-presented after its first swap; a normal power-off later is not a failure
-rm -f /tmp/lumen-presented /tmp/lumen-splash-shown /tmp/lumen-boot-splash
-# The boot splash goes when Lumen's own is on screen (/tmp/lumen-splash-shown, written
-# after its second frame), or after 30 s whatever happens. While it is up Lumen skips its
-# fade-in from black (/tmp/lumen-boot-splash): the same picture is already there.
-if [ -f /tmp/lumen-splash.sh ] || pidof sdl_display >/dev/null 2>&1; then
-  : > /tmp/lumen-boot-splash
-  ( i=0; while [ $i -lt 300 ] && [ ! -f /tmp/lumen-splash-shown ] && [ ! -f /tmp/lumen-presented ]; do sleep 0.1; i=$((i + 1)); done
+# 2. LPSX session
+# the one-shot marker only guards the window until a frame is on screen: LPSX writes
+# /tmp/lpsx-presented after its first swap; a normal power-off later is not a failure
+rm -f /tmp/lpsx-presented /tmp/lpsx-splash-shown /tmp/lpsx-boot-splash
+# The boot splash goes when LPSX's own is on screen (/tmp/lpsx-splash-shown, written
+# after its second frame), or after 30 s whatever happens. While it is up LPSX skips its
+# fade-in from black (/tmp/lpsx-boot-splash): the same picture is already there.
+if [ -f /tmp/lpsx-splash.sh ] || pidof sdl_display >/dev/null 2>&1; then
+  : > /tmp/lpsx-boot-splash
+  ( i=0; while [ $i -lt 300 ] && [ ! -f /tmp/lpsx-splash-shown ] && [ ! -f /tmp/lpsx-presented ]; do sleep 0.1; i=$((i + 1)); done
     sleep 0.2; killall -s TERM sdl_display 2>/dev/null ) &
 fi
 if [ -f "${PW_MARK}" ]; then
   ( i=0; while [ $i -lt 120 ]; do
-      [ -f /tmp/lumen-presented ] && { rm -f "${PW_MARK}" "${SDL_MARK}" "${LUMEN_HOME}"/compositor/.strikes-*; sync; echo "psc compositor: first frame presented${SDL_IN:+ (SDL3)}"; exit 0; }
+      [ -f /tmp/lpsx-presented ] && { rm -f "${PW_MARK}" "${SDL_MARK}" "${LPSX_HOME}"/compositor/.strikes-*; sync; echo "psc compositor: first frame presented${SDL_IN:+ (SDL3)}"; exit 0; }
       sleep 1; i=$((i + 1)); done ) &
 fi
 echo "starting the frontend: $(cut -d' ' -f1 /proc/uptime) s since power-on"
-LUMEN_HOME="${LUMEN_HOME}" sh "${SCRIPTS}/run.sh"
+LPSX_HOME="${LPSX_HOME}" sh "${SCRIPTS}/run.sh"
 SESSION_RC=$?
 echo "session ended: ${SESSION_RC}"
 sync
-if [ -f /tmp/lumen-resume-failed ]; then
-  # the stick did not come back after a suspend: nothing of Lumen can start (it lives on
+if [ -f /tmp/lpsx-resume-failed ]; then
+  # the stick did not come back after a suspend: nothing of LPSX can start (it lives on
   # the stick). A restart finds it again, or ends in the stock menu when it is gone
   echo "resume failed (no stick): restarting the console"
   sync; reboot; sleep 30

@@ -25,10 +25,10 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/wait.h>
-#ifdef LUMEN_ALSA   /* build.sh: the console; without it a named output falls back to the default */
+#ifdef LPSX_ALSA   /* build.sh: the console; without it a named output falls back to the default */
 #include <alsa/asoundlib.h>
 #endif
-#include "lumen.h"
+#include "lpsx.h"
 #include "music.h"
 
 #define MAX_FILE   (16 << 20)
@@ -193,9 +193,9 @@ static void click_make(int k)
    clk[k] = b; clk_len[k] = n;
 }
 
-/* ---- interface sounds (lumen-design guidelines/06 "Sound"): the console's own, mono ---- */
+/* ---- interface sounds (lpsx-design guidelines/06 "Sound"): the console's own, mono ---- */
 
-/* One struck or lit object (lumen-design, proposals/sounds "System"): a few partials that
+/* One struck or lit object (lpsx-design, proposals/sounds "System"): a few partials that
  * are not harmonic, each with its own decay (the high ones die first), every partial as two
  * components a hair apart so the tone moves, a raised-cosine attack, and with `body` the
  * shell answering (150 Hz, 10 ms). Damped sines only: no noise. mat: {ratio, amp, decay s}. */
@@ -295,7 +295,7 @@ static void sfx_make(int id)
    clk[NCLICK + id] = b; clk_len[NCLICK + id] = n;
 }
 
-/* LUMEN_SFX_DUMP=<dir>: every effect as <dir>/<name>.wav (mono S16 at the device rate),
+/* LPSX_SFX_DUMP=<dir>: every effect as <dir>/<name>.wav (mono S16 at the device rate),
  * to review the sounds or to put the very same sounds on a video */
 static void sfx_dump(const char *dir)
 {
@@ -632,7 +632,7 @@ int music_init(void)
       for (k = 0; k < NSLOT; k++) slot[k].k = -1;
       for (k = 0; k < NCLICK; k++) click_make(k);
       for (k = 0; k < SFX_COUNT; k++) sfx_make(k);
-      sfx_dump(getenv("LUMEN_SFX_DUMP"));
+      sfx_dump(getenv("LPSX_SFX_DUMP"));
    }
    logf_("music: device %d Hz, %d ch, %d samples", got.freq, got.channels, got.samples);
    req_mx = SDL_CreateMutex();
@@ -670,7 +670,7 @@ int music_bt_libs(void)
    for (i = 0; i < sizeof(libs) / sizeof(libs[0]); i++)
    {
       FILE *f;
-      snprintf(p, sizeof(p), "/tmp/lumen-bt/lib/%s", libs[i]);
+      snprintf(p, sizeof(p), "/tmp/lpsx-bt/lib/%s", libs[i]);
       if (!(f = fopen(p, "rb"))) continue;   /* a package without it: the plugin does not need it either */
       fclose(f);
       if (!SDL_LoadObject(p)) { logf_("music: %s did not load: %s", p, SDL_GetError()); done = -1; }
@@ -682,7 +682,7 @@ int music_bt_libs(void)
  * card) is not opened through SDL, and not in this process at all. On the console SDL's
  * ALSA backend never gets a bluez-alsa device going (an endless underrun), and opening the
  * device inside the running dashboard dead-locks in the open, while a fresh process with
- * plain blocking writes plays. So a child ("lumen --audio-sink", music_sink_main) owns the
+ * plain blocking writes plays. So a child ("lpsx --audio-sink", music_sink_main) owns the
  * device and plays what it reads from a pipe; a thread here mixes and feeds the pipe, which
  * also paces it. A device that hangs costs a killed child, never the dashboard. */
 #define SINK_FRAMES 1024
@@ -691,7 +691,7 @@ static SDL_atomic_t direct_pid;
 
 int music_sink_main(const char *name, const char *conf, int rate)
 {
-#ifdef LUMEN_ALSA
+#ifdef LPSX_ALSA
    static short buf[SINK_FRAMES * 2];
    snd_pcm_t *pcm = NULL;
    int rc, errs = 0;
@@ -729,7 +729,7 @@ int music_sink_main(const char *name, const char *conf, int rate)
 
 static int direct_main(void *unused)
 {
-#ifdef LUMEN_ALSA
+#ifdef LPSX_ALSA
    static short buf[SINK_FRAMES * 2];
    int data[2] = { -1, -1 }, st[2] = { -1, -1 }, ready = 0, i, wst;
    char rate[16], c;
@@ -741,7 +741,7 @@ static int direct_main(void *unused)
    {
       dup2(data[0], 0); dup2(st[1], 3);
       for (i = 4; i < 256; i++) close(i);
-      execl("/proc/self/exe", "lumen", "--audio-sink", direct_name, direct_conf, rate, (char *)NULL);
+      execl("/proc/self/exe", "lpsx", "--audio-sink", direct_name, direct_conf, rate, (char *)NULL);
       _exit(127);
    }
    if (pid < 0)

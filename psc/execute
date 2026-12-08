@@ -1,4 +1,6 @@
 #!/bin/sh
-# Boot hand-off: the console's USB loader runs this file; start Lumen instead.
-# Original file kept next to it as execute.eris (restore with tools/rollback-lumen-boot.sh).
-exec sh /media/lumen/boot.sh
+# Boot hand-off: the console's USB loader runs this file; start LPSX instead.
+# Original file kept next to it as execute.eris (restore with tools/rollback-lpsx-boot.sh).
+# The home folder was lumen/ before the rename to LPSX: its boot.sh moves it to lpsx/.
+[ -f /media/lpsx/boot.sh ] || [ ! -f /media/lumen/boot.sh ] || exec sh /media/lumen/boot.sh
+exec sh /media/lpsx/boot.sh

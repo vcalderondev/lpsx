@@ -1,10 +1,10 @@
-/* UI kit: the components every menu is built from (lumen-design, guidelines/04).
+/* UI kit: the components every menu is built from (lpsx-design, guidelines/04).
  * A menu is the dashboard with a glass card on it: the art stays behind a scrim, the
- * focus is always a ring (the theme's `focus`, white in Lumen's own look), selection is
+ * focus is always a ring (the theme's `focus`, white in LPSX's own look), selection is
  * never a filled block of colour. Every colour here comes from the theme (theme.h). */
-#ifndef LUMEN_UI_H
-#define LUMEN_UI_H
-#include "lumen.h"
+#ifndef LPSX_UI_H
+#define LPSX_UI_H
+#include "lpsx.h"
 #include "theme.h"
 
 #define UI_REST      0.08f   /* glass.rest: buttons, keys, "you are here"   */
@@ -30,7 +30,7 @@ const char *ui_fit(TTF_Font *f, const char *s, float max_w, char *buf, size_t n)
 /* the kicker above a title: `text` in upper case (ASCII and Latin-1), muted, caps font */
 void ui_kicker(label_t *l, const char *text, float x, float y, float a);
 
-/* ---- Controls: the value side of a row (lumen-design, guidelines/04 "Controls").
+/* ---- Controls: the value side of a row (lpsx-design, guidelines/04 "Controls").
  * One component per kind of value, and no screen draws its own:
  *   on / off                      ui_switch
  *   one of 2 to 4 named options   ui_segmented

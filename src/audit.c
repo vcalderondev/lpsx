@@ -16,7 +16,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "audit.h"
 #include "i18n.h"
 #include "settings.h"
@@ -25,7 +25,7 @@
 #include "theme.h"
 #include "ui.h"
 
-/* geometry: the file picker's card (lumen-design, library-audit.html) */
+/* geometry: the file picker's card (lpsx-design, library-audit.html) */
 #define CW       940.0f
 #define CH       520.0f
 #define PADX     28.0f
@@ -324,7 +324,7 @@ static void leftovers(const asys_t *sy, const char *label, const char *dir)
    for (i = 0; i < w_nlist; i++)
    {
       size_t n = strlen(w_list[i]);
-      if (n > 11 && !strcmp(w_list[i] + n - 11, ".lumen-part")) issue(K_PART, sy, label, w_list[i], dir);
+      if (n > 11 && !strcmp(w_list[i] + n - 11, ".lpsx-part")) issue(K_PART, sy, label, w_list[i], dir);
    }
 }
 
@@ -539,14 +539,14 @@ static int worker_main(void *arg)
       }
       /* games without the core they start with (not asked of a system with no games) */
       if (s_games > before && strcmp(sy->layout, "apps") && settings_runs_native(sy->id, sy->runner[0] ? sy->runner : "retroarch", sy->core, sy->engine[0] != 0))
-      {  /* a native system: lumen-play and its engine, <home>/engines/lpsx-<engine>.so */
+      {  /* a native system: lpsx-play and its engine, <home>/engines/lpsx-<engine>.so */
          char eng[64], dir[300];
          snprintf(eng, sizeof(eng), "lpsx-%s.so", sy->engine[0] ? sy->engine : sy->id);
          snprintf(dir, sizeof(dir), "%s/engines", g_home);
          snprintf(p, sizeof(p), "%s/%s", dir, eng);
          if (stat(p, &st) != 0) issue(K_NOCORE, sy, sy->name, eng, dir);
-         snprintf(p, sizeof(p), "%s/lumen-play", g_home);
-         if (stat(p, &st) != 0) issue(K_NOCORE, sy, sy->name, "lumen-play", g_home);
+         snprintf(p, sizeof(p), "%s/lpsx-play", g_home);
+         if (stat(p, &st) != 0) issue(K_NOCORE, sy, sy->name, "lpsx-play", g_home);
       }
       else if (s_games > before && strcmp(sy->layout, "apps"))
       {

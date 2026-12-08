@@ -1,5 +1,5 @@
 /*
- * Lumen — game frontend for the PlayStation Classic.
+ * LPSX — game frontend for the PlayStation Classic.
  * SDL2 2.0.4 + OpenGL ES 3.0 on Weston/Wayland, Cortex-A35, 1 GB RAM.
  *
  * Scope:
@@ -10,15 +10,15 @@
  *     per-game music (src/music.c)
  *   - "play": the flat launch (src/flat.inc): the system's machine as an illustration, the
  *     game's medium goes into it, fade to black; then the frontend exits with code 10 and writes the launch request to
- *     /tmp/lumen-launch (launch request v2, src/launch.c) for scripts/run.sh
+ *     /tmp/lpsx-launch (launch request v2, src/launch.c) for scripts/run.sh
  *   - Select+Start (or Escape) exits with code 0 (back to the Sony menu)
  *   - Triangle opens the settings panel (src/panel.c)
  *   - after screensaver_minutes idle: attract scene (src/attract.c); a demo exits
  *     with code 11 (mode=demo launch request)
  *
- * Usage: lumen [--root /media] [--home /media/lumen] [--log file]
+ * Usage: lpsx [--root /media] [--home /media/lpsx] [--log file]
  *              [--attract]       start in the attract scene (after a demo ended by itself)
- *              [--focus-demo]    select the game of /tmp/lumen-demo-game (a demo was interrupted)
+ *              [--focus-demo]    select the game of /tmp/lpsx-demo-game (a demo was interrupted)
  */
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
@@ -34,7 +34,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "i18n.h"
 #include "settings.h"
 #include "panel.h"
@@ -203,11 +203,11 @@ static void log_sync_atexit(void)
    flockfile(g_log); fflush(g_log); g_log_pending = 1; log_sync(1); funlockfile(g_log);
 }
 
-/* Record mode (LUMEN_RECORD=<file or fifo>, for videos made in a simulator): from the
- * main loop on, time is virtual and advances exactly 1/LUMEN_RECORD_FPS (default 60) per
+/* Record mode (LPSX_RECORD=<file or fifo>, for videos made in a simulator): from the
+ * main loop on, time is virtual and advances exactly 1/LPSX_RECORD_FPS (default 60) per
  * presented frame, and every frame is appended to the file as raw RGBA, bottom-up
  * (glReadPixels order). A slow renderer then still yields a smooth, exact-rate video.
- * LUMEN_RECORD_SECONDS ends the run after that much virtual time. */
+ * LPSX_RECORD_SECONDS ends the run after that much virtual time. */
 static FILE    *g_rec;
 static int      g_rec_on;
 static double   g_rec_base, g_rec_fps = 60.0, g_rec_secs;
@@ -217,7 +217,7 @@ static double real_now_s(void) { return SDL_GetPerformanceCounter() / (double)SD
 double now_s(void) { return g_rec_on ? g_rec_base + g_rec_frames / g_rec_fps : real_now_s(); }
 
 /* perf probes. Startup: one "boot:" line per phase (always; the splash's own frames are
- * part of the phase they follow). With LUMEN_COST=1 or <home>/debug/perf, once per
+ * part of the phase they follow). With LPSX_COST=1 or <home>/debug/perf, once per
  * second: the frame's CPU time (update = input, logic, uploads; draw = issuing GL), the
  * time blocked in the swap, their worst frame, and the latency of the button presses of
  * that second (SDL event timestamp -> the swap of the frame that shows it returned). */
@@ -378,7 +378,7 @@ static long rss_kb(void)
 }
 
 /* ------------------------------------------------------------------------ */
-/* data (types in lumen.h)                                                   */
+/* data (types in lpsx.h)                                                   */
 game_t     g_games[MAX_GAMES];
 int        g_ngames;
 platform_t g_plat[MAX_PLATFORMS];
@@ -389,9 +389,9 @@ char g_root[256]     = "/media";
 /* The UI is laid out in a 1280x720 logical space (W x H); the window may be larger
  * (display=1080p: 1920x1080). g_ui_scale = device px per logical px: fonts and text
  * textures are rasterised at device size, so text stays sharp at any output. */
-char g_home[256]     = "/media/lumen";
-char g_core_dir[256] = "/media/lumen/cores";
-static char g_state[256]    = "/media/lumen/state.txt";
+char g_home[256]     = "/media/lpsx";
+char g_core_dir[256] = "/media/lpsx/cores";
+static char g_state[256]    = "/media/lpsx/state.txt";
 
 static void trim(char *s)
 {
@@ -890,7 +890,7 @@ static void stock_find_disc(const char *exts_decl, const char *folder, const cha
 }
 
 /* Multi-disc built-in game: the partition is read-only, so the playlist goes to
- * /tmp/lumen-stock/<basename1>.m3u (named after disc 1 so saves keep that name).
+ * /tmp/lpsx-stock/<basename1>.m3u (named after disc 1 so saves keep that name).
  * Replaces content with the playlist when at least two discs exist. */
 static void stock_playlist(const platform_t *pl, const char *folder, char *discs, char *content, size_t n)
 {
@@ -906,8 +906,8 @@ static void stock_playlist(const platform_t *pl, const char *folder, char *discs
       if (!f)
       {
          b1 = tok;
-         mkdir("/tmp/lumen-stock", 0755);
-         snprintf(m3u, sizeof(m3u), "/tmp/lumen-stock/%s.m3u", b1);
+         mkdir("/tmp/lpsx-stock", 0755);
+         snprintf(m3u, sizeof(m3u), "/tmp/lpsx-stock/%s.m3u", b1);
          if (!(f = fopen(m3u, "w"))) { logf_("[%s] cannot write %s", pl->id, m3u); return; }
       }
       fprintf(f, "%s\n", path);
@@ -1676,7 +1676,7 @@ static void in_set(int b, int down)
  * Classic's SELECT / START, the DualShock 4's SHARE / OPTIONS, the DualSense's Create /
  * Options marks. Read from the joystick's GUID (bus, vendor and product, little endian at
  * bytes 0, 4 and 8, in SDL 2 and in SDL 3 under sdl2-compat); the last controller that was
- * plugged in or pressed a button is the one in use. LUMEN_PAD_STYLE=ds4|ds5 forces it. */
+ * plugged in or pressed a button is the one in use. LPSX_PAD_STYLE=ds4|ds5 forces it. */
 enum { PAD_PS, PAD_DS4, PAD_DS5 };
 static int            g_pad_style = PAD_PS;
 static SDL_JoystickID in_style_id[8];
@@ -1703,7 +1703,7 @@ static const char *pad_icon(const char *name)
 {
    static int forced = -1;
    int st = g_pad_style;
-   if (forced < 0) { const char *e = getenv("LUMEN_PAD_STYLE"); forced = e && !strcmp(e, "ds5") ? PAD_DS5 : e && !strcmp(e, "ds4") ? PAD_DS4 : PAD_PS; }
+   if (forced < 0) { const char *e = getenv("LPSX_PAD_STYLE"); forced = e && !strcmp(e, "ds5") ? PAD_DS5 : e && !strcmp(e, "ds4") ? PAD_DS4 : PAD_PS; }
    if (forced != PAD_PS) st = forced;
    if (st == PAD_DS5) { if (!strcmp(name, "select")) return "ds5-create"; if (!strcmp(name, "start")) return "ds5-options"; }
    if (st == PAD_DS4) { if (!strcmp(name, "select")) return "ds4-share"; if (!strcmp(name, "start")) return "ds4-options"; }
@@ -1713,7 +1713,7 @@ static const char *pad_icon(const char *name)
 /* The controllers' batteries, for the status bar, every 5 s: the kernel's own (power_supply
  * with scope "Device": hid-sony, hid-nintendo... give the exact percent) when there are as
  * many as controllers, else SDL's level per controller (empty, low, medium, full, wired).
- * LUMEN_FAKE_BATTERY=<percent>[c] shows one controller with that battery (psc-sim). */
+ * LPSX_FAKE_BATTERY=<percent>[c] shows one controller with that battery (psc-sim). */
 typedef struct { int pct, exact, charging; } pad_batt_t;   /* pct -1: unknown */
 static pad_batt_t g_batt[4];
 static int        g_nbatt;   /* controllers listed in g_batt */
@@ -1730,7 +1730,7 @@ static int cmp_str(const void *a, const void *b) { return strcmp((const char *)a
 static void pad_battery_poll(double t)
 {
    static double next;
-   const char *fake = getenv("LUMEN_FAKE_BATTERY");
+   const char *fake = getenv("LPSX_FAKE_BATTERY");
    char names[4][64], p[200], v[32];
    int nb = 0, nj = 0, i;
    SDL_JoystickID ids[4];
@@ -2033,7 +2033,7 @@ static const hint_t g_hints[HINTS_COUNT][SET_HINTS] = {
       { { "cross" },    "btn.cross",        "hint.open" },
       { { "l1", "r1" }, "btn.l1_r1",        "hint.page" },
       { { "select" },   "btn.select",       "hint.settings" } },
-   [HINTS_GAMEMENU] = {   /* lumen-2 mockup "Game menu": Accept and Close, inside the sheet */
+   [HINTS_GAMEMENU] = {   /* lpsx-2 mockup "Game menu": Accept and Close, inside the sheet */
       { { "cross" },    "btn.cross",        "hint.select" },
       { { "circle" },   "btn.circle",       "hint.close" } },
    [HINTS_GAMEMENU_FOLDERS] = {
@@ -2209,11 +2209,11 @@ void ui_request_reboot(void) { g_want_reboot = 1; logf_("restart requested (disp
 /* Settings > System > Software update: exit 13, boot.sh installs the staged update and restarts */
 static int g_want_update;
 void ui_request_update(void) { g_want_update = 1; logf_("restart requested (software update)"); }
-/* theme: quit with /tmp/lumen-restart, run.sh starts the frontend again at once */
+/* theme: quit with /tmp/lpsx-restart, run.sh starts the frontend again at once */
 static int g_want_restart;
 void ui_request_restart(void)
 {
-   FILE *f = fopen("/tmp/lumen-restart", "w");
+   FILE *f = fopen("/tmp/lpsx-restart", "w");
    if (f) fclose(f);
    g_want_restart = 1;
    logf_("frontend restart requested (theme)");
@@ -3004,7 +3004,7 @@ static float tile_x(float d, float ar)   /* ar: the system's box proportions (pl
 static int dash_page(float ar) { int n = (int)(DASH_PAGE / ar + 0.5f); return n < 3 ? 3 : n > 10 ? 10 : n; }
 static float tile_size(float d) { float a = fabsf(d); return a >= 1.0f ? TILE : lerpf(TILE_SEL, TILE, a); }   /* the height */
 
-/* Lumen PSX logo (assets/brand/, tools/make-brand.py): the frontal LPSX, one texture
+/* LPSX logo (assets/brand/, tools/make-brand.py): the frontal LPSX, one texture
  * per letter (cut from the PNG at the gaps between letters) so the letters can move and
  * fill one by one. Two sizes:
  *  - logo-front[-1080].png, top centre of the dashboard: whenever the dashboard appears,
@@ -3013,7 +3013,7 @@ static float tile_size(float d) { float a = fabsf(d); return a >= 1.0f ? TILE : 
  *    its letters dark, and they fill with colour voxel row by voxel row, L to X, as
  *    startup goes on; then the splash fades into the dashboard. The boot payload's
  *    splash.png is this same first frame (the dark logo, same place: tools/make-brand.py),
- *    and boot.sh keeps it up until Lumen draws, so the two read as one splash: after a
+ *    and boot.sh keeps it up until LPSX draws, so the two read as one splash: after a
  *    console boot the fade-in is skipped (see main).
  * Missing PNG: nothing is drawn (plain black splash, the top bar as it was). */
 #define LOGO_W_VOX   28.5f   /* content width of logo-front.svg in voxels: 4 x 6 + 3 x 1.5 */
@@ -3131,9 +3131,9 @@ static void splash_logo_draw(float fill, float a)
 
 /* "Loading" at the bottom right of the startup splash, followed by three square dots
  * that light up one after another: the proof that the console is alive while startup
- * blocks. The boot payload's splash (psc-platform boot/splash/lumen-splash.c) draws the
+ * blocks. The boot payload's splash (psc-platform boot/splash/lpsx-splash.c) draws the
  * same thing in the same place from pre-rendered text (assets/boot/loading-<lang>.png,
- * tools/make-boot-text.py), so the picture does not jump when Lumen takes over: keep the
+ * tools/make-boot-text.py), so the picture does not jump when LPSX takes over: keep the
  * numbers below equal to that file's. Layout px (1280x720). */
 #define LOADING_RIGHT   60.0f    /* right margin of the last dot */
 #define LOADING_TOP     650.0f   /* top of the text's line box */
@@ -3187,8 +3187,8 @@ static void splash_frame(void)
    SDL_GL_SwapWindow(g_splash_win);
    g_splash_last = now_s();
    if (++frames == 2)
-   {  /* boot.sh: Lumen's own splash is on screen, the boot payload's can go */
-      FILE *pf = fopen("/tmp/lumen-splash-shown", "w");
+   {  /* boot.sh: LPSX's own splash is on screen, the boot payload's can go */
+      FILE *pf = fopen("/tmp/lpsx-splash-shown", "w");
       if (pf) fclose(pf);
    }
 }
@@ -3205,7 +3205,7 @@ static void splash_pulse(void)
  * passed, towards `target`; it never waits. Start-up calls it between its steps and while
  * the library scan runs on its thread, so the animation plays during the loading
  * instead of each stretch of it being waited for after the step it stands for (that was
- * 0.25 s of fade-in plus 0.4 s of fill added to every start, and Lumen starts again
+ * 0.25 s of fade-in plus 0.4 s of fill added to every start, and LPSX starts again
  * after every game). */
 static void splash_tick(float target)
 {
@@ -3278,7 +3278,7 @@ static int scan_worker(void *unused)
 
 /* ua: alpha of the whole dashboard UI; pos: selection spring (tile index space);
  * info_a / info_y: title block fade and slide after a selection change */
-/* The light (lumen-design, proposal "Lumen 2"): the one saturated colour of the chrome. The
+/* The light (lpsx-design, proposal "LPSX 2"): the one saturated colour of the chrome. The
  * theme's `lit` when it fixes one, else the accent of the game's cover (computed when the
  * cover is decoded), lifted so a dark cover still gives light. g NULL: the theme's accent. */
 static void lit_color(const game_t *g, float o[3])
@@ -3311,7 +3311,7 @@ static void dash_draw(const platform_t *pl, int sel_plat, int n, int sel, float 
    {
       const float body = ua * g_dash_body;
       if (body <= 0.003f) return;
-      /* Lumen PSX logo, left on the status row's line */
+      /* LPSX logo, left on the status row's line */
       logo_draw(DASH_X + 44, TOP_Y + 22, t, body);
       ua = body; white[3] = ua;
    }
@@ -3331,7 +3331,7 @@ static void dash_draw(const platform_t *pl, int sel_plat, int n, int sel, float 
       static label_t l_bpct[4];
       if (np > 4) np = 4;
       pad_battery_poll(now_s());
-      if (getenv("LUMEN_FAKE_BATTERY") && np == 0) np = 1;   /* psc-sim: one pretend controller */
+      if (getenv("LPSX_FAKE_BATTERY") && np == 0) np = 1;   /* psc-sim: one pretend controller */
       if (g_avatar_dirty || strcmp(g_avatar.id, ap->id)) { g_avatar_dirty = 0; avatar_load(ap); }
       spring_step(&pf, g_focus == FOCUS_PROFILE ? 1.0f : 0.0f, 200, 22, 1.0f / 60.0f);
       fa = clampf(pf.x, 0.0f, 1.0f);
@@ -3703,9 +3703,9 @@ static void dash_draw(const platform_t *pl, int sel_plat, int n, int sel, float 
 /* ------------------------------------------------------------------------ */
 /* test hooks (tools/host): scripted input and screenshots, driven by environment
  * variables, inert when unset.
- *   LUMEN_INPUT="2:right;2.5:right;4:select;6:back;9:quit"  logical buttons at seconds
+ *   LPSX_INPUT="2:right;2.5:right;4:select;6:back;9:quit"  logical buttons at seconds
  *     (left right up down l1 r1 play back square options start select quit)
- *   LUMEN_SHOT="/out/a.ppm@3;/out/b.ppm@7"                   framebuffer dumps (PPM) */
+ *   LPSX_SHOT="/out/a.ppm@3;/out/b.ppm@7"                   framebuffer dumps (PPM) */
 typedef struct { double at; int btn; char path[200]; int done; } test_ev_t;
 static test_ev_t g_tin[64], g_tshot[16];
 static int       g_ntin, g_ntshot;
@@ -3723,7 +3723,7 @@ static int test_btn(const char *n)
 static void test_parse(void)
 {
    char buf[2048], *tok, *save = NULL;
-   const char *e = getenv("LUMEN_INPUT");
+   const char *e = getenv("LPSX_INPUT");
    if (e)
    {
       snprintf(buf, sizeof(buf), "%s", e);
@@ -3737,7 +3737,7 @@ static void test_parse(void)
       }
    }
    save = NULL;
-   if ((e = getenv("LUMEN_SHOT")))
+   if ((e = getenv("LPSX_SHOT")))
    {
       snprintf(buf, sizeof(buf), "%s", e);
       for (tok = strtok_r(buf, ";", &save); tok && g_ntshot < 16; tok = strtok_r(NULL, ";", &save))
@@ -3749,7 +3749,7 @@ static void test_parse(void)
          g_tshot[g_ntshot++].at = atof(c + 1);
       }
    }
-   g_cost_on = getenv("LUMEN_COST") != NULL;
+   g_cost_on = getenv("LPSX_COST") != NULL;
    {
       char pp[300];
       snprintf(pp, sizeof(pp), "%s/debug/perf", g_home);
@@ -3777,11 +3777,11 @@ static int test_input(double ts)
 
 static void rec_start(void)
 {
-   const char *e = getenv("LUMEN_RECORD");
+   const char *e = getenv("LPSX_RECORD");
    if (!e || !*e) return;
    if (!(g_rec = fopen(e, "wb"))) { logf_("record: cannot open %s", e); return; }
-   if ((e = getenv("LUMEN_RECORD_FPS")) && atof(e) > 0) g_rec_fps = atof(e);
-   if ((e = getenv("LUMEN_RECORD_SECONDS"))) g_rec_secs = atof(e);
+   if ((e = getenv("LPSX_RECORD_FPS")) && atof(e) > 0) g_rec_fps = atof(e);
+   if ((e = getenv("LPSX_RECORD_SECONDS"))) g_rec_secs = atof(e);
    g_rec_base = real_now_s(); g_rec_on = 1;
    SDL_GL_SetSwapInterval(0);   /* virtual time: never wait for a vblank */
    logf_("record: %dx%d RGBA at %.0f fps, %.1f s", g_dw, g_dh, g_rec_fps, g_rec_secs);
@@ -3832,7 +3832,7 @@ static void test_shots(double ts)
       }
 }
 
-/* ---- in-game dialog (lumen --dialog game | discs:<count>:<current>, run by lumen-buttons
+/* ---- in-game dialog (lpsx --dialog game | discs:<count>:<current>, run by lpsx-buttons
  * on OPEN while RetroArch is paused): the game's cover as a dimmed backdrop, a card with
  * the cover, the title and the choices, the dashboard's help bar. Exit code = the answer:
  * 0 continue, 2 exit the game, 3 save (resume slot) and exit, 10 + k switch to disc k
@@ -3840,7 +3840,7 @@ static void test_shots(double ts)
 static void dialog_launch_info(char *title, size_t tn, char *cover, size_t cn)
 {
    char line[700], content[600] = "";
-   FILE *f = fopen("/tmp/lumen-launch", "r");
+   FILE *f = fopen("/tmp/lpsx-launch", "r");
    title[0] = cover[0] = 0;
    if (!f) return;
    while (fgets(line, sizeof(line), f))
@@ -3885,7 +3885,7 @@ static int run_dialog(SDL_Window *win, const char *kind)
    if (!strncmp(kind, "discs:", 6) && sscanf(kind + 6, "%d:%d", &discs, &cur) >= 1)
    { if (discs < 1) discs = 1; if (discs > 99) discs = 99; if (cur < 1 || cur > discs) cur = 1; }
    memset(row_l, 0, sizeof(row_l));
-   /* rows: Continue, [Change disc], Save and exit, Exit. The discs are one row (lumen-2 mockup,
+   /* rows: Continue, [Change disc], Save and exit, Exit. The discs are one row (lpsx-2 mockup,
     * "In-game pause"): its value is the disc to put in, Left / Right pick it, Cross switches;
     * it starts on the next disc, the one a player is most likely to want */
    label_set(&row_l[n], g_font_name, tr("dialog.continue")); ans[n++] = 0;
@@ -4067,12 +4067,12 @@ int main(int argc, char **argv)
    label_t l_start = { 0 };
    float fade = 1.0f; /* 1 = black, fades in at start */
 
-   /* "lumen --audio-sink <device> <config> <rate>": the child that plays the dashboard's
+   /* "lpsx --audio-sink <device> <config> <rate>": the child that plays the dashboard's
     * sound on a named ALSA device (music.c). Before anything else: it is not a dashboard. */
    if (argc >= 5 && !strcmp(argv[1], "--audio-sink")) return music_sink_main(argv[2], argv[3], atoi(argv[4]));
    /* A DualSense / DualShock 4 on Bluetooth stays in its simple report mode: SDL's "enhanced
     * reports" (rumble, LED) switch the pad to a report only SDL reads, and the console's
-    * kernel then gives RetroArch and the PS button (lumen-buttons) no input at all until the
+    * kernel then gives RetroArch and the PS button (lpsx-buttons) no input at all until the
     * pad reconnects. The environment, not SDL_SetHint: it reaches SDL 3 under sdl2-compat. */
    setenv("SDL_JOYSTICK_ENHANCED_REPORTS", "0", 0);
 
@@ -4097,7 +4097,7 @@ int main(int argc, char **argv)
    if (log_path) g_log = fopen(log_path, "w");
    log_start_writer();
    atexit(log_sync_atexit);
-   logf_("lumen %s start", LUMEN_VERSION);
+   logf_("lpsx %s start", LPSX_VERSION);
    boot_mark("");
    g_main_thread = SDL_ThreadID();
 
@@ -4156,7 +4156,7 @@ int main(int argc, char **argv)
       SDL_DisplayMode dm;
       if (SDL_GetDesktopDisplayMode(0, &dm) == 0 && dm.w > 0 && dm.h > 0) { win_w = dm.w; win_h = dm.h; }
    }
-   win = SDL_CreateWindow("lumen", 0, 0, win_w, win_h, SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN_DESKTOP);
+   win = SDL_CreateWindow("lpsx", 0, 0, win_w, win_h, SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN_DESKTOP);
    ctx = win ? SDL_GL_CreateContext(win) : NULL;
    if (!ctx)
    {
@@ -4164,7 +4164,7 @@ int main(int argc, char **argv)
       if (win) SDL_DestroyWindow(win);
       SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 0);
       SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 0);
-      win = SDL_CreateWindow("lumen", 0, 0, win_w, win_h, SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN_DESKTOP);
+      win = SDL_CreateWindow("lpsx", 0, 0, win_w, win_h, SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN_DESKTOP);
       if (!win) { logf_("CreateWindow: %s", SDL_GetError()); return 1; }
       ctx = SDL_GL_CreateContext(win);
       if (!ctx) { logf_("GL context: %s", SDL_GetError()); return 1; }
@@ -4193,10 +4193,10 @@ int main(int argc, char **argv)
    g_ortho = m4_ortho(0, W, H, 0);
    if (!dialog)
    {  /* fade in, letters dark. Right after a console boot the boot payload's splash is
-       * showing this very frame (boot.sh leaves /tmp/lumen-boot-splash): no fade then */
+       * showing this very frame (boot.sh leaves /tmp/lpsx-boot-splash): no fade then */
       g_font_sub = open_font(fonts_reg, 21);
       g_splash_fill = 0.0f;
-      if (remove("/tmp/lumen-boot-splash") == 0) g_splash_a = 1.0f;
+      if (remove("/tmp/lpsx-boot-splash") == 0) g_splash_a = 1.0f;
       g_splash_win = win;
       splash_tick(0.0f);
       /* the library is read from the stick while the rest of the start-up goes on here */
@@ -4227,7 +4227,7 @@ int main(int argc, char **argv)
    if (dialog)   /* in-game dialog: no library, no music */
    {
       g_ortho = m4_ortho(0, W, H, 0);
-      if (!strcmp(dialog, "play"))   /* a native game (lumen-play): pause screen with its timeline */
+      if (!strcmp(dialog, "play"))   /* a native game (lpsx-play): pause screen with its timeline */
       {
          const play_dialog_hooks hk = { dialog_poll, rec_frame };
          return play_dialog_run(win, &hk);
@@ -4260,7 +4260,7 @@ int main(int argc, char **argv)
    }
    if (focus_demo)   /* a demo was interrupted by a button: select the demoed game */
    {
-      FILE *f = fopen("/tmp/lumen-demo-game", "r");
+      FILE *f = fopen("/tmp/lpsx-demo-game", "r");
       char line[600], sys[64] = "", content[512] = "";
       int p, k;
       if (f)
@@ -4273,7 +4273,7 @@ int main(int argc, char **argv)
          }
          fclose(f);
       }
-      remove("/tmp/lumen-demo-game");
+      remove("/tmp/lpsx-demo-game");
       for (p = 0; p < g_nplat; p++)
          if (!strcmp(g_plat[p].id, sys))
             for (k = 0; k < g_plat[p].count; k++)
@@ -4796,7 +4796,7 @@ int main(int argc, char **argv)
          glViewport(0, 0, g_dw, g_dh);
          /* settings fully open: an opaque full-screen section. The clear takes its colour
           * (free on a tile-based GPU) instead of a full-screen quad drawn over the clear */
-         panel_cleared = 0;   /* the settings sit on the art now (lumen-design): nothing is cleared to a slab */
+         panel_cleared = 0;   /* the settings sit on the art now (lpsx-design): nothing is cleared to a slab */
          {  /* the scrim of the menu that is open, folded into everything under it (dim_fold):
              * the settings' (drawn after the dashboard) or, with no settings, the game menu's
              * (drawn after the help bar) */
@@ -4878,7 +4878,7 @@ int main(int argc, char **argv)
                if (want != h_cur) { h_prev = h_cur; h_cur = want; h_mix = 0.0f; }
                h_mix = clampf(h_mix + dt / 0.15f, 0.0f, 1.0f);
                /* the game menu is a sheet on the right edge (gamemenu.c, 468 px): its help
-                * bar is at the foot of the sheet (lumen-2 mockup), inside its 40 px margins */
+                * bar is at the foot of the sheet (lpsx-2 mockup), inside its 40 px margins */
 #define HINT_GM(set) ((set) == HINTS_GAMEMENU || (set) == HINTS_GAMEMENU_FOLDERS)
 #define HINT_AT(set) (g_hint_cx = HINT_GM(set) ? W - 468.0f * 0.5f : W * 0.5f, g_hint_w = HINT_GM(set) ? 468.0f - 80.0f : 0.0f)
                if (h_prev >= 0 && h_mix < 1.0f) { HINT_AT(h_prev); hints_draw(h_prev, 672, ha * (1.0f - h_mix)); }
@@ -5025,7 +5025,7 @@ int main(int argc, char **argv)
          perf_frame(t, t_upd, pre, now_s());
          if (frames == 30)
          {  /* boot.sh: a picture is on screen (clears the compositor's one-shot guard) */
-            FILE *pf = fopen("/tmp/lumen-presented", "w");
+            FILE *pf = fopen("/tmp/lpsx-presented", "w");
             if (pf) fclose(pf);
          }
       }
@@ -5118,10 +5118,10 @@ int main(int argc, char **argv)
       req.app = !strcmp(lp->layout, "apps") || g->port;
       if (req.app) snprintf(core, sizeof(core), "app");   /* no libretro core: run.sh runs the program */
       else if (settings_runs_native(lp->id, lp->runner, lp->core, lp->has_engine))
-      {  /* lumen-play runs it with the system's own emulator (docs/systems.md, [launch]; the
+      {  /* lpsx-play runs it with the system's own emulator (docs/systems.md, [launch]; the
           * Emulators page of the settings when the system also has a RetroArch core). The
           * core stays in the request when there is one: run.sh starts the game in it when
-          * Lumen's emulator refuses it (a chip or a mapper it does not have yet) */
+          * LPSX's emulator refuses it (a chip or a mapper it does not have yet) */
          if (!lp->core[0]) snprintf(core, sizeof(core), "native");
          req.runner = "native"; req.engine = lp->engine;
       }
@@ -5158,13 +5158,13 @@ int main(int argc, char **argv)
       }
       if (demo)
       {  /* --focus-demo reads it back when a button interrupts the demo */
-         FILE *f = fopen("/tmp/lumen-demo-game", "w");
+         FILE *f = fopen("/tmp/lpsx-demo-game", "w");
          if (f) { fprintf(f, "system=%s\ncontent=%s\n", lp->id, g->content); fclose(f); }
       }
-      if (launch_write("/tmp/lumen-launch", &req) == 0)
+      if (launch_write("/tmp/lpsx-launch", &req) == 0)
          logf_("launch request: %s (%s %ds, profile %s, graphics %s%s%s, %s)", g->content, demo ? "demo" : (req.app ? "app" : "normal"),
                req.demo_seconds, req.profile, req.graphics ? req.graphics : "-", req.resume ? ", resume" : "", req.app ? ", app" : "",
-               req.app ? "no emulator" : req.runner ? "lumen-play" : "RetroArch");
+               req.app ? "no emulator" : req.runner ? "lpsx-play" : "RetroArch");
       else { logf_("launch request refused, not launching"); exit_code = 1; }
    }
    SDL_LockMutex(bg_mx); bg_quit = 1; SDL_CondSignal(bg_cv); SDL_UnlockMutex(bg_mx);

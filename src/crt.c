@@ -10,10 +10,10 @@
  *     that takes the curvature, the vignette and the edge off the pixel.
  * Tile-based GPU: the target's depth and the window's previous contents are invalidated
  * so neither is ever written to or read back from memory.
- * The RetroArch preset (dist/shaders/crt-lumen.glsl) is the same maths on the game image. */
+ * The RetroArch preset (dist/shaders/crt-lpsx.glsl) is the same maths on the game image. */
 #include <SDL2/SDL.h>
 #include <string.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "settings.h"
 #include "crt.h"
 

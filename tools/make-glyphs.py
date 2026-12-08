@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Lumen's dashboard glyphs: flat, clean, vector-style (PS5-like).
+"""Generate LPSX's dashboard glyphs: flat, clean, vector-style (PS5-like).
 
 White on transparent, drawn at 8x and downsampled (smooth edges), exported at
 2x the logical size (logical 32 px -> 64 px PNG). The frontend tints them in
@@ -12,7 +12,7 @@ Usage: python3 tools/make-glyphs.py [--square] [--font FILE] [out_dir]
   out_dir   default: assets/glyphs
   --square  hard corners on shoulders, pills and the d-pad, and only those glyphs are
             written (a theme with `radius = 0` ships them in its glyphs/ folder)
-  --font    label font (default: assets/fonts/bold.ttf, the UI font; LUMEN_FONT too)
+  --font    label font (default: assets/fonts/bold.ttf, the UI font; LPSX_FONT too)
 Requires Pillow.
 """
 import math
@@ -29,7 +29,7 @@ W = (255, 255, 255, 255)
 DIM = (255, 255, 255, 82)   # the unlit part of a level glyph (wifi-0 .. wifi-3)
 STROKE = 2.4            # logical stroke width
 FRAME = 1.8             # logical stroke width of a button's frame
-FONT = os.environ.get("LUMEN_FONT", os.path.join(os.path.dirname(__file__), "..", "assets", "fonts", "bold.ttf"))
+FONT = os.environ.get("LPSX_FONT", os.path.join(os.path.dirname(__file__), "..", "assets", "fonts", "bold.ttf"))
 SQUARE = False          # --square: hard corners
 
 

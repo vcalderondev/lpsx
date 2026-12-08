@@ -1,8 +1,8 @@
-/* USB transfer: copy files between the Lumen stick and a second USB drive with the pad
- * (lumen-design, usb-transfer*.html; docs/usb-transfer.md).
+/* USB transfer: copy files between the LPSX stick and a second USB drive with the pad
+ * (lpsx-design, usb-transfer*.html; docs/usb-transfer.md).
  *
  * A watcher thread notices a second USB storage device, mounts it read-only on
- * /tmp/lumen-usb2 and tells the UI, which offers the transfer with a pill above the help
+ * /tmp/lpsx-usb2 and tells the UI, which offers the transfer with a pill above the help
  * bar (Square opens it; nothing opens by itself). Settings, Library opens it too.
  * The card has two panes, one per drive: Left / Right change pane, Cross opens a folder
  * or marks a file, Square marks, Start copies what is marked to the other drive (a list
@@ -13,9 +13,9 @@
  * Nothing slow runs on the render thread: listings, the copy and every mount, sync and
  * unmount run on a worker. A copy writes each file under a temporary name, flushes it
  * and renames it; the second drive is writable only while it is the destination. */
-#ifndef LUMEN_TRANSFER_H
-#define LUMEN_TRANSFER_H
-#include "lumen.h"
+#ifndef LPSX_TRANSFER_H
+#define LPSX_TRANSFER_H
+#include "lpsx.h"
 
 void  transfer_init(void);        /* after settings + i18n: starts the drive watcher */
 void  transfer_shutdown(void);    /* on exit: stops a running copy, unmounts the second drive */

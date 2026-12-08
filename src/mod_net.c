@@ -10,7 +10,7 @@
  *              controller SDL has on the Bluetooth bus), "..." while one pairs */
 #include <stdio.h>
 #include <string.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "module.h"
 #include "net.h"
 
@@ -49,8 +49,8 @@ static void wifi_poll(double t)
       mod_status_set("wifi", "signal", &(mod_status_t){ .glyph = wifi_glyph(ns->rssi), .order = 10 });
    else mod_status_clear("wifi", "signal");
 }
-const lumen_module_t mod_wifi = {
-   .id = "wifi", .api = LUMEN_MODULE_API, .flags = MOD_F_DEFAULT_ON, .version = "1.0",
+const lpsx_module_t mod_wifi = {
+   .id = "wifi", .api = LPSX_MODULE_API, .flags = MOD_F_DEFAULT_ON, .version = "1.0",
    .available = wifi_available, .start = wifi_start, .stop = wifi_stop, .poll = wifi_poll,
 };
 
@@ -64,8 +64,8 @@ static void eth_poll(double t)
       mod_status_set("ethernet", "link", &(mod_status_t){ .glyph = "ethernet", .order = 11 });
    else mod_status_clear("ethernet", "link");
 }
-const lumen_module_t mod_ethernet = {
-   .id = "ethernet", .api = LUMEN_MODULE_API, .flags = MOD_F_DEFAULT_ON, .version = "1.0",
+const lpsx_module_t mod_ethernet = {
+   .id = "ethernet", .api = LPSX_MODULE_API, .flags = MOD_F_DEFAULT_ON, .version = "1.0",
    .available = net_unavailable, .start = eth_start, .stop = eth_stop, .poll = eth_poll,
 };
 
@@ -108,7 +108,7 @@ static void bt_poll(double t)
       mod_status_set("bluetooth", "radio", &(mod_status_t){ .glyph = "bluetooth", .dim = ns->connected == 0 && pads == 0,
                                                              .badge = ns->ap_state == NET_AP_PAIRING ? "\xE2\x80\xA6" : NULL, .order = 20 });
 }
-const lumen_module_t mod_bluetooth = {
-   .id = "bluetooth", .api = LUMEN_MODULE_API, .flags = MOD_F_DEFAULT_ON, .version = "1.0",
+const lpsx_module_t mod_bluetooth = {
+   .id = "bluetooth", .api = LPSX_MODULE_API, .flags = MOD_F_DEFAULT_ON, .version = "1.0",
    .available = bt_available, .start = bt_start, .stop = bt_stop, .poll = bt_poll,
 };

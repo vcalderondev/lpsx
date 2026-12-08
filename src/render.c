@@ -1,6 +1,6 @@
-/* Lumen render kit: the 2D programs, text, shapes, shadows, glass cards, tiles, fonts and
- * glyphs every Lumen screen is drawn with (lumen-design, guidelines/04). Moved out of
- * main.c so other programs (lumen-play's in-game screens) draw with the very same code.
+/* LPSX render kit: the 2D programs, text, shapes, shadows, glass cards, tiles, fonts and
+ * glyphs every LPSX screen is drawn with (lpsx-design, guidelines/04). Moved out of
+ * main.c so other programs (lpsx-play's in-game screens) draw with the very same code.
  *
  * The host program provides logf_(), now_s() and g_home (render.h). */
 #include <math.h>
@@ -145,7 +145,7 @@ static GLuint compile(GLenum type, const char *src)
    return s;
 }
 
-/* Program binaries: compiling and linking the shaders is paid at every start, and Lumen
+/* Program binaries: compiling and linking the shaders is paid at every start, and LPSX
  * starts again after every game. The driver's linked program is kept in
  * <home>/cache/shaders/<key>.bin (key: the driver's version and renderer strings and both
  * sources), loaded with glProgramBinary on the next start; a binary the driver refuses
@@ -158,7 +158,7 @@ static void prog_cache_path(char *out, size_t n, const char *vs, const char *fs)
    unsigned a = 2166136261u, b = 0x9747b28cu;
    const char *ver = (const char *)glGetString(GL_VERSION), *ren = (const char *)glGetString(GL_RENDERER);
    a = fnv1a(fnv1a(fnv1a(fnv1a(a, ver ? ver : ""), ren ? ren : ""), vs), fs);
-   b = fnv1a(fnv1a(fnv1a(fnv1a(b, fs), vs), ren ? ren : ""), LUMEN_VERSION);
+   b = fnv1a(fnv1a(fnv1a(fnv1a(b, fs), vs), ren ? ren : ""), LPSX_VERSION);
    snprintf(out, n, "%s/cache/shaders/%08x%08x.bin", g_home, a, b);
 }
 
@@ -400,7 +400,7 @@ void gl_scissor(float x, float y, float w, float h)
    int sw = (int)ceilf(w * g_ui_scale), sh = (int)ceilf(h * g_ui_scale);
    glScissor(x0 < 0 ? 0 : x0, y0 < 0 ? 0 : y0, sw > 0 ? sw : 0, sh > 0 ? sh : 0);
 }
-/* cost meter (LUMEN_COST=1): device pixels covered per frame, split by blending and by
+/* cost meter (LPSX_COST=1): device pixels covered per frame, split by blending and by
  * shader weight, plus draw calls; logged once per second. A proxy for GPU load that a
  * software renderer can measure too (tools/host). */
 double g_cost_px_opaque, g_cost_px_blend, g_cost_px_heavy, g_cost_draws;

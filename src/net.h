@@ -2,8 +2,8 @@
  * scripts/net.sh (everything from RAM, see that script). A worker thread runs the script's
  * commands one at a time so the UI never waits for them; the UI reads a copy of the state
  * that net_poll() refreshes once per frame. Settings: wifi, bluetooth, net_time (0/1). */
-#ifndef LUMEN_NET_H
-#define LUMEN_NET_H
+#ifndef LPSX_NET_H
+#define LPSX_NET_H
 
 #define NET_MAX_APS  32
 #define NET_MAX_DEVS 16
@@ -68,7 +68,7 @@ void net_bt_remove(const char *mac);
 /* no controller is connected: look for a USB Bluetooth adapter every few seconds
  * (bt_present); with autopair, also pair the first game controller found in pairing mode,
  * with no question (only controllers: BlueZ's input-gaming class or a controller's name).
- * LUMEN_FAKE_BT_ADAPTER=1 pretends an adapter is plugged in (psc-sim). */
+ * LPSX_FAKE_BT_ADAPTER=1 pretends an adapter is plugged in (psc-sim). */
 void net_pad_watch(int no_pads, int autopair);
 
 #endif

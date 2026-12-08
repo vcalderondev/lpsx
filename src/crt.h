@@ -2,10 +2,10 @@
  * frame is drawn into an offscreen target and put on screen through a CRT shader
  * (scanlines, aperture grille, slight curvature, halation, vignette; "scanlines" is the
  * lines alone, the lightest pass). The same look for the games comes from
- * dist/shaders/crt-lumen-<level>.glslp, handed to RetroArch by scripts/run.sh; Lumen's own
- * emulators (lumen-play) get their scanlines option for any level. */
-#ifndef LUMEN_CRT_H
-#define LUMEN_CRT_H
+ * dist/shaders/crt-lpsx-<level>.glslp, handed to RetroArch by scripts/run.sh; LPSX's own
+ * emulators (lpsx-play) get their scanlines option for any level. */
+#ifndef LPSX_CRT_H
+#define LPSX_CRT_H
 
 #include "gl.h"
 

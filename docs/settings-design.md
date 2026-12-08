@@ -20,18 +20,18 @@ Features (user request):
 
 - Target: SDL2 **2.0.4**, SDL2_image 2.0.1, SDL2_ttf 2.0.14, GLES 3.0 shaders, glibc 2.24,
   Cortex-A35, 1280x720. No SDL API newer than 2.0.4 (it fails to link against the console's SDL).
-- Build only with `./toolchain/psc lumen/build.sh` from the workspace root. Never run two
+- Build only with `./toolchain/psc lpsx/build.sh` from the workspace root. Never run two
   builds at once. Zero warnings; `psc-check` must print `[OK]` for every binary.
-- New `.c` files are added to the `lumen` link line of `build.sh` (section 11).
+- New `.c` files are added to the `lpsx` link line of `build.sh` (section 11).
 - Performance: no allocation per frame, no blocking file I/O on the render thread except
   tiny files (settings, profile.ini, launch request, statvfs). Every animation uses
   `spring_step` (gl.h) or the existing `clampf`/smoothstep helpers.
 - Every user-visible string goes through the translation layer (`tr()` / `trf()`).
-  Exceptions: the brand label `lumen`, system names from the declarations, game metadata,
+  Exceptions: the brand label `lpsx`, system names from the declarations, game metadata,
   profile names typed by the user, and numbers.
 - Nothing in this repository may name or refer to the third-party loader/firmware the
   console boots from. Paths of the RetroArch installation, its config and its existing
-  save folders are only known by `lumen.conf` (`psc/lumen.conf`,
+  save folders are only known by `lpsx.conf` (`psc/lpsx.conf`,
   outside the repo). The repo never hard-codes them.
 - Commits: plain subject/body, no attribution trailers of any kind. Do not push.
   Commit only the files of your step (other sessions may have unrelated uncommitted
@@ -52,8 +52,8 @@ All names below exist today in `src/main.c` unless noted.
 | help bar | `hint_t`, `g_hints[]`, `hint_gl_t`, `g_hint_gl[]`, `hints_load()`, `hints_draw()` |
 | main loop | `main()`: event poll → logical actions (`play`, `move`, `plat_move`, `held_dir`) → background/cover streaming → animation targets → 3D render → "2D overlay" block → `SDL_GL_SwapWindow` |
 | labels in `main()` | `l_title`, `l_sub`, `l_count`, `l_brand`, `l_start` ("Iniciando…"), `l_coin1` ("INSERT COIN"), `l_coin2` ("CREDIT 1") |
-| exit | after the loop: `state.txt` (`sel_plat sel`), `/tmp/lumen-launch` (v1: two lines core/content) when `exit_code == 10` |
-| session | `scripts/run.sh`: loop, `run_retroarch(core, content, logfile)` default + override from `lumen.conf`, exit code 10 = launch |
+| exit | after the loop: `state.txt` (`sel_plat sel`), `/tmp/lpsx-launch` (v1: two lines core/content) when `exit_code == 10` |
+| session | `scripts/run.sh`: loop, `run_retroarch(core, content, logfile)` default + override from `lpsx.conf`, exit code 10 = launch |
 | buttons | `src/buttons.c`: `open_buttons()` (gpio-keys), `find_proc()`, daemon loop in `main()` |
 
 Note: the game libraries are moving to `<root>/games/<system id>/` (work in progress in
@@ -63,8 +63,8 @@ depends on the library layout; always use `game_t.content` as the content path.
 ## 3. New source layout
 
 ```
-src/lumen.h       shared data model + render services exported by main.c   (step 1)
-src/version.h     #define LUMEN_VERSION "0.2.0"                             (step 1)
+src/lpsx.h       shared data model + render services exported by main.c   (step 1)
+src/version.h     #define LPSX_VERSION "0.2.0"                             (step 1)
 src/i18n.c/.h     translation layer                                        (step 1)
 src/settings.c/.h settings store                                           (step 1)
 src/panel.c/.h    settings panel, on-screen keyboard, confirm dialog       (step 2)
@@ -76,16 +76,16 @@ tools/check-lang.sh   verifies that every .lang has exactly the keys of es.lang 
 ```
 
 `main.c` only receives hooks: calls into the modules, the input additions, and the
-removal of `static` from the functions/globals listed in `lumen.h`.
+removal of `static` from the functions/globals listed in `lpsx.h`.
 
-### 3.1 `src/lumen.h` (step 1)
+### 3.1 `src/lpsx.h` (step 1)
 
 Moves the data model out of `main.c` and exposes the render services the new modules need.
 `main.c` keeps the definitions; it drops `static` from exactly these symbols:
 
 ```c
-#ifndef LUMEN_H
-#define LUMEN_H
+#ifndef LPSX_H
+#define LPSX_H
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_ttf.h>
 #include "gl.h"
@@ -140,7 +140,7 @@ used through `draw_round_rect()`. No other mode changes.
 
 ## 4. Settings store — `src/settings.c/.h` (step 1)
 
-File: `<home>/settings.ini` (`g_home`, i.e. `/media/lumen/settings.ini` on the console).
+File: `<home>/settings.ini` (`g_home`, i.e. `/media/lpsx/settings.ini` on the console).
 Format: one `key=value` per line, `#` comments, no sections, UTF-8, whitespace around
 `=` trimmed. Unknown keys are preserved on save (the store keeps every pair it read).
 
@@ -380,7 +380,7 @@ module (`panel_toast(key)`), usable outside the panel too.
 - `in_set()` records `in_last_activity = now_s()` on every press edge, and `in_event()` also
   on any key/button/hat/axis event beyond the dead zone (used by attract, step 5).
 
-Navigation struct passed to UI modules (in `lumen.h`):
+Navigation struct passed to UI modules (in `lpsx.h`):
 
 ```c
 typedef struct { int up, down, left, right, confirm, back, options, start, l1, r1; } ui_nav_t;
@@ -454,7 +454,7 @@ setting, saved on close), Cross triggers `ACTION` rows, Square or Triangle goes 
 | Screensaver | `ss.after` CHOICE: Never, 1, 2, 3, 5, 10, 15, 30 min; `ss.demos` CHOICE On/Off; `ss.demo_length` CHOICE: 30, 45, 60, 90, 120, 180 s (dimmed when demos are off); `ss.preview` ACTION → closes the panel and calls `ui_start_attract()`; footer `ss.note` |
 | Graphics | one CHOICE row per platform with a `[graphics]` section (step 4): label = system name, values Original / Enhanced, key `graphics.<id>`; footer `gfx.note`; if none: `gfx.none` |
 | Library | `lib.stock` CHOICE Hidden / Visible (`lib.hidden` / `lib.visible`), key `show_stock_games`; every change calls `ui_library_changed()` and `main.c` rescans the declarations and libraries at the top of the next frame (selection kept by system id + content path, else the same system, else the first); footer `lib.stock_note` |
-| About | INFO rows: version (`LUMEN_VERSION`), games (`g_ngames`), systems (`g_nplat`), profiles (`profiles_count()`, from step 3), free space of `g_root` (`statvfs` once when the page opens; GB with one decimal ≥ 1 GB, else MB) |
+| About | INFO rows: version (`LPSX_VERSION`), games (`g_ngames`), systems (`g_nplat`), profiles (`profiles_count()`, from step 3), free space of `g_root` (`statvfs` once when the page opens; GB with one decimal ≥ 1 GB, else MB) |
 
 Before step 3 exists, the Profile page shows only the active profile row with "Principal"
 and no actions; before step 4, Graphics shows `gfx.none`. Each later step fills its page.
@@ -531,7 +531,7 @@ icons are loaded once). `hints_draw(int set, float y, float alpha)`.
 
 - `main` is built in and always exists, even without a folder. Its `profile.ini` is created on
   first rename/recolour and only stores `name`/`color`; an empty name displays `tr("profile.main")`.
-  **`main` keeps the save folders RetroArch already uses** (mapped by run.sh from `lumen.conf`,
+  **`main` keeps the save folders RetroArch already uses** (mapped by run.sh from `lpsx.conf`,
   section 8.4), so no existing save is lost.
 - Other ids are `p1` … `p9` (lowest free number). Ids never change; rename only edits `name`.
 - At most 8 profiles including `main`.
@@ -582,13 +582,13 @@ New profiles get the first colour not used by another profile.
 
 ### 7.5 Launch request v2 — `src/launch.c/.h` (step 3)
 
-`/tmp/lumen-launch` becomes `key=value` lines (value = rest of the line, no quoting).
-Written atomically (`/tmp/lumen-launch.tmp` + `rename`). Lumen rejects a request whose
+`/tmp/lpsx-launch` becomes `key=value` lines (value = rest of the line, no quoting).
+Written atomically (`/tmp/lpsx-launch.tmp` + `rename`). LPSX rejects a request whose
 values contain `\n`/`\r` (logs and does not exit 10/11).
 
 ```
 version=2
-core=/media/lumen/cores/pcsx_rearmed_libretro.so
+core=/media/lpsx/cores/pcsx_rearmed_libretro.so
 content=/media/games/psx/12/Crash Bandicoot.cue
 system=psx
 title=Crash Bandicoot
@@ -599,8 +599,8 @@ crt=soft                       # soft | strong (| soft-quality | strong-quality 
                                # CRT filter on (absent = off; not for apps)
 graphics=original              # original | enhanced                (step 4)
 cover=/media/games/psx/12/Crash Bandicoot.png   # the game's cover, when it has one (not for
-                               # apps): run.sh exports it as LUMEN_RA_COVER, RetroArch's quick
-                               # menu shows it (Ozone's Lumen PSX theme); a path with a line
+                               # apps): run.sh exports it as LPSX_RA_COVER, RetroArch's quick
+                               # menu shows it (Ozone's LPSX theme); a path with a line
                                # break is left out, the request is still written
 opt_core_name=PCSX-ReARMed     # folder/file name of RetroArch's per-core .opt (step 4)
 opt.pcsx_rearmed_neon_enhancement_enable=disabled                     (step 4, 0..n lines)
@@ -624,7 +624,7 @@ contain none of `" , = \n \r`; invalid pairs are skipped and logged. `profile` m
 
 The exit block of `main()` replaces the v1 `fprintf` with `launch_write()`.
 
-Exit codes of `lumen`: `0` leave to the stock menu, `10` launch (mode=normal), `11` demo
+Exit codes of `lpsx`: `0` leave to the stock menu, `10` launch (mode=normal), `11` demo
 launch (mode=demo, step 5). 
 
 ---
@@ -633,18 +633,18 @@ launch (mode=demo, step 5).
 
 ### 8.1 run.sh structure (POSIX sh, busybox-compatible: no arrays, no `[[ ]]`, no `local` reliance, no `awk` requirement)
 
-New helpers defined in `run.sh` **before** `lumen.conf` is sourced, so `lumen.conf` only
+New helpers defined in `run.sh` **before** `lpsx.conf` is sourced, so `lpsx.conf` only
 sets paths and its `run_retroarch()`:
 
 ```sh
-lumen_parse_launch FILE      # sets L_CORE L_CONTENT L_SYSTEM L_PROFILE L_MODE L_DEMO_SECONDS
-                             # L_GRAPHICS L_OPT_CORE_NAME; writes opt.* pairs to /tmp/lumen-opt.kv
-                             # and ra.* pairs to /tmp/lumen-ra.kv ("key=value" lines).
+lpsx_parse_launch FILE      # sets L_CORE L_CONTENT L_SYSTEM L_PROFILE L_MODE L_DEMO_SECONDS
+                             # L_GRAPHICS L_OPT_CORE_NAME; writes opt.* pairs to /tmp/lpsx-opt.kv
+                             # and ra.* pairs to /tmp/lpsx-ra.kv ("key=value" lines).
                              # v1 fallback: if line 1 has no "=", L_CORE=line1, L_CONTENT=line2.
-lumen_profile_dirs           # sets L_SAVES L_STATES (section 8.4)
-lumen_merge_opt OPTFILE KV   # section 8.5
-lumen_build_ra_extra         # writes /tmp/lumen-ra-extra.cfg, exports LUMEN_RA_EXTRA
-lumen_run_demo               # section 8.6
+lpsx_profile_dirs           # sets L_SAVES L_STATES (section 8.4)
+lpsx_merge_opt OPTFILE KV   # section 8.5
+lpsx_build_ra_extra         # writes /tmp/lpsx-ra-extra.cfg, exports LPSX_RA_EXTRA
+lpsx_run_demo               # section 8.6
 ```
 
 Parsing: `while IFS= read -r line; do key=${line%%=*}; val=${line#*=}; case "$key" in … esac; done < FILE`.
@@ -653,18 +653,18 @@ Parsing: `while IFS= read -r line; do key=${line%%=*}; val=${line#*=}; case "$ke
 Loop:
 
 ```
-rm -rf "$LUMEN_HOME"/profiles/.trash-*  (once, at start)
+rm -rf "$LPSX_HOME"/profiles/.trash-*  (once, at start)
 ARGS=""
 while true; do
-  rm -f /tmp/lumen-launch
-  lumen --home … --log … $ARGS ; rc=$?
+  rm -f /tmp/lpsx-launch
+  lpsx --home … --log … $ARGS ; rc=$?
   ARGS=""
   case rc: 10 → normal session; 11 → demo session; anything else → break
-  lumen_parse_launch /tmp/lumen-launch || break
+  lpsx_parse_launch /tmp/lpsx-launch || break
   [ rc = 11 ] && L_MODE=demo   (the exit code wins over the file)
-  if graphics data present: lumen_merge_opt "$LUMEN_CORE_OPT_DIR/$L_OPT_CORE_NAME/$L_OPT_CORE_NAME.opt" /tmp/lumen-opt.kv
-  normal: lumen_profile_dirs; lumen_build_ra_extra; run_retroarch "$L_CORE" "$L_CONTENT" "$LOG/retroarch.log"
-  demo:   lumen_run_demo; ARGS according to its result (8.6)
+  if graphics data present: lpsx_merge_opt "$LPSX_CORE_OPT_DIR/$L_OPT_CORE_NAME/$L_OPT_CORE_NAME.opt" /tmp/lpsx-opt.kv
+  normal: lpsx_profile_dirs; lpsx_build_ra_extra; run_retroarch "$L_CORE" "$L_CONTENT" "$LOG/retroarch.log"
+  demo:   lpsx_run_demo; ARGS according to its result (8.6)
 done
 ```
 
@@ -672,31 +672,31 @@ Every step is logged to `session.log` as today.
 
 ### 8.2 Extra RetroArch config
 
-`lumen_build_ra_extra` writes `/tmp/lumen-ra-extra.cfg` (RetroArch cfg syntax `key = "value"`)
-and exports `LUMEN_RA_EXTRA=/tmp/lumen-ra-extra.cfg`:
+`lpsx_build_ra_extra` writes `/tmp/lpsx-ra-extra.cfg` (RetroArch cfg syntax `key = "value"`)
+and exports `LPSX_RA_EXTRA=/tmp/lpsx-ra-extra.cfg`:
 
 - `savefile_directory`, `savestate_directory` when `L_SAVES`/`L_STATES` are non-empty;
 - every `ra.*` pair from the request;
 - in demo mode, the ephemeral block of 8.6.
 
 The default `run_retroarch()` in `run.sh` becomes
-`"$RETROARCH" --appendconfig "$LUMEN_RA_EXTRA" -L "$1" "$2" > "$3" 2>&1`.
+`"$RETROARCH" --appendconfig "$LPSX_RA_EXTRA" -L "$1" "$2" > "$3" 2>&1`.
 
-### 8.3 lumen.conf (workspace, outside the repo)
+### 8.3 lpsx.conf (workspace, outside the repo)
 
 Keeps its own paths; changes:
 
 ```sh
 RA_DIR=...                                   # unchanged
-LUMEN_CORE_OPT_DIR="${RA_DIR}/config"        # where <Core Name>/<Core Name>.opt live
-LUMEN_MAIN_SAVES=...                         # RetroArch's current saves folder
-LUMEN_MAIN_STATES=...                        # RetroArch's current savestates folder
+LPSX_CORE_OPT_DIR="${RA_DIR}/config"        # where <Core Name>/<Core Name>.opt live
+LPSX_MAIN_SAVES=...                         # RetroArch's current saves folder
+LPSX_MAIN_STATES=...                        # RetroArch's current savestates folder
 run_retroarch() {  # core content logfile
-  cp "${RA_DIR}/config/retroarch/retroarch.cfg" /tmp/lumen-ra.cfg
-  echo 'config_save_on_exit = "false"' >> /tmp/lumen-ra.cfg
-  [ -f "${LUMEN_RA_EXTRA}" ] && cat "${LUMEN_RA_EXTRA}" >> /tmp/lumen-ra.cfg
+  cp "${RA_DIR}/config/retroarch/retroarch.cfg" /tmp/lpsx-ra.cfg
+  echo 'config_save_on_exit = "false"' >> /tmp/lpsx-ra.cfg
+  [ -f "${LPSX_RA_EXTRA}" ] && cat "${LPSX_RA_EXTRA}" >> /tmp/lpsx-ra.cfg
   XDG_CONFIG_HOME="${RA_DIR}/config" \
-    "${RA_DIR}/retroarch" --config /tmp/lumen-ra.cfg -L "$1" "$2" > "$3" 2>&1
+    "${RA_DIR}/retroarch" --config /tmp/lpsx-ra.cfg -L "$1" "$2" > "$3" 2>&1
 }
 ```
 
@@ -705,18 +705,18 @@ run_retroarch() {  # core content logfile
 ### 8.4 Profile → save folders (run.sh)
 
 ```
-profile=main → L_SAVES=$LUMEN_MAIN_SAVES  L_STATES=$LUMEN_MAIN_STATES
-               (empty when lumen.conf doesn't set them → RetroArch's own config decides)
-other id     → L_SAVES=$LUMEN_HOME/profiles/<id>/saves  L_STATES=$LUMEN_HOME/profiles/<id>/states
+profile=main → L_SAVES=$LPSX_MAIN_SAVES  L_STATES=$LPSX_MAIN_STATES
+               (empty when lpsx.conf doesn't set them → RetroArch's own config decides)
+other id     → L_SAVES=$LPSX_HOME/profiles/<id>/saves  L_STATES=$LPSX_HOME/profiles/<id>/states
                (mkdir -p both; if the profile folder doesn't exist, fall back to main and log it)
 ```
 
-### 8.5 Per-core options merge (`lumen_merge_opt`, step 4)
+### 8.5 Per-core options merge (`lpsx_merge_opt`, step 4)
 
-- Target: `$LUMEN_CORE_OPT_DIR/<opt_core_name>/<opt_core_name>.opt` (RetroArch 1.8.8's
-  per-core options file, lines `key = "value"`). Skip entirely when `LUMEN_CORE_OPT_DIR` or
+- Target: `$LPSX_CORE_OPT_DIR/<opt_core_name>/<opt_core_name>.opt` (RetroArch 1.8.8's
+  per-core options file, lines `key = "value"`). Skip entirely when `LPSX_CORE_OPT_DIR` or
   `opt_core_name` is empty or there are no `opt.*` pairs.
-- First time only: copy an existing file to `<file>.lumen-bak`.
+- First time only: copy an existing file to `<file>.lpsx-bak`.
 - Build `<file>.tmp`: for each existing line, if its key (text before ` =`) is in the KV
   file, write `key = "newvalue"`; otherwise copy the line. Then append every KV key not
   already present. `mv` the tmp over the file, `sync`.
@@ -724,12 +724,12 @@ other id     → L_SAVES=$LUMEN_HOME/profiles/<id>/saves  L_STATES=$LUMEN_HOME/p
 - No `core_options_path` line: the merged file is RetroArch's own per-core file (its
   `rgui_config_directory`), which it loads by itself; see `docs/systems.md`.
 
-### 8.6 Demo session (`lumen_run_demo`, step 5)
+### 8.6 Demo session (`lpsx_run_demo`, step 5)
 
 ```sh
-rm -rf /tmp/lumen-demo; mkdir -p /tmp/lumen-demo/saves /tmp/lumen-demo/states
-L_SAVES=/tmp/lumen-demo/saves; L_STATES=/tmp/lumen-demo/states
-lumen_build_ra_extra        # + ephemeral block:
+rm -rf /tmp/lpsx-demo; mkdir -p /tmp/lpsx-demo/saves /tmp/lpsx-demo/states
+L_SAVES=/tmp/lpsx-demo/saves; L_STATES=/tmp/lpsx-demo/states
+lpsx_build_ra_extra        # + ephemeral block:
   savestate_auto_save = "false"      savestate_auto_load = "false"
   history_list_enable = "false"      content_runtime_log = "false"
   content_runtime_log_aggregate = "false"
@@ -738,29 +738,29 @@ lumen_build_ra_extra        # + ephemeral block:
   (keys unknown to RetroArch 1.8.8 are ignored by it)
 run_retroarch "$L_CORE" "$L_CONTENT" "$LOG/retroarch-demo.log" &
 RA_JOB=$!
-if [ -x "$LUMEN_HOME/lumen-buttons" ]; then
-  "$LUMEN_HOME/lumen-buttons" --demo-watch "$L_DEMO_SECONDS" --pid "$RA_JOB" --log "$LOG/buttons.log"
+if [ -x "$LPSX_HOME/lpsx-buttons" ]; then
+  "$LPSX_HOME/lpsx-buttons" --demo-watch "$L_DEMO_SECONDS" --pid "$RA_JOB" --log "$LOG/buttons.log"
   w=$?
 else   # fallback: timeout only
   ( sleep "$L_DEMO_SECONDS"; killall -TERM retroarch ) & T=$!; w=2
 fi
 wait "$RA_JOB"; [ -n "$T" ] && kill "$T" 2>/dev/null
-rm -rf /tmp/lumen-demo
+rm -rf /tmp/lpsx-demo
 case $w in 1) ARGS="--focus-demo" ;; *) ARGS="--attract" ;; esac
 ```
 
-Watcher result → next Lumen start:
-- `1` (a button was pressed): `--focus-demo` — Lumen starts in the normal carousel with the
+Watcher result → next LPSX start:
+- `1` (a button was pressed): `--focus-demo` — LPSX starts in the normal carousel with the
   demoed game selected (the player probably wants it).
-- `0` (RetroArch ended by itself), `2` (timeout), other: `--attract` — Lumen resumes the attract scene.
+- `0` (RetroArch ended by itself), `2` (timeout), other: `--attract` — LPSX resumes the attract scene.
 
 Demo sessions never use the profile folders, never write history, and the per-core options
 merge still applies (the demo shows the user's graphics choice).
 
-### 8.7 `lumen-buttons --demo-watch` (step 5, `src/buttons.c`)
+### 8.7 `lpsx-buttons --demo-watch` (step 5, `src/buttons.c`)
 
 ```
-lumen-buttons --demo-watch <seconds> --pid <pid> [--log file]
+lpsx-buttons --demo-watch <seconds> --pid <pid> [--log file]
 exit 0: <pid> exited by itself   1: input   2: timeout   3: error
 ```
 
@@ -861,7 +861,7 @@ any state ──any input──▶ LEAVE (0.6 s) ─▶ OFF   (that input is swa
 - Ambient colour cycling: the `bg[]` spring target gets a slow hue rotation (period 24 s) of
   the cover colour, blended by `amount`.
 - "PRESS START": `tr("attract.press_start")` in `g_font_title`, centred at y = 600, alpha
-  blinking `0.25 ↔ 1.0` with a 1.6 s period, smoothstep edges; the `lumen` brand at the top-left
+  blinking `0.25 ↔ 1.0` with a 1.6 s period, smoothstep edges; the `lpsx` brand at the top-left
   stays visible.
 - DEMO_OUT: fade to black; `trf("attract.demo_of", "title", …)` centred, then exit 11.
 
@@ -884,35 +884,35 @@ int   attract_pick_demo(void);                      /* g_games index or -1 */
 ### 10.5 Demo pick and hand-off (main.c + attract.c)
 
 - Candidates: games whose platform has `demo_allowed` and a non-empty `core`. Random
-  (`srand(time ^ getpid())` once), avoiding the last 4 picks stored in `/tmp/lumen-demo-history`
-  (one content path per line, Lumen restarts between demos).
+  (`srand(time ^ getpid())` once), avoiding the last 4 picks stored in `/tmp/lpsx-demo-history`
+  (one content path per line, LPSX restarts between demos).
 - Before exit 11, `main()`:
   1. writes `state.txt` with the **user's** selection from before the attract scene
      (attract saves `home_plat/home_sel` when it starts and restores them on LEAVE);
-  2. writes `/tmp/lumen-demo-game` (`system=…` and `content=…`);
+  2. writes `/tmp/lpsx-demo-game` (`system=…` and `content=…`);
   3. `launch_write()` with `demo = 1`, `demo_seconds` = platform override or setting,
      the active graphics choice, profile = active (run.sh ignores it for demos).
-- `--focus-demo`: read `/tmp/lumen-demo-game`, select that game (platform by `system`,
+- `--focus-demo`: read `/tmp/lpsx-demo-game`, select that game (platform by `system`,
   game by `content`), delete the file, start in the normal carousel.
 
 ---
 
 ## 11. Implementation order, files and acceptance
 
-Each step: implement, build with `./toolchain/psc lumen/build.sh` (no warnings, all `[OK]`),
-update docs, commit (only its files, plain message). Each step must leave Lumen fully working.
+Each step: implement, build with `./toolchain/psc lpsx/build.sh` (no warnings, all `[OK]`),
+update docs, commit (only its files, plain message). Each step must leave LPSX fully working.
 
 ### Step 1 — i18n + settings store
 
-Creates: `src/lumen.h`, `src/version.h`, `src/i18n.c/.h`, `src/settings.c/.h`,
+Creates: `src/lpsx.h`, `src/version.h`, `src/i18n.c/.h`, `src/settings.c/.h`,
 `dist/lang/{es,en,pt,fr,de,it}.lang`, `tools/check-lang.sh`.
-Edits: `src/main.c` (move types/externs to `lumen.h`, drop `static` on the exported symbols,
+Edits: `src/main.c` (move types/externs to `lpsx.h`, drop `static` on the exported symbols,
 `settings_load` + `i18n_init` + `i18n_set_language(settings_get("language","es"))` after
 `TTF_Init`, every literal of 5.4 through `tr`/`trf`, `hint_t` keys, `hints_reload`,
-`ui_language_changed`, settings save at exit), `build.sh` (add the .c files to the `lumen`
-link line), `README.md` (USB layout: `/lumen/lang/`, `/lumen/settings.ini`).
-Workspace (outside repo): `tools/install-lumen-boot.sh` and repo `tools/install.sh` copy
-`dist/lang/*.lang` to `USB:/lumen/lang/` (do not run them).
+`ui_language_changed`, settings save at exit), `build.sh` (add the .c files to the `lpsx`
+link line), `README.md` (USB layout: `/lpsx/lang/`, `/lpsx/settings.ini`).
+Workspace (outside repo): `tools/install-lpsx-boot.sh` and repo `tools/install.sh` copy
+`dist/lang/*.lang` to `USB:/lpsx/lang/` (do not run them).
 
 Accept:
 - builds clean; `tools/check-lang.sh` passes (all six files have exactly the es key set, no
@@ -943,21 +943,21 @@ Accept:
   (60 fps target as today).
 - No `malloc` inside `panel_update`/`panel_draw` (only in open/close of the keyboard).
 
-### Step 3 — profiles + launch protocol v2 + run.sh/lumen.conf
+### Step 3 — profiles + launch protocol v2 + run.sh/lpsx.conf
 
 Creates: `src/profiles.c/.h`, `src/launch.c/.h`.
 Edits: `src/main.c` (profile chip, back-card text, launch via `launch_write`), `src/panel.c`
 (Profile page, keyboard + confirm wiring), `scripts/run.sh` (8.1, 8.2, 8.4; v1 fallback),
-`build.sh`, `README.md` (profiles, USB layout `/lumen/profiles/`), workspace
-`psc/lumen.conf` (8.3: `LUMEN_MAIN_SAVES`, `LUMEN_MAIN_STATES`,
-`LUMEN_CORE_OPT_DIR`, append `LUMEN_RA_EXTRA`).
+`build.sh`, `README.md` (profiles, USB layout `/lpsx/profiles/`), workspace
+`psc/lpsx.conf` (8.3: `LPSX_MAIN_SAVES`, `LPSX_MAIN_STATES`,
+`LPSX_CORE_OPT_DIR`, append `LPSX_RA_EXTRA`).
 
 Accept:
 - create "Ana" → `profiles/p1/{profile.ini,saves,states}`; rename, recolour, switch, delete
   (with confirmation; `main` cannot be deleted; 9th profile refused).
-- `/tmp/lumen-launch` is v2 and `sh -n scripts/run.sh` passes; run.sh run on the Mac with a
-  fake `lumen` (writes a request, exits 10) and a fake `run_retroarch` (prints its env and
-  `LUMEN_RA_EXTRA` content) shows: profile `main` → `LUMEN_MAIN_*` dirs (or none), profile `p1`
+- `/tmp/lpsx-launch` is v2 and `sh -n scripts/run.sh` passes; run.sh run on the Mac with a
+  fake `lpsx` (writes a request, exits 10) and a fake `run_retroarch` (prints its env and
+  `LPSX_RA_EXTRA` content) shows: profile `main` → `LPSX_MAIN_*` dirs (or none), profile `p1`
   → `<home>/profiles/p1/saves|states`; a v1 two-line request still launches.
 - on the console (by the user): a game saved under `main` keeps its existing memory card;
   under `p1` it starts with an empty card.
@@ -967,23 +967,23 @@ Accept:
 
 Edits: `src/main.c` (`platform_t` gfx fields, `platform_from_decl`, launch fields),
 `src/panel.c` (Graphics page), `src/launch.c` (opt/ra lines), `scripts/run.sh`
-(`lumen_merge_opt`, `ra.*` into the extra cfg), `dist/systems/*.ini` (9.2),
+(`lpsx_merge_opt`, `ra.*` into the extra cfg), `dist/systems/*.ini` (9.2),
 `docs/systems.md` (9.1).
 
 Accept:
 - Graphics page lists psx, snes, megadrive, gba, arcade; values persist as `graphics.<id>`.
 - a fake run (as in step 3) with an existing `.opt` containing other keys: declared keys are
-  replaced, missing ones appended, others untouched, `.lumen-bak` created once; switching back
+  replaced, missing ones appended, others untouched, `.lpsx-bak` created once; switching back
   to Original writes the `original` values.
 - `ra.video_smooth` appears in the extra cfg.
 - on the console (by the user): PlayStation Enhanced renders at high internal resolution.
 
-### Step 5 — screensaver / demo + lumen-buttons watcher
+### Step 5 — screensaver / demo + lpsx-buttons watcher
 
 Creates: `src/attract.c/.h`.
 Edits: `src/main.c` (`--attract`, `--focus-demo`, idle tracking, attract hooks in the logical
 actions, animation targets, ambient colour, 2D block, exit 11 path), `src/panel.c`
-(`ss.preview`), `src/buttons.c` (8.7), `scripts/run.sh` (exit 11, `lumen_run_demo`, ARGS),
+(`ss.preview`), `src/buttons.c` (8.7), `scripts/run.sh` (exit 11, `lpsx_run_demo`, ARGS),
 `dist/systems/*.ini` (`[demo]`), `docs/systems.md` (`[demo]`), `README.md` (attract mode),
 `build.sh` (attract.c).
 
@@ -991,13 +991,13 @@ Accept:
 - with `screensaver_minutes=1`: after 1 min idle the attract scene fades in, rotates, cycles
   colour, blinks the localized PRESS START; any button returns smoothly to the user's game
   without launching it.
-- with demos on and `attract_demo_delay=5`: Lumen exits 11 with a `mode=demo` request for a
+- with demos on and `attract_demo_delay=5`: LPSX exits 11 with a `mode=demo` request for a
   psx/arcade game, not one of the last 4.
-- `lumen-buttons --demo-watch 10 --pid <sleep pid>` on the Mac is not possible (Linux input);
+- `lpsx-buttons --demo-watch 10 --pid <sleep pid>` on the Mac is not possible (Linux input);
   instead: builds clean, `psc-check` OK, and on the console (by the user) the demo ends after
   `demo_seconds` → attract resumes; a button press ends it → carousel with that game selected;
-  `/tmp/lumen-demo` is gone and no new file appears in the main or profile save folders.
-- `sh -n scripts/run.sh`; the fallback path (no lumen-buttons) is exercised with the fake
+  `/tmp/lpsx-demo` is gone and no new file appears in the main or profile save folders.
+- `sh -n scripts/run.sh`; the fallback path (no lpsx-buttons) is exercised with the fake
   `run_retroarch` (a `sleep 100`) and a short `demo_seconds`.
 - no regression: normal launches, profiles and graphics from steps 3–4 still work.
 

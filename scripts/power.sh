@@ -1,5 +1,5 @@
 #!/bin/sh
-# POWER button around Sony's suspend to RAM (run by lumen-buttons from a copy in /tmp,
+# POWER button around Sony's suspend to RAM (run by lpsx-buttons from a copy in /tmp,
 # so it never waits on the USB stick itself).
 #
 #   power.sh suspend   before Sony's suspend to RAM: close the game (saved) and the
@@ -13,19 +13,19 @@
 #
 # Sony's power manager unmounts the stick (umount /dev/sda1, /dev/sdb1) before it writes
 # "mem" to /sys/power/state, and the stick can come back as a new device. When the session
-# runs from RAM (boot.sh, /tmp/lumen-run: the default) this script does it
+# runs from RAM (boot.sh, /tmp/lpsx-run: the default) this script does it
 # properly: the stick is unmounted here, once nothing of ours uses it, and mounted again
 # after the resume, before the compositor and the frontend start. Every step is logged
 # to RAM and copied to <home>/logs/suspend.log when the stick is there.
-HOME_DIR=/media/lumen
+HOME_DIR=/media/lpsx
 LOG="${HOME_DIR}/logs/session.log"
-WRITERS=/tmp/lumen-usb-writers.pids # boot.sh / run.sh: log copiers, syncer
+WRITERS=/tmp/lpsx-usb-writers.pids # boot.sh / run.sh: log copiers, syncer
 
 # every step goes straight to <home>/logs/suspend.log (one open/close + sync per line,
 # so a hang still leaves the last step on the stick); never while the stick's writers
 # are paused, which is only between "ready" and the resume
 SLOG="${HOME_DIR}/logs/suspend.log"
-RUN=/tmp/lumen-run                  # the session runs from RAM (boot.sh): the stick is unmounted
+RUN=/tmp/lpsx-run                  # the session runs from RAM (boot.sh): the stick is unmounted
 [ -d "${RUN}" ] && SLOG="${RUN}/suspend.log"   # RAM; logsync.sh copies it to the stick
 say() { echo "$(date +%T) $*" >> "${SLOG}" 2>/dev/null; [ -d "${RUN}" ] || sync; }
 
@@ -68,21 +68,21 @@ suspend)
   # the PowerVR / display driver cannot suspend under a running GL compositor (Sony's
   # power manager stops its own Weston for that): close the game (RetroArch saves SRAM
   # and the automatic state on quit) and the frontend, stop the compositor; run.sh waits
-  # for /tmp/lumen-suspending to go and starts the frontend again
+  # for /tmp/lpsx-suspending to go and starts the frontend again
   say "=== suspend (POWER)"
   # a kernel being written to the internal memory (kernel.sh): it must finish first,
   # Sony's power manager waits for our answer (at most 30 s; the write takes about one)
-  i=0; while [ -f /tmp/lumen-kernel-writing ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i + 1)); done
+  i=0; while [ -f /tmp/lpsx-kernel-writing ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i + 1)); done
   [ $i -gt 0 ] && say "suspend: waited $((i / 10)) s for the kernel write"
   say "suspend: closing the session"
-  : > /tmp/lumen-suspending
+  : > /tmp/lpsx-suspending
   if pidof retroarch >/dev/null 2>&1; then
     killall -s TERM retroarch 2>/dev/null; wait_gone retroarch 80; killall -s KILL retroarch 2>/dev/null
   fi
-  if pidof lumen-play >/dev/null 2>&1; then   # a native game: save RAM is written on SIGTERM
-    killall -s TERM lumen-play 2>/dev/null; wait_gone lumen-play 80; killall -s KILL lumen-play 2>/dev/null
+  if pidof lpsx-play >/dev/null 2>&1; then   # a native game: save RAM is written on SIGTERM
+    killall -s TERM lpsx-play 2>/dev/null; wait_gone lpsx-play 80; killall -s KILL lpsx-play 2>/dev/null
   fi
-  killall -s TERM lumen 2>/dev/null; wait_gone lumen 30; killall -s KILL lumen 2>/dev/null
+  killall -s TERM lpsx 2>/dev/null; wait_gone lpsx 30; killall -s KILL lpsx 2>/dev/null
   say "suspend: game and frontend closed, stopping the compositor"
   killall -s TERM weston 2>/dev/null; wait_gone weston 30; killall -s KILL weston 2>/dev/null
   say "suspend: compositor stopped ($(pidof weston >/dev/null && echo STILL RUNNING || echo gone))"
@@ -139,33 +139,33 @@ suspend)
   fi
   ;;
 resume)
-  # run by Sony's resume_run (bind-mounted by boot.sh) and by lumen-buttons when
+  # run by Sony's resume_run (bind-mounted by boot.sh) and by lpsx-buttons when
   # resume_count moves: the first one does it
-  [ -f /tmp/lumen-suspending ] || exit 0
-  mkdir /tmp/lumen-resuming 2>/dev/null || exit 0
+  [ -f /tmp/lpsx-suspending ] || exit 0
+  mkdir /tmp/lpsx-resuming 2>/dev/null || exit 0
   # RAM only until the compositor is up (the stick may come back late or not at all):
   # green LED = woke up and resumed; the steps are written to the stick afterwards
   echo 1 > /sys/class/leds/green/brightness 2>/dev/null
   echo 0 > /sys/class/leds/red/brightness 2>/dev/null
-  R=/tmp/lumen-resume.log
+  R=/tmp/lpsx-resume.log
   echo "$(date +%T) resume (${2:-?}): woke up" > "$R"
   if [ -d "${RUN}" ]; then
     # what the kernel did with the USB bus and the stick, before anything touches it
     { echo "--- kernel at resume"; dmesg | tail -80; echo "--- block devices"; ls -l /dev/sd* 2>&1
       echo "--- mounts"; grep -E ' /media |fuse' /proc/mounts; } >> "$R" 2>&1
     if ! stick_mount; then
-      # Lumen lives on the stick: without it nothing can start. boot.sh restarts the console
+      # LPSX lives on the stick: without it nothing can start. boot.sh restarts the console
       cat "$R" >> "${SLOG}"
-      : > /tmp/lumen-resume-failed
+      : > /tmp/lpsx-resume-failed
       echo 1 > /sys/class/leds/red/brightness 2>/dev/null
-      rm -f /tmp/lumen-suspending; rmdir /tmp/lumen-resuming
+      rm -f /tmp/lpsx-suspending; rmdir /tmp/lpsx-resuming
       exit 1
     fi
   fi
-  sh /tmp/lumen-weston-start.sh
+  sh /tmp/lpsx-weston-start.sh
   echo "$(date +%T) resume: compositor $([ -S /run/user/0/wayland-0 ] && echo up || echo NOT UP)" >> "$R"
   for p in $(pids_of "${WRITERS}"); do kill -CONT "$p" 2>/dev/null; done
-  rm -f /tmp/lumen-suspending; rmdir /tmp/lumen-resuming
+  rm -f /tmp/lpsx-suspending; rmdir /tmp/lpsx-resuming
   ( { cat "$R"; echo "--- mounts"; grep -E ' /media |fuse' /proc/mounts; echo "--- power_manage"; tail -25 /tmp/power.log
       echo "--- kernel"; dmesg | tail -150; } >> "${SLOG}" 2>/dev/null; sync ) &
   ;;

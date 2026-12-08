@@ -1,5 +1,5 @@
 /*
- * lumen-buttons — console buttons for a Lumen session (PlayStation Classic).
+ * lpsx-buttons — console buttons for a LPSX session (PlayStation Classic).
  *
  * The console's front buttons are a gpio-keys input device:
  *   POWER = KEY_SLEEP (142, wake source), RESET = KEY_PLAYPAUSE (164), OPEN = KEY_EJECTCD (161)
@@ -15,21 +15,21 @@
  * Game watchdog: a RetroArch whose main loop stopped (a core that hangs: it answers no
  * network command, so RESET / OPEN / Start+Select do nothing and the console looks frozen)
  * is killed, and run.sh brings the dashboard back. See wd_tick().
- * OPEN in a game pauses it and asks (lumen --dialog): continue, change disc, save and exit,
- * exit; a native game run by lumen-play gets the pause screen with its timeline (lumen
+ * OPEN in a game pauses it and asks (lpsx --dialog): continue, change disc, save and exit,
+ * exit; a native game run by lpsx-play gets the pause screen with its timeline (lpsx
  * --dialog play); in a homebrew app it quits the app. The PS / Home button of a controller does the
- * same (ps_scan), and so does Select + Start in a native game (lumen-play leaves
- * /tmp/lumen-play.open: it reads the controllers with their mappings, this daemon does not).
+ * same (ps_scan), and so does Select + Start in a native game (lpsx-play leaves
+ * /tmp/lpsx-play.open: it reads the controllers with their mappings, this daemon does not).
  *
- * Power LED: green pulses (breathes) while the Lumen dashboard is on screen, solid green
+ * Power LED: green pulses (breathes) while the LPSX dashboard is on screen, solid green
  * in a game ("powered by LPSX"); settings.ini led=pulse|solid. A gpio LED without
  * brightness levels (max_brightness 1) gives a long-on / short-off beat instead.
  *
- * Usage: lumen-buttons [--log file] [--power-dir /data/power] [--home /media/lumen]
- *        lumen-buttons --watchdog-only [--log file] [--home dir]   (tests: no buttons)
+ * Usage: lpsx-buttons [--log file] [--power-dir /data/power] [--home /media/lpsx]
+ *        lpsx-buttons --watchdog-only [--log file] [--home dir]   (tests: no buttons)
  *
  * Demo watcher (attract mode, docs/settings-design.md 8.7):
- *   lumen-buttons --demo-watch <seconds> --pid <pid> [--log file]
+ *   lpsx-buttons --demo-watch <seconds> --pid <pid> [--log file]
  * watches every pad/keyboard/gpio-keys device (never grabbed: RetroArch reads them
  * too) and stops the RetroArch started as <pid> when the demo time is over or a
  * button is pressed. Exit: 0 <pid> ended by itself, 1 input, 2 timeout, 3 error.
@@ -338,7 +338,7 @@ static int run_power(const char *action, int wait)
    pid_t p = fork();
    if (p == 0)
    {
-      execl("/bin/sh", "sh", "/tmp/lumen-power.sh", action, (char *)NULL);
+      execl("/bin/sh", "sh", "/tmp/lpsx-power.sh", action, (char *)NULL);
       _exit(127);
    }
    if (p > 0 && wait) { int st; waitpid(p, &st, 0); return WIFEXITED(st) ? WEXITSTATUS(st) : -1; }
@@ -354,7 +354,7 @@ static long read_long(const char *path)
    return atol(b);
 }
 
-static const char *g_home = "/media/lumen";
+static const char *g_home = "/media/lpsx";
 
 /* ---- RetroArch network commands (retroarch.cfg: network_cmd_enable, port 55355) */
 static void ra_cmd(const char *cmd)
@@ -442,17 +442,17 @@ static void wd_tick(int paused)
    }
 }
 
-/* discs of the running game: run.sh writes the count to /tmp/lumen-discs (it builds an
+/* discs of the running game: run.sh writes the count to /tmp/lpsx-discs (it builds an
  * .m3u for a multi-disc folder) */
 static int game_discs(void)
 {
-   FILE *g = fopen("/tmp/lumen-discs", "r");
+   FILE *g = fopen("/tmp/lpsx-discs", "r");
    int c = 0;
    if (g) { if (fscanf(g, "%d", &c) != 1) c = 0; fclose(g); if (c > 0) return c; }
    {
    char line[700], content[600] = "";
    int n = 0, ln = 0;
-   FILE *f = fopen("/tmp/lumen-launch", "r");
+   FILE *f = fopen("/tmp/lpsx-launch", "r");
    size_t l;
    if (!f) return 1;
    while (fgets(line, sizeof(line), f))
@@ -470,9 +470,9 @@ static int game_discs(void)
    return n > 1 ? n : 1;
    }
 }
-/* OPEN in a game: pause it and ask (lumen --dialog), then act on the answer:
+/* OPEN in a game: pause it and ask (lpsx --dialog), then act on the answer:
  * 0 continue, 2 quit, 10 + k switch to disc k. RetroArch has no "go to disc k" command:
- * the disc in use is tracked in /tmp/lumen-disc-current (run.sh writes 1 at launch) and
+ * the disc in use is tracked in /tmp/lpsx-disc-current (run.sh writes 1 at launch) and
  * DISK_NEXT / DISK_PREV move the tray's selection by the difference. */
 static int read_int_file(const char *path, int def)
 {
@@ -485,7 +485,7 @@ static int read_int_file(const char *path, int def)
 static int    g_led_max = -1;       /* max_brightness, 0 = no LED */
 static int    g_led_last = -1;      /* last value written */
 static int    g_led_pulse_on = 1;   /* settings led= */
-static int    g_led_dash;           /* the dashboard is on screen (lumen without retroarch) */
+static int    g_led_dash;           /* the dashboard is on screen (lpsx without retroarch) */
 static double g_led_checked = -10, g_led_cfg_t = -100;
 
 static void led_write(int v)
@@ -527,7 +527,7 @@ static int led_tick(int paused)
    if (t - g_led_checked > 1.0)
    {
       g_led_checked = t;
-      g_led_dash = find_proc("lumen") && !find_proc("retroarch") && !exists("/tmp/lumen-app.pid") && !exists("/tmp/lumen-play.pid");
+      g_led_dash = find_proc("lpsx") && !find_proc("retroarch") && !exists("/tmp/lpsx-app.pid") && !exists("/tmp/lpsx-play.pid");
    }
    if (!g_led_dash || !g_led_pulse_on) { led_write(g_led_max); return 150; }
    if (g_led_max > 1)
@@ -544,7 +544,7 @@ static int led_tick(int paused)
 /* a native homebrew app started by run.sh (kind=app) */
 static pid_t app_pid(void)
 {
-   long p = read_long("/tmp/lumen-app.pid");
+   long p = read_long("/tmp/lpsx-app.pid");
    if (p > 1 && kill((pid_t)p, 0) == 0) return (pid_t)p;
    return 0;
 }
@@ -560,12 +560,12 @@ static void app_quit(pid_t p)
 static void open_in_game(void)
 {
    char cmd[700], kind[48];
-   int discs = game_discs(), cur = read_int_file("/tmp/lumen-disc-current", 1), rc;
+   int discs = game_discs(), cur = read_int_file("/tmp/lpsx-disc-current", 1), rc;
    if (cur < 1 || cur > discs) cur = 1;
    if (discs > 1) snprintf(kind, sizeof(kind), "discs:%d:%d", discs, cur); else snprintf(kind, sizeof(kind), "game");
    ra_cmd("PAUSE_TOGGLE");
-   snprintf(cmd, sizeof(cmd), "SDL_VIDEODRIVER=wayland XDG_RUNTIME_DIR=/run/user/0 %s/lumen --home %s --dialog %s"
-            " --log /tmp/lumen-dialog.log", g_home, g_home, kind);
+   snprintf(cmd, sizeof(cmd), "SDL_VIDEODRIVER=wayland XDG_RUNTIME_DIR=/run/user/0 %s/lpsx --home %s --dialog %s"
+            " --log /tmp/lpsx-dialog.log", g_home, g_home, kind);
    signal(SIGCHLD, SIG_DFL);
    rc = system(cmd);
    signal(SIGCHLD, SIG_IGN);
@@ -579,7 +579,7 @@ static void open_in_game(void)
       for (s = 0; s < (d > 0 ? d : -d); s++) { ra_cmd(d > 0 ? "DISK_NEXT" : "DISK_PREV"); usleep(150000); }
       usleep(150000);
       ra_cmd("DISK_EJECT_TOGGLE"); usleep(200000);
-      if ((f = fopen("/tmp/lumen-disc-current", "w"))) { fprintf(f, "%d\n", k); fclose(f); }
+      if ((f = fopen("/tmp/lpsx-disc-current", "w"))) { fprintf(f, "%d\n", k); fclose(f); }
       logf_("open: disc %d -> %d", cur, k);
       ra_cmd("PAUSE_TOGGLE");
    }
@@ -590,7 +590,7 @@ static void open_in_game(void)
       int f;
       ra_cmd("PAUSE_TOGGLE"); usleep(150000);
       ra_cmd("SAVE_STATE");
-      if ((f = open("/tmp/lumen-save-exit", O_WRONLY | O_CREAT | O_TRUNC, 0644)) >= 0) close(f);
+      if ((f = open("/tmp/lpsx-save-exit", O_WRONLY | O_CREAT | O_TRUNC, 0644)) >= 0) close(f);
       usleep(2000000);
       sync();
       ra_cmd("QUIT");
@@ -599,16 +599,16 @@ static void open_in_game(void)
    else ra_cmd("PAUSE_TOGGLE");
 }
 
-/* a native game run by lumen-play (it writes /tmp/lumen-play.pid) */
+/* a native game run by lpsx-play (it writes /tmp/lpsx-play.pid) */
 static pid_t play_pid(void)
 {
-   long p = read_long("/tmp/lumen-play.pid");
+   long p = read_long("/tmp/lpsx-play.pid");
    if (p > 1 && kill((pid_t)p, 0) == 0) return (pid_t)p;
    return 0;
 }
 
-/* OPEN in a native game: lumen-play pauses and describes itself in /tmp/lumen-play (its
- * picture, its timeline), Lumen's pause screen (lumen --dialog play) asks, and the answer
+/* OPEN in a native game: lpsx-play pauses and describes itself in /tmp/lpsx-play (its
+ * picture, its timeline), LPSX's pause screen (lpsx --dialog play) asks, and the answer
  * goes back as the same commands RetroArch takes. Going on from an earlier moment of the
  * timeline is asked by the dialog itself (HISTORY_RESUME); here it is a plain "continue". */
 static void open_in_play(void)
@@ -617,8 +617,8 @@ static void open_in_play(void)
    int rc, f;
    ra_cmd("PAUSE_TOGGLE");
    usleep(100000);   /* a frame or two: the snapshot is written when the pause is taken */
-   /* its log stays on the stick: what was chosen, and what lumen-play answered */
-   snprintf(cmd, sizeof(cmd), "SDL_VIDEODRIVER=wayland XDG_RUNTIME_DIR=/run/user/0 %s/lumen --home %s --dialog play"
+   /* its log stays on the stick: what was chosen, and what lpsx-play answered */
+   snprintf(cmd, sizeof(cmd), "SDL_VIDEODRIVER=wayland XDG_RUNTIME_DIR=/run/user/0 %s/lpsx --home %s --dialog play"
             " --log %s/logs/dialog.log", g_home, g_home, g_home);
    signal(SIGCHLD, SIG_DFL);
    rc = system(cmd);
@@ -631,7 +631,7 @@ static void open_in_play(void)
    case 2: ra_cmd("QUIT"); break;
    case 3:   /* save and exit: the state in the resume slot, then quit; run.sh records the mark */
       ra_cmd("SAVE_STATE");
-      if ((f = open("/tmp/lumen-save-exit", O_WRONLY | O_CREAT | O_TRUNC, 0644)) >= 0) close(f);
+      if ((f = open("/tmp/lpsx-save-exit", O_WRONLY | O_CREAT | O_TRUNC, 0644)) >= 0) close(f);
       usleep(200000);
       ra_cmd("QUIT");
       break;
@@ -647,14 +647,14 @@ static void open_pressed(const char *what)
 {
    pid_t ra = find_proc("retroarch"), lp = play_pid(), ap = app_pid();
    logf_("%s pressed%s", what, ra || lp ? "" : (ap ? " (app: quit)" : " (dashboard: nothing)"));
-   if (lp && !find_proc("lumen")) open_in_play();
-   else if (ra && !find_proc("lumen")) open_in_game();
+   if (lp && !find_proc("lpsx")) open_in_play();
+   else if (ra && !find_proc("lpsx")) open_in_game();
    else if (ap) app_quit(ap);
 }
 
 /* The PS / Home button of a controller (BTN_MODE: DualShock 4, DualSense, Xbox, 8BitDo...)
  * does what OPEN does, from the sofa. Read here because RetroArch and the homebrew apps
- * give it no meaning; in the dashboard Lumen reads it itself (it goes back to the games). */
+ * give it no meaning; in the dashboard LPSX reads it itself (it goes back to the games). */
 #define PS_MAX 8
 static struct { int fd, num; } ps_dev[PS_MAX];
 static int ps_n;
@@ -759,11 +759,11 @@ int main(int argc, char **argv)
          open_pressed("ps button");
          for (k = ps_n - 1; k >= 0; k--) ps_read(k);   /* what was pressed during the question */
       }
-      /* Select + Start in a game of Lumen's emulator: lumen-play asks with a file, for the
-       * controllers without a PS button (lumen-play docs/dashboard-api.md) */
-      if (exists("/tmp/lumen-play.open"))
+      /* Select + Start in a game of LPSX's emulator: lpsx-play asks with a file, for the
+       * controllers without a PS button (lpsx-play docs/dashboard-api.md) */
+      if (exists("/tmp/lpsx-play.open"))
       {
-         unlink("/tmp/lumen-play.open");
+         unlink("/tmp/lpsx-play.open");
          if (!paused) open_pressed("select + start");
       }
       log_tick();
@@ -809,13 +809,13 @@ int main(int argc, char **argv)
             if (ev.type != EV_KEY || ev.value != 1) continue;
             if (ev.code == KEY_PLAYPAUSE)
             {  /* RESET: restart the game, or the dashboard */
-               pid_t ra = find_proc("retroarch"), lu = find_proc("lumen"), ap = app_pid(), lp = play_pid();
+               pid_t ra = find_proc("retroarch"), lu = find_proc("lpsx"), ap = app_pid(), lp = play_pid();
                logf_("reset pressed: %s", ra || lp ? "resetting the game" : (ap ? "quitting the app" : "restarting the dashboard"));
-               if (lp) ra_cmd("RESET");   /* lumen-play takes RetroArch's commands */
+               if (lp) ra_cmd("RESET");   /* lpsx-play takes RetroArch's commands */
                else if (ra && wd_stuck()) wd_kill("RESET pressed on a game that does not answer");
                else if (ra) ra_cmd("RESET");
                else if (ap) app_quit(ap);
-               else if (lu) { int f = open("/tmp/lumen-restart", O_WRONLY | O_CREAT, 0644); if (f >= 0) close(f); kill(lu, SIGTERM); }
+               else if (lu) { int f = open("/tmp/lpsx-restart", O_WRONLY | O_CREAT, 0644); if (f >= 0) close(f); kill(lu, SIGTERM); }
             }
             else if (ev.code == KEY_EJECTCD)
             {  /* OPEN: in a game, pause and ask (change disc / exit / continue) */

@@ -2,9 +2,9 @@
  * (non-demo) session to <home>/profiles/<profile>/playlog.tsv:
  *    <start epoch>\t<seconds>\t<system id>\t<content path>
  * (epoch from `date +%s`: on a console without synced time it is from 2018, so "last
- * played" is only shown when it is >= 2024-01-01). Lumen only reads the file. */
-#ifndef LUMEN_STATS_H
-#define LUMEN_STATS_H
+ * played" is only shown when it is >= 2024-01-01). LPSX only reads the file. */
+#ifndef LPSX_STATS_H
+#define LPSX_STATS_H
 
 typedef struct {
    long seconds;           /* total play time of this content */

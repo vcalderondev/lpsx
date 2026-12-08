@@ -1,6 +1,6 @@
-/* Small GL/maths helpers for Lumen (OpenGL ES 3.0). */
-#ifndef LUMEN_GL_H
-#define LUMEN_GL_H
+/* Small GL/maths helpers for LPSX (OpenGL ES 3.0). */
+#ifndef LPSX_GL_H
+#define LPSX_GL_H
 
 #include <GLES3/gl3.h>
 #include <math.h>

@@ -1,5 +1,5 @@
-/* Lumen CRT (RetroArch GLSL, gl driver: GLSL ES 3.00 on GLES 3, 1.00 on GLES 2).
- * The look of Lumen's dashboard filter (src/crt.c) on the game image: gaussian
+/* LPSX CRT (RetroArch GLSL, gl driver: GLSL ES 3.00 on GLES 3, 1.00 on GLES 2).
+ * The look of LPSX's dashboard filter (src/crt.c) on the game image: gaussian
  * scanlines (wider on bright pixels), aperture grille, slight curvature with rounded
  * edges, halation and vignette. Scanlines follow the core's lines: 224/240p are drawn
  * line by line; cores that render above 300 lines (480i, Mupen64Plus-Next and PPSSPP at
@@ -18,8 +18,8 @@
  *     twice the rate on Rogue), only the coordinates are highp; one sqrt (the rounded edge).
  * Every line of the pixel's maths was chosen by measuring alternatives with tools/crt-bench
  * (RetroArch's draw path on psc-sim's llvmpipe); see README, "CRT filter cost".
- * The previous, heavier maths (5 fetches, all highp) is kept as crt-lumen-quality.glsl.
- * Presets: crt-lumen-soft.glslp, crt-lumen-strong.glslp (parameters below). */
+ * The previous, heavier maths (5 fetches, all highp) is kept as crt-lpsx-quality.glsl.
+ * Presets: crt-lpsx-soft.glslp, crt-lpsx-strong.glslp (parameters below). */
 #version 130
 
 #pragma parameter CRT_SCAN "CRT scanlines" 0.30 0.0 1.0 0.05

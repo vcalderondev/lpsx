@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "status.h"
 
 static status_t s_cache;

@@ -12,7 +12,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "profiles.h"
 #include "settings.h"
 #include "i18n.h"

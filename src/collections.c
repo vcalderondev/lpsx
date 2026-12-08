@@ -7,7 +7,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "collections.h"
 #include "settings.h"
 

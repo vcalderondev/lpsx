@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "kern.h"
 #include "i18n.h"
 #include "music.h"
@@ -23,7 +23,7 @@
 #define CH 536.0f
 #define PX 32.0f
 
-enum { K_UNKNOWN, K_STOCK, K_LUMENOTG, K_ERIS47, K_MMC2019, K_OTHER };
+enum { K_UNKNOWN, K_STOCK, K_LPSXOTG, K_ERIS47, K_MMC2019, K_OTHER };
 enum { S_OFFER, S_RUNNING, S_DONE, S_FAILED };
 enum { PATCH_NONE, PATCH_READY, PATCH_INSTALLED };   /* kernel.sh status patch= */
 enum { M_PATCH = 1, M_UNPATCH };                   /* s_patch: 0 restore or rollback */
@@ -44,7 +44,7 @@ static label_t s_kick, s_title, s_cap, s_step_l[3], s_warn, s_note, s_path, s_bt
 
 static int kernel_of(const char *v)
 {
-   return !strcmp(v, "stock") ? K_STOCK : !strcmp(v, "lumenotg") ? K_LUMENOTG : !strcmp(v, "eris47") ? K_ERIS47 : !strcmp(v, "mmc2019") ? K_MMC2019 : K_OTHER;
+   return !strcmp(v, "stock") ? K_STOCK : !strcmp(v, "lpsxotg") ? K_LPSXOTG : !strcmp(v, "eris47") ? K_ERIS47 : !strcmp(v, "mmc2019") ? K_MMC2019 : K_OTHER;
 }
 
 static int status_thread(void *u)
@@ -65,7 +65,7 @@ static int status_thread(void *u)
       }
       pclose(f);
    }
-   logf_("kernel: %s, BOOTIMG2 %s, backup %s, rear-boot patch %s", s_kernel == K_STOCK ? "stock" : s_kernel == K_LUMENOTG ? "lumenotg" :
+   logf_("kernel: %s, BOOTIMG2 %s, backup %s, rear-boot patch %s", s_kernel == K_STOCK ? "stock" : s_kernel == K_LPSXOTG ? "lpsxotg" :
          s_kernel == K_ERIS47 ? "eris47" : s_kernel == K_MMC2019 ? "mmc2019" : "other", s_boot2_ok ? "stock" : "NOT stock",
          s_backup[0] ? s_backup : "none", s_patch_st == PATCH_INSTALLED ? "installed" : s_patch_st == PATCH_READY ? "ready" : "none");
    SDL_AtomicSet(&s_known, 1);
@@ -74,7 +74,7 @@ static int status_thread(void *u)
 
 void kern_init(void)
 {
-   const char *o = getenv("LUMEN_KERNEL_SH");
+   const char *o = getenv("LPSX_KERNEL_SH");
    SDL_Thread *th;
    snprintf(s_script, sizeof(s_script), "%s", o && *o ? o : "");
    if (!s_script[0]) snprintf(s_script, sizeof(s_script), "%s/kernel.sh", g_home);
@@ -88,7 +88,7 @@ const char *kern_name_key(void)
    switch (s_kernel)
    {
    case K_STOCK: return "kern.stock";
-   case K_LUMENOTG: return "kern.lumenotg";
+   case K_LPSXOTG: return "kern.lpsxotg";
    case K_ERIS47: return "kern.eris47";
    case K_MMC2019: return "kern.mmc2019";
    default: return "kern.other";
@@ -156,7 +156,7 @@ void kern_open(void)
    if (s_open || !SDL_AtomicGet(&s_known)) { if (!SDL_AtomicGet(&s_known)) panel_toast("kern.unknown"); return; }
    s_backup_only = 0;
    /* the patch running: this row takes it off (Sony's kernel back) */
-   s_patch = s_kernel == K_LUMENOTG ? M_UNPATCH : 0;
+   s_patch = s_kernel == K_LPSXOTG ? M_UNPATCH : 0;
    s_rollback = s_kernel == K_STOCK;
    if (s_rollback && !s_backup[0]) { panel_toast("kern.is_stock"); return; }
    open_card();

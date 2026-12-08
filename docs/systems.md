@@ -1,8 +1,8 @@
 # System declarations
 
-Every system Lumen shows is described by one file, `<home>/systems/<id>.ini`,
+Every system LPSX shows is described by one file, `<home>/systems/<id>.ini`,
 and its games live in `<root>/games/<id>/` (e.g. `/media/games/psx/`, `/media/games/snes/`).
-Lumen ships no per-system logic: adding a system means adding a file. Assets the
+LPSX ships no per-system logic: adding a system means adding a file. Assets the
 declaration refers to (logos, sounds) live in `<home>/assets/systems/<id>/`
 (installs made before the assets folder keep them in `<home>/systems/<id>/`, which is
 still read as a fallback; see assets/README.md). Data files of a declaration (the
@@ -29,21 +29,21 @@ ports      = /media/games/psx-native   ; native ports of this system's games (be
 
 [launch]
 core = pcsx_rearmed_libretro.so ; <home>/cores/<core>
-; engine = nes                  ; Lumen's own emulator for this system, <home>/engines/lpsx-<engine>.so,
-                                ; run by lumen-play. With a core as well, the system has two
+; engine = nes                  ; LPSX's own emulator for this system, <home>/engines/lpsx-<engine>.so,
+                                ; run by lpsx-play. With a core as well, the system has two
                                 ; emulators: Settings > Library > Emulators picks one
-                                ; (emulator.<id> = retroarch | lumen in settings.ini)
+                                ; (emulator.<id> = retroarch | lpsx in settings.ini)
 ; runner = retroarch            ; the emulator without a setting: retroarch (default) or native.
-                                ; runner = native with a core (nes, snes, gba, megadrive): Lumen's emulator by
+                                ; runner = native with a core (nes, snes, gba, megadrive): LPSX's emulator by
                                 ; default, and a game it refuses (a chip, a mapper, a .zip)
-                                ; starts in the core. runner = native and no core: Lumen's
+                                ; starts in the core. runner = native and no core: LPSX's
                                 ; emulator only, with no RetroArch to fall back to (engine
                                 ; defaults to the id)
 
 [media]
 kind   = disc                   ; disc | cartridge | arcade | card: the badge on the tile
 cover  = 5:7                    ; the game box, width:height (or a number): the shape of this
-                                ; system's tiles. Default: the box Lumen knows for the id
+                                ; system's tiles. Default: the box LPSX knows for the id
                                 ; (nes 5:7, snes and n64 7:5, megadrive 5:7, psp 10:17 ...,
                                 ; a square for an id it does not know); kept within 0.55 .. 1.5
 
@@ -74,12 +74,12 @@ extensions = cue,bin            ; tried in this order for disc 1 (default cue,bi
 - For every line: content = `<path>/<id>/<basename1>.<ext>` with the first extension that
   exists (`.cue` preferred); a game whose disc image is missing is skipped (counted in
   the log). A game with more than one basename (multi-disc) gets a playlist written to
-  `/tmp/lumen-stock/<basename1>.m3u` on every scan, listing `<path>/<id>/<basenameN>.<ext>`
+  `/tmp/lpsx-stock/<basename1>.m3u` on every scan, listing `<path>/<id>/<basenameN>.<ext>`
   for each disc found (same extension search), and that playlist is the content, so
   RetroArch's disc control can swap discs; naming it after disc 1 keeps the save names of
   the single-disc case. With only one disc found the content stays that disc.
   Cover = `<path>/<id>/<basename1>.png`, else the first `*.png` in the folder.
-  On the first scan the listing of each folder is logged once (`lumen.log`), to confirm
+  On the first scan the listing of each folder is logged once (`lpsx.log`), to confirm
   the console's file names.
 - Read-only: nothing is ever written under `paths` (playlists go to `/tmp`). Saves
   follow the active profile like any other game (launch request v2).
@@ -121,17 +121,17 @@ retroarch_original = video_smooth=false
 - A system "has graphics" when `enhanced` or `retroarch_enhanced` is non-empty.
 - `enhanced` / `original` are core options. At launch the chosen list goes into the
   launch request as `opt.*` lines, and `run.sh` merges them into
-  `$LUMEN_CORE_OPT_DIR/<core_options_name>/<core_options_name>.opt`: declared keys are
+  `$LPSX_CORE_OPT_DIR/<core_options_name>/<core_options_name>.opt`: declared keys are
   replaced, missing keys appended, every other line kept untouched. The first merge keeps
-  the original file as `<file>.lumen-bak`. Choosing Original writes the `original` values
+  the original file as `<file>.lpsx-bak`. Choosing Original writes the `original` values
   back, so always declare both lists with the same keys. Nothing is merged when
-  `LUMEN_CORE_OPT_DIR` (set by `lumen.conf`) or `core_options_name` is empty.
+  `LPSX_CORE_OPT_DIR` (set by `lpsx.conf`) or `core_options_name` is empty.
 - `retroarch_enhanced` / `retroarch_original` are RetroArch settings. They become `ra.*`
   lines and `run.sh` writes them as `key = "value"` to the extra config handed to
-  RetroArch (`$LUMEN_RA_EXTRA`), which `run_retroarch()` must pass with `--appendconfig`:
+  RetroArch (`$LPSX_RA_EXTRA`), which `run_retroarch()` must pass with `--appendconfig`:
   RetroArch keeps the *first* copy of a key within one config file, so lines simply
   concatenated after its `retroarch.cfg` would be ignored.
-- The merged `.opt` is the per-core file RetroArch already reads, so `LUMEN_CORE_OPT_DIR`
+- The merged `.opt` is the per-core file RetroArch already reads, so `LPSX_CORE_OPT_DIR`
   must be RetroArch's real per-core config folder (its `rgui_config_directory`). No
   `core_options_path` is set. With `game_specific_options` on, a
   `<core_options_name>/<content name>.opt` overrides the preset for that game; `run.sh`
@@ -148,9 +148,9 @@ Shipped presets:
 ## Attract-mode demos: `[demo]`
 
 Optional. When the screensaver has been showing for `attract_demo_delay` seconds and
-game demos are on (settings `demo_enabled`), Lumen picks a random game of a system
+game demos are on (settings `demo_enabled`), LPSX picks a random game of a system
 that allows demos (never one of the last 4 demoed) and runs it as an **ephemeral
-session**: saves and save states go to `/tmp/lumen-demo` (deleted afterwards), no
+session**: saves and save states go to `/tmp/lpsx-demo` (deleted afterwards), no
 history or play time is recorded, and the demo ends after its length or when any
 button is pressed (then the carousel opens with that game selected).
 
@@ -182,7 +182,7 @@ music and independent of its volume.
 
 The illustration is `<home>/assets/launch/<flat>/` (`[animation] flat`, default the
 system's id): `launch.ini` and up to seven PNG layers of one 480 x 360 canvas (`body`,
-`under`, `medium`, `over`, `lit`, `tick`, `art`), exported from the lumen-design
+`under`, `medium`, `over`, `lit`, `tick`, `art`), exported from the lpsx-design
 repository (`tools/export-launch.sh`, from `mockups/launch-flat.js`); they are not edited
 by hand. Shipped: `psx`, `n64`, `snes`, `megadrive`, `nes`, `gb`, `gba`, `psp`, `arcade`.
 Where a layer shows the game's art (a cartridge's label, a disc, the cabinet's marquee) it
@@ -229,7 +229,7 @@ in the layout of a homebrew app (below):
 - A port's tile carries a "Native port" chip in its top left corner. Favourites, folders,
   history and play time work as for any game (it is identified by the path of its program).
 - It launches like a homebrew app: launch request `kind=app`, `system` = the system's id,
-  no core; `run.sh` starts the program from its folder (`LUMEN_APP_DIR`), RESET or OPEN
+  no core; `run.sh` starts the program from its folder (`LPSX_APP_DIR`), RESET or OPEN
   quit it. The system's graphics levels and the CRT filter are not applied (there is no
   core to configure), and a port is never picked as an attract-mode demo.
 - Its launch is its own (see "The launch"): the system's machine, energized.
@@ -243,13 +243,13 @@ in the layout of a homebrew app (below):
 ```
 /media/games/apps/<name>/app.ini      Title=  Exec=  Publisher= (or Author=)  Year=  Players=
 /media/games/apps/<name>/<Exec>       the program (ARM hard-float, glibc 2.24, SDL 2.0.4 /
-                                      GLES like Lumen itself); a shell script works too
+                                      GLES like LPSX itself); a shell script works too
 /media/games/apps/<name>/icon.png     (or cover.png / .jpg) tile art
 /media/games/apps/<name>/background.jpg, music.ogg   optional, like a game
 ```
 
-`Exec` is relative to the folder (no `/` at the start, no `..`). Lumen writes a launch
+`Exec` is relative to the folder (no `/` at the start, no `..`). LPSX writes a launch
 request with `kind=app`; `run.sh` starts the program from its folder with the frontend's
-`SDL_VIDEODRIVER` and `LUMEN_APP_DIR` set, its output in `logs/app.log`. A FAT32 stick
+`SDL_VIDEODRIVER` and `LPSX_APP_DIR` set, its output in `logs/app.log`. A FAT32 stick
 may not keep the exec bit: the program then runs from a copy in `/tmp`. RESET or OPEN
-quit the app (`lumen-buttons`), which brings the dashboard back.
+quit the app (`lpsx-buttons`), which brings the dashboard back.

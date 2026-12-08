@@ -1,9 +1,9 @@
-# Release: build Lumen, lumen-play and Lumen's emulators (native.lock) with the PSC
+# Release: build LPSX, lpsx-play and LPSX's emulators (native.lock) with the PSC
 # toolchain, take the compositor (Wayland 1.26 + Weston), RetroArch 1.22, the cores and
 # the unsigned boot payload from the psc-platform release pinned in platform.lock, sign
 # the payload (console keyring from a private input: never in this repository), and
 # publish the ready-to-use USB package.
-# Push a tag vX.Y.Z equal to LUMEN_VERSION (src/version.h) with a CHANGELOG.md section.
+# Push a tag vX.Y.Z equal to LPSX_VERSION (src/version.h) with a CHANGELOG.md section.
 name: release
 on:
   push:
@@ -26,14 +26,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          path: lumen
+          path: lpsx
           ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
       - name: Version, changelog, platform pin
         run: |
-          cd lumen
-          v=$(sed -n 's/.*LUMEN_VERSION "\(.*\)"/\1/p' src/version.h)
-          [ "v$v" = "$TAG" ] || { echo "::error::tag $TAG != LUMEN_VERSION $v (src/version.h)"; exit 1; }
+          cd lpsx
+          v=$(sed -n 's/.*LPSX_VERSION "\(.*\)"/\1/p' src/version.h)
+          [ "v$v" = "$TAG" ] || { echo "::error::tag $TAG != LPSX_VERSION $v (src/version.h)"; exit 1; }
           scripts/release-notes.sh "$TAG" > "$RUNNER_TEMP/notes.md"
           . ./platform.lock
           echo "PSC_PLATFORM=$PSC_PLATFORM" >> "$GITHUB_ENV"
@@ -47,30 +47,30 @@ jobs:
       - uses: vcalderondev/psc-platform/.github/actions/toolchain@v2.2.1
         with:
           sysroot-token: ${{ secrets.PSC_SYSROOT_TOKEN }}
-      # Lumen's boot payload: signed here from the private input and verified with the
+      # LPSX's boot payload: signed here from the private input and verified with the
       # console's own gpg/busybox (ARMv7 emulation) before it can go into the zip
       - uses: vcalderondev/psc-platform/.github/actions/boot-payload@v2.2.1
         with:
           payload: ${{ runner.temp }}/platform/psc-boot-payload.tar.gz
           out-dir: ${{ runner.temp }}/boot
           private-token: ${{ secrets.PSC_SYSROOT_TOKEN }}
-      - name: Build Lumen
+      - name: Build LPSX
         run: |
-          $PSC_TOOLCHAIN/psc sh lumen/build.sh
-          sudo chown -R "$(id -u)" lumen/out
-      # lumen-play and Lumen's emulators, at the tags pinned in native.lock, laid out as in the
-      # workspace (core/lumen-play, emulation/lpsx-<id>) so their build scripts find each other
-      - name: Build lumen-play and Lumen's emulators
+          $PSC_TOOLCHAIN/psc sh lpsx/build.sh
+          sudo chown -R "$(id -u)" lpsx/out
+      # lpsx-play and LPSX's emulators, at the tags pinned in native.lock, laid out as in the
+      # workspace (core/lpsx-play, emulation/lpsx-<id>) so their build scripts find each other
+      - name: Build lpsx-play and LPSX's emulators
         env:
           GH_TOKEN: ${{ secrets.PSC_SYSROOT_TOKEN }}
         run: |
-          . lumen/native.lock
-          git -c advice.detachedHead=false clone -q --depth 1 -b "$LUMEN_PLAY" "https://x-access-token:$GH_TOKEN@github.com/vcalderondev/lumen-play.git" core/lumen-play
+          . lpsx/native.lock
+          git -c advice.detachedHead=false clone -q --depth 1 -b "$LPSX_PLAY" "https://x-access-token:$GH_TOKEN@github.com/vcalderondev/lpsx-play.git" core/lpsx-play
           git -c advice.detachedHead=false clone -q --depth 1 -b "$LPSX_NES" "https://x-access-token:$GH_TOKEN@github.com/vcalderondev/lpsx-nes.git" emulation/lpsx-nes
           git -c advice.detachedHead=false clone -q --depth 1 -b "$LPSX_SNES" "https://x-access-token:$GH_TOKEN@github.com/vcalderondev/lpsx-snes.git" emulation/lpsx-snes
           git -c advice.detachedHead=false clone -q --depth 1 -b "$LPSX_GBA" "https://x-access-token:$GH_TOKEN@github.com/vcalderondev/lpsx-gba.git" emulation/lpsx-gba
           git -c advice.detachedHead=false clone -q --depth 1 -b "$LPSX_MD" "https://x-access-token:$GH_TOKEN@github.com/vcalderondev/lpsx-md.git" emulation/lpsx-md
-          $PSC_TOOLCHAIN/psc sh core/lumen-play/build-psc.sh
+          $PSC_TOOLCHAIN/psc sh core/lpsx-play/build-psc.sh
           $PSC_TOOLCHAIN/psc sh emulation/lpsx-nes/build-psc.sh
           # each with the console profile committed in its pgo/ (profile-guided optimization)
           $PSC_TOOLCHAIN/psc sh emulation/lpsx-snes/build-psc.sh
@@ -79,8 +79,8 @@ jobs:
           sudo chown -R "$(id -u)" core emulation
       - name: Package
         run: |
-          export LUMEN_PLAY_BIN="$GITHUB_WORKSPACE/core/lumen-play/out/psc/lumen-play" LUMEN_ENGINES="$GITHUB_WORKSPACE/emulation/lpsx-*/out/psc"
-          z=$(lumen/scripts/package.sh "$TAG" "$RUNNER_TEMP/platform" "$RUNNER_TEMP/dist" "$RUNNER_TEMP/boot")
+          export LPSX_PLAY_BIN="$GITHUB_WORKSPACE/core/lpsx-play/out/psc/lpsx-play" LPSX_ENGINES="$GITHUB_WORKSPACE/emulation/lpsx-*/out/psc"
+          z=$(lpsx/scripts/package.sh "$TAG" "$RUNNER_TEMP/platform" "$RUNNER_TEMP/dist" "$RUNNER_TEMP/boot")
           (cd "$RUNNER_TEMP/dist" && sha256sum *.zip *.manifest > SHA256SUMS)
           { cat "$RUNNER_TEMP/notes.md"; echo
             echo "### Platform: psc-platform $PSC_PLATFORM"; echo '```'; cat "$RUNNER_TEMP/platform/versions.txt"; echo '```'
@@ -90,10 +90,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd lumen
+          cd lpsx
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$RUNNER_TEMP"/dist/* --clobber
             gh release edit "$TAG" --notes-file "$RUNNER_TEMP/body.md"
           else
-            gh release create "$TAG" "$RUNNER_TEMP"/dist/* --title "Lumen PSX $TAG" --notes-file "$RUNNER_TEMP/body.md"
+            gh release create "$TAG" "$RUNNER_TEMP"/dist/* --title "LPSX $TAG" --notes-file "$RUNNER_TEMP/body.md"
           fi

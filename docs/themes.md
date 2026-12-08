@@ -1,20 +1,20 @@
 # Themes
 
-A theme changes Lumen's colours and, optionally, any of its runtime art: fonts, button
+A theme changes LPSX's colours and, optionally, any of its runtime art: fonts, button
 glyphs, the menu music, the dashboard background. Settings → Display → Theme picks one
-(`theme=<id>` in `settings.ini`); "Apply the theme" restarts Lumen (not the console),
+(`theme=<id>` in `settings.ini`); "Apply the theme" restarts LPSX (not the console),
 because fonts and art are loaded at start.
 
 ```
-/lumen/themes/<id>/theme.ini     required; <id>: lower case, digits, '-' and '_'
-/lumen/themes/<id>/fonts/        regular.ttf, medium.ttf, semibold.ttf, bold.ttf (any of them)
-/lumen/themes/<id>/glyphs/       glyphs, same names as assets/glyphs (cross.png, l1.png, pad.png ...)
-/lumen/themes/<id>/music/menu.ogg
-/lumen/themes/<id>/systems/<system>/logo.png   per-system logos
+/lpsx/themes/<id>/theme.ini     required; <id>: lower case, digits, '-' and '_'
+/lpsx/themes/<id>/fonts/        regular.ttf, medium.ttf, semibold.ttf, bold.ttf (any of them)
+/lpsx/themes/<id>/glyphs/       glyphs, same names as assets/glyphs (cross.png, l1.png, pad.png ...)
+/lpsx/themes/<id>/music/menu.ogg
+/lpsx/themes/<id>/systems/<system>/logo.png   per-system logos
 ```
 
-Any file a theme has wins over the one in `/lumen/assets/` with the same relative path;
-everything else comes from `/lumen/assets/` as usual. `default` is Lumen's own look and
+Any file a theme has wins over the one in `/lpsx/assets/` with the same relative path;
+everything else comes from `/lpsx/assets/` as usual. `default` is LPSX's own look and
 needs no folder.
 
 ## theme.ini
@@ -37,7 +37,7 @@ scrim      = 0.60             ; how much `backdrop` covers the screen behind the
 scrim_settings = 0.60         ; the same behind Settings (default 0.90: the dashboard just shows)
 selected   = 0.24             ; how much `glass` fills the focused row, button or key: 0 .. 1 (default 0.16)
 focus_glow = 1                ; the soft halo of `focus` around the focus ring: 0 .. 1 (default 1, 0 = none)
-radius     = 1                ; corner rounding of every shape: 1 = Lumen's, 0 = square corners
+radius     = 1                ; corner rounding of every shape: 1 = LPSX's, 0 = square corners
 text       = #FFF6EE          ; primary text
 dim        = #E2C3B4          ; secondary text
 backdrop   = #120A0C          ; dialog backdrop and scrims
@@ -46,7 +46,7 @@ danger     = #FF7070          ; destructive rows (Exit the game)
 ```
 
 Colours are `#RRGGBB` or `r, g, b` (0..255, or 0..1); amounts are 0..1. Missing keys keep
-Lumen's own look: black menus (`backdrop`), flat cards, the art hidden behind them.
+LPSX's own look: black menus (`backdrop`), flat cards, the art hidden behind them.
 Every screen draws with the same tokens: the dashboard's tabs and focus rings, the game
 menu, the settings, the keyboard, the questions and the in-game pause dialog. Selection is
 always glass with the `focus` ring; `pill` (a filled selection) is no longer read.
@@ -54,7 +54,7 @@ Keep `focus` and `on_primary` readable: the ring sits on dark art, the text on `
 `radius` scales the corners of every card, row, tile, pill and shadow at once (avatars and
 discs stay round): `0.5` halves them, `0` gives the hard edges of a 1990s console menu.
 
-Three themes ship with Lumen:
+Three themes ship with LPSX:
 
 - `dist/themes/mono`: pure black and white for OLED and CRT sets; the light is white for
   every game, corners are half as round.
@@ -68,7 +68,7 @@ Three themes ship with Lumen:
 ## Glyphs of a theme
 
 `radius` does not reach the glyphs: they are pictures. `tools/make-glyphs.py` draws the
-set (white on transparent, 64 px high, tinted by Lumen), and can draw the ones with
+set (white on transparent, 64 px high, tinted by LPSX), and can draw the ones with
 corners (L1, R1, L2, R2, Select, Start, the d-pad) square and with the theme's font:
 
 ```

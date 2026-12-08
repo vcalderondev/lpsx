@@ -1,6 +1,6 @@
 /* Translation layer: <home>/lang/<code>.lang, "key = value" lines (docs/settings-design.md 5). */
-#ifndef LUMEN_I18N_H
-#define LUMEN_I18N_H
+#ifndef LPSX_I18N_H
+#define LPSX_I18N_H
 #include <stddef.h>
 
 #define I18N_MAX_LANGS 16

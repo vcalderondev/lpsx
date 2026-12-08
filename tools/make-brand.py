@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Render the Lumen PSX brand SVGs (assets/brand/*.svg) to the PNGs the console uses.
+"""Render the LPSX brand SVGs (assets/brand/*.svg) to the PNGs the console uses.
 
-The SVGs come from the website (lumen-web/scripts/brand/logo.py, public/brand/) and
+The SVGs come from the website (lpsx-web/scripts/brand/logo.py, public/brand/) and
 are plain <rect>/<polygon> geometry, so they are rasterized here directly with Pillow
 (8x supersampling, no SVG library). Colours are kept as they are: never white-on-black.
 
@@ -10,7 +10,7 @@ are plain <rect>/<polygon> geometry, so they are rasterized here directly with P
   logo-front-splash.png       the startup splash's logo at 720p: 10 px per voxel
   logo-front-splash-1080.png  the same at 1080p (15 px per voxel)
   ../splash.png, ../splash-1080.png  the boot payload's splash: black with the splash logo
-                       dark (unfilled), exactly where Lumen's own splash draws it first
+                       dark (unfilled), exactly where LPSX's own splash draws it first
 
 Usage: python3 tools/make-brand.py [dir]   (default: assets/brand). Requires Pillow
 (e.g. docker run --rm -v "$PWD:/w" -w /w psc-sim:latest python3 tools/make-brand.py).
@@ -59,7 +59,7 @@ DARK = 0.22    # brightness of an unfilled letter (src/main.c: SPLASH_DARK)
 
 
 def splash(logo, fs, path):
-    """the first splash frame: Lumen centres the logo on the 1280x720 layout, floors to
+    """the first splash frame: LPSX centres the logo on the 1280x720 layout, floors to
     whole layout px, then snaps to device px (src/main.c logo_origin, draw_2d)"""
     import math
     W, H = int(1280 * fs), int(720 * fs)

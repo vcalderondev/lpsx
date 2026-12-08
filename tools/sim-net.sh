@@ -2,8 +2,8 @@
 # A stand-in for scripts/net.sh in psc-sim (no adapters, no root there): answers every
 # command the way the real one does, with example networks and controllers, so the
 # Connections screens can be driven and screenshot.
-#   LUMEN_SIM_ENV="LUMEN_NET_SH=/src/tools/sim-net.sh" bin/psc-sim run lumen ...
-# LUMEN_SIM_REL=<dir> serves a release for the software update (release.json, the zip...).
+#   LPSX_SIM_ENV="LPSX_NET_SH=/src/tools/sim-net.sh" bin/psc-sim run lpsx ...
+# LPSX_SIM_REL=<dir> serves a release for the software update (release.json, the zip...).
 # SIM_BT_LATE=<s> makes "bt on" fail for the first <s> seconds (a dongle plugged in late).
 # State between calls lives in /tmp/sim-net (connected network, paired controllers).
 S=/tmp/sim-net; mkdir -p "$S"
@@ -43,11 +43,11 @@ case "$1 $2" in
   "bt pair") sleep "${SIM_BT_PAIR_S:-2}"; echo "$3" >> "$S/paired"; [ -n "${SIM_BT_NOCONN}" ] && echo paired || echo connected ;;
   "bt remove") grep -v "$3" "$S/paired" > "$S/p2"; mv "$S/p2" "$S/paired"; echo removed ;;
   "time "*) date -u '+%F %T' ;;
-  # software update: releases from $LUMEN_SIM_REL when set (release.json for lpsx.dev,
+  # software update: releases from $LPSX_SIM_REL when set (release.json for lpsx.dev,
   # other files by name; offline), else the host's curl. Same contract as net.sh http.
   "http "*) rm -f "$3"
-            if [ -n "${LUMEN_SIM_REL}" ]; then
-              case "$2" in https://lpsx.dev/services/releases) src="${LUMEN_SIM_REL}/release.json" ;; *) src="${LUMEN_SIM_REL}/${2##*/}" ;; esac
+            if [ -n "${LPSX_SIM_REL}" ]; then
+              case "$2" in https://lpsx.dev/services/releases) src="${LPSX_SIM_REL}/release.json" ;; *) src="${LPSX_SIM_REL}/${2##*/}" ;; esac
               [ -f "${src}" ] || exit 1
               if [ -n "$4" ]; then f=${4%-*}; t=${4#*-}; tail -c +$((f + 1)) "${src}" | head -c $((t - f + 1)) > "$3"; else cp "${src}" "$3"; fi
             elif [ -n "$4" ]; then curl -fsSL -r "$4" -o "$3" "$2" || { rm -f "$3"; exit 1; }

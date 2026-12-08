@@ -1,5 +1,5 @@
 # Keeps the PSC toolchain image in this repository's Actions cache on the default branch
-# (tag caches are only visible to their own tag), so tagged releases build Lumen in
+# (tag caches are only visible to their own tag), so tagged releases build LPSX in
 # minutes. Re-run when platform.lock moves to a psc-platform release with a new toolchain.
 name: toolchain-cache
 on:

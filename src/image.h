@@ -1,7 +1,7 @@
 /* Image helpers for files the user brings (photos of any size): decode, crop, scale down
  * and save. No GL here, so every function may run on a worker thread. */
-#ifndef LUMEN_IMAGE_H
-#define LUMEN_IMAGE_H
+#ifndef LPSX_IMAGE_H
+#define LPSX_IMAGE_H
 #include <SDL2/SDL.h>
 
 #define IMAGE_MAX_BYTES (24L * 1024 * 1024)   /* bigger files are refused before decoding */

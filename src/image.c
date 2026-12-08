@@ -7,7 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <SDL2/SDL_image.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "image.h"
 #include "settings.h"
 

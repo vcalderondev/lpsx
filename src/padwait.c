@@ -1,6 +1,6 @@
 /* "No controller": a screen of its own, see padwait.h.
  *
- * Minimal (lumen-design, "Controller"): the theme's backdrop, the LPSX logo at the top, one
+ * Minimal (lpsx-design, "Controller"): the theme's backdrop, the LPSX logo at the top, one
  * pill that says what to do (press PS on a paired controller, pair a new one, or plug one
  * in by cable; while pairing, its name and three dots), and a controller drawn large in
  * outline at the foot of the screen, faint, its lower half off the screen. Bluetooth's own
@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <SDL2/SDL_image.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "padwait.h"
 #include "i18n.h"
 #include "music.h"
@@ -95,7 +95,7 @@ void padwait_update(const ui_nav_t *nav, double t, float dt, int njoy, int block
    if (njoy > 0) s_nopad_since = -1;
    else if (s_nopad_since < 0) s_nopad_since = t;
    net_pad_watch(njoy == 0, s_open);
-   if (off < 0) { const char *e = getenv("LUMEN_PADWAIT"); off = e && *e == '0'; }   /* psc-sim: no controllers there */
+   if (off < 0) { const char *e = getenv("LPSX_PADWAIT"); off = e && *e == '0'; }   /* psc-sim: no controllers there */
    if (!s_open && !off && !s_dismissed && !blocked && njoy == 0 && t >= s_cooldown &&
        s_nopad_since >= 0 && t - s_nopad_since >= 2.5)
    {

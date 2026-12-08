@@ -6,12 +6,12 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "attract.h"
 #include "i18n.h"
 #include "settings.h"
 
-#define HISTORY_PATH "/tmp/lumen-demo-history"
+#define HISTORY_PATH "/tmp/lpsx-demo-history"
 #define HISTORY_N    4
 #define ENTER_S      1.2
 #define DEMO_OUT_S   1.5

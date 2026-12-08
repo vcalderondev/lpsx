@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "theme.h"
 #include "settings.h"
 
@@ -16,19 +16,19 @@ static theme_entry_t s_list[THEME_MAX];
 static int   s_n, s_active;
 static char  s_home[256];
 static float s_col[TC_COUNT][3];
-static float s_card_alpha = 1.0f;    /* Lumen's own look: opaque black menus */
+static float s_card_alpha = 1.0f;    /* LPSX's own look: opaque black menus */
 static float s_lit[3];
 static int   s_has_lit;
-static float s_radius = 1.0f;     /* corner rounding of every shape: 1 = Lumen's, 0 = square */
+static float s_radius = 1.0f;     /* corner rounding of every shape: 1 = LPSX's, 0 = square */
 static float s_val[TV_COUNT];
 static const char *const k_vkeys[TV_COUNT] = { "scrim", "scrim_settings", "selected", "card_light", "focus_glow" };
-/* Lumen's own look: menus on flat black (the dashboard just showing behind Settings), a quiet
+/* LPSX's own look: menus on flat black (the dashboard just showing behind Settings), a quiet
  * focus fill, flat cards */
 static const float k_vdefault[TV_COUNT] = { 1.0f, 0.90f, 0.16f, 0.0f, 1.0f };
 
 static const char *const k_keys[TC_COUNT] = { "accent", "card", "text", "dim", "backdrop", "panel", "danger",
                                               "focus", "glass", "primary", "on_primary" };
-/* Lumen's own look (lumen-design tokens) */
+/* LPSX's own look (lpsx-design tokens) */
 static const float k_default[TC_COUNT][3] = {
    { 0.36f, 0.60f, 1.00f },   /* accent   */
    { 0.016f, 0.024f, 0.031f },/* card: the welcome's black (= backdrop) */
@@ -79,7 +79,7 @@ static int parse_rgb(const char *v, float out[3])
 }
 
 /* the two colours a theme is recognised by in the settings: its card and its light (lit,
- * else its accent); Lumen's own for the keys it leaves out */
+ * else its accent); LPSX's own for the keys it leaves out */
 static void read_preview(theme_entry_t *e)
 {
    char path[400], line[256];

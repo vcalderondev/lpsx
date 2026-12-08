@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "settings.h"
 
 typedef struct { char key[48]; char val[96]; } pair_t;
@@ -78,7 +78,11 @@ int settings_load(const char *home)
          k = strip(k);
          if (!*k || *k == '#' || !(eq = strchr(k, '='))) continue;
          *eq = 0;
-         put(strip(k), strip(eq + 1));
+         k = strip(k);
+         const char *v = strip(eq + 1);
+         /* emulator.<id> named LPSX's own emulator "lumen" before the rename */
+         if (!strncmp(k, "emulator.", 9) && !strcmp(v, "lumen")) { v = "lpsx"; s_dirty = 1; }
+         put(k, v);
       }
       fclose(f);
       logf_("settings: %d keys from %s", s_n, s_path);
@@ -151,7 +155,7 @@ int settings_save(void)
    if (!s_path[0]) return -1;
    snprintf(tmp, sizeof(tmp), "%s.tmp", s_path);
    if (!(f = fopen(tmp, "w"))) { logf_("settings: cannot write %s: %s", tmp, strerror(errno)); return -1; }
-   ok = fprintf(f, "# Lumen settings\n") > 0;
+   ok = fprintf(f, "# LPSX settings\n") > 0;
    for (i = 0; i < s_n && ok; i++) ok = fprintf(f, "%s=%s\n", s_pairs[i].key, s_pairs[i].val) > 0;
    if (ok) ok = fflush(f) == 0;
    if (ok) ok = fsync(fileno(f)) == 0;
@@ -180,5 +184,5 @@ int settings_runs_native(const char *id, const char *runner, const char *core, i
    char k[64];
    if (!core[0] || !(has_engine || native)) return native;   /* one emulator only */
    snprintf(k, sizeof(k), "emulator.%s", id);
-   return !strcmp(settings_get(k, native ? "lumen" : "retroarch"), "lumen");
+   return !strcmp(settings_get(k, native ? "lpsx" : "retroarch"), "lpsx");
 }

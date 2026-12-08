@@ -1,9 +1,9 @@
-# Lumen CRT filter, "scanlines" with crt_shader=quality in settings.ini: the same pass as
-# crt-lumen-scanlines.glslp (it has no heavier version). Handed to RetroArch by run.sh
+# LPSX CRT filter, "scanlines" with crt_shader=quality in settings.ini: the same pass as
+# crt-lpsx-scanlines.glslp (it has no heavier version). Handed to RetroArch by run.sh
 # (--set-shader) when the setting is on.
 # No scale_type: the pass draws straight into the screen at its size.
 shaders = "1"
-shader0 = "crt-lumen-scanlines.glsl"
+shader0 = "crt-lpsx-scanlines.glsl"
 filter_linear0 = "true"
 wrap_mode0 = "clamp_to_edge"
 parameters = "SCAN_DEPTH"

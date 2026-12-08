@@ -1,10 +1,10 @@
-/* Lumen — the flat launch (lumen-design, guidelines/06 "Launch: flat"). No 3D: a field of
+/* LPSX — the flat launch (lpsx-design, guidelines/06 "Launch: flat"). No 3D: a field of
  * the game's colour wipes over the dashboard, the system's machine is a flat illustration
  * that drops in and floats over a line of shadow, its medium goes into it (through its lid
  * or door where it has one), then its screen lights up and grows into the frame, or its
  * lamp lights and it hops. Every layer is one textured quad.
  *
- * The illustrations are exported by lumen-design (tools/export-launch.sh) into
+ * The illustrations are exported by lpsx-design (tools/export-launch.sh) into
  * <home>/assets/launch/<key>/: launch.ini and up to six layers, each a 720x540 picture of
  * the same 480x360 canvas (x 0..480, y -60..300, logical px), placed at (400, 150):
  *   body    the machine             under   a lid while it stands open (behind the medium)

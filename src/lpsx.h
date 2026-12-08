@@ -1,7 +1,7 @@
-/* Lumen — data model and render services shared by the frontend modules.
+/* LPSX — data model and render services shared by the frontend modules.
  * main.c owns every definition; the other units only use what is declared here. */
-#ifndef LUMEN_H
-#define LUMEN_H
+#ifndef LPSX_H
+#define LPSX_H
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_ttf.h>
 #include "render.h"
@@ -33,8 +33,8 @@ typedef struct {
 /* System declaration: <home>/systems/<id>.ini (see docs/systems.md). */
 typedef struct {
    char id[32], name[48], logo[300], core[128];
-   char runner[16], engine[32];   /* [launch] runner = native: lumen-play with lpsx-<engine>.so, no core */
-   int has_engine;             /* [launch] engine declared: Lumen's emulator is an option (settings_runs_native) */
+   char runner[16], engine[32];   /* [launch] runner = native: lpsx-play with lpsx-<engine>.so, no core */
+   int has_engine;             /* [launch] engine declared: LPSX's emulator is an option (settings_runs_native) */
    char layout[8], paths[512], exts[128], sound[300];
    char meta[300];             /* layout = stock: metadata file next to the declaration */
    char ports[512];            /* native ports listed with this system's games ([library] ports, default <root>/games/<id>-native) */

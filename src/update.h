@@ -1,5 +1,5 @@
 /* Software update over the network (Settings > System > Software update), the same way
- * lpsx.dev updates a stick (lumen-web, src/app/core/update.ts):
+ * lpsx.dev updates a stick (lpsx-web, src/app/core/update.ts):
  *
  *   1. what is the latest release: lpsx.dev/services/releases (GitHub's API as a fallback),
  *      compared with the installed version (<home>/VERSION);
@@ -8,20 +8,20 @@
  *      release zip, inflated and checked file by file (size + SHA-256);
  *   3. everything goes to <home>/.update/ first (files/, PLAN, MANIFEST); READY, written
  *      last, is the commit point. Nothing of the running install changes yet;
- *   4. "Restart and update": Lumen exits 13, boot.sh runs update.sh from RAM (nothing of
- *      Lumen is in use then), which moves the files into place, removes what the release
+ *   4. "Restart and update": LPSX exits 13, boot.sh runs update.sh from RAM (nothing of
+ *      LPSX is in use then), which moves the files into place, removes what the release
  *      dropped, writes MANIFEST last, deletes .update/ and restarts the console. A power cut
  *      in between: boot.sh finds READY at the next power-on and finishes the job.
  *
  * User data is never touched: settings.ini, state.txt, profiles/ (saves, memory cards,
  * avatars), logs/, backup/, the games and anything that is not in a release manifest.
- * lumen.conf and retroarch.cfg, when edited by the user, get the new copy as <file>.new.
+ * lpsx.conf and retroarch.cfg, when edited by the user, get the new copy as <file>.new.
  * A download that did not finish leaves nothing behind: .update/ without READY is removed.
  *
  * Settings: update_auto (0/1, default 1: look once a day while online), update_last
  * (epoch of the last successful check, only with the clock set over NTP). */
-#ifndef LUMEN_UPDATE_H
-#define LUMEN_UPDATE_H
+#ifndef LPSX_UPDATE_H
+#define LPSX_UPDATE_H
 
 enum {
    UPD_IDLE,         /* not checked yet this session */

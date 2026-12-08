@@ -5,7 +5,7 @@
  * goes in on stdin, never on a command line). Between jobs the worker refreshes the
  * status while the UI looks at it: every 3 s on the Connections page and the Wi-Fi card,
  * and on the Bluetooth card it keeps searching (bt scan) and listing the controllers.
- * <home>/net.sh is the script; LUMEN_NET_SH overrides it (psc-sim uses a fake one). */
+ * <home>/net.sh is the script; LPSX_NET_SH overrides it (psc-sim uses a fake one). */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <dirent.h>
@@ -17,7 +17,7 @@
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "net.h"
 #include "settings.h"
 
@@ -405,7 +405,7 @@ static int usb_bt_present(void)
 {
    DIR *d;
    struct dirent *e;
-   const char *fake = getenv("LUMEN_FAKE_BT_ADAPTER");
+   const char *fake = getenv("LPSX_FAKE_BT_ADAPTER");
    int found = 0;
    if (fake && *fake == '1') return 1;
    if ((d = opendir("/sys/class/bluetooth")))
@@ -687,7 +687,7 @@ static int worker(void *unused)
 
 void net_init(void)
 {
-   const char *o = getenv("LUMEN_NET_SH");
+   const char *o = getenv("LPSX_NET_SH");
    SDL_Thread *th;
    snprintf(s_script, sizeof(s_script), "%s", o && *o ? o : "");
    if (!s_script[0]) snprintf(s_script, sizeof(s_script), "%s/net.sh", g_home);
@@ -713,13 +713,13 @@ void net_init(void)
 
 /* asked by the modules every second and by the Modules page every frame: the file is
  * looked for once per session (a question to the stick can block for hundreds of ms while
- * it is busy, and net.sh does not come or go while Lumen runs) */
+ * it is busy, and net.sh does not come or go while LPSX runs) */
 int net_supported(void)
 {
    static int known = -1;
    if (known < 0)
    {
-      const char *o = getenv("LUMEN_NET_SH");
+      const char *o = getenv("LPSX_NET_SH");
       char p[300];
       snprintf(p, sizeof(p), "%s", o && *o ? o : "");
       if (!p[0]) snprintf(p, sizeof(p), "%s/net.sh", g_home);

@@ -9,9 +9,9 @@
  *
  * <home>/profiles/<profile>/resume.tsv (written by scripts/run.sh after Save and exit):
  *    <content>\t<epoch>
- * The state itself is RetroArch's slot LUMEN_RESUME_SLOT (run.sh), loaded with --entryslot. */
-#ifndef LUMEN_COLLECTIONS_H
-#define LUMEN_COLLECTIONS_H
+ * The state itself is RetroArch's slot LPSX_RESUME_SLOT (run.sh), loaded with --entryslot. */
+#ifndef LPSX_COLLECTIONS_H
+#define LPSX_COLLECTIONS_H
 
 #define COLL_MAX_FOLDERS 12
 #define COLL_NAME_MAX    48

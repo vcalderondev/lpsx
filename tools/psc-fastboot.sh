@@ -7,8 +7,8 @@
 #   tools/psc-fastboot.sh check                 is a console in fastboot? (read only)
 #   tools/psc-fastboot.sh info                  getvar all -> psc-fastboot-<date>.txt (read only)
 #   tools/psc-fastboot.sh flash-kernel <img>    write a kernel backup to BOOTIMG1 (8 MiB file
-#                                               made by Lumen: lumen/backup/kernel/*.img or
-#                                               lumen/backup/firmware/BOOTIMG1.img)
+#                                               made by LPSX: lpsx/backup/kernel/*.img or
+#                                               lpsx/backup/firmware/BOOTIMG1.img)
 #   tools/psc-fastboot.sh reboot
 #
 # flash-kernel checks the image first (exactly 8 MiB, FIT magic d00dfeed, its .md5 or the

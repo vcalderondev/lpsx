@@ -4,10 +4,10 @@
  * switched on and the first game controller put in pairing mode is paired with no question
  * (net_pad_watch). It closes by itself as soon as a controller is connected, by cable or
  * over the air; Circle = not now. The receiver's own state is the status bar's Bluetooth
- * glyph. LUMEN_PADWAIT=0 turns it off (psc-sim, which has no controllers). */
-#ifndef LUMEN_PADWAIT_H
-#define LUMEN_PADWAIT_H
-#include "lumen.h"
+ * glyph. LPSX_PADWAIT=0 turns it off (psc-sim, which has no controllers). */
+#ifndef LPSX_PADWAIT_H
+#define LPSX_PADWAIT_H
+#include "lpsx.h"
 
 /* each frame: njoy = SDL_NumJoysticks(); blocked = another full-screen flow is up (the
  * welcome, the screensaver, a launch) and the card must not open now */

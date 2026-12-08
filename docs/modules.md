@@ -1,17 +1,17 @@
 # Modules
 
-A **module** is a feature of Lumen that the user can switch on and off from
+A **module** is a feature of LPSX that the user can switch on and off from
 **Settings > Modules**, each with a name and a short description: Wi-Fi, Bluetooth, the USB
 Ethernet adapter, and later the homebrew store, network libraries (SMB, FTP), and modules
 installed from a file. A module that is off costs nothing. It starts nothing, loads no
 package into RAM, and nothing it contributes shows up in the interface.
 
 Modules never draw. They **contribute** to fixed **extension points** (an icon in the status
-bar, an entry in the game menu, a row in Settings...) and Lumen draws those contributions
-with its own UI kit. A third-party module therefore looks like the rest of Lumen, follows the
+bar, an entry in the game menu, a row in Settings...) and LPSX draws those contributions
+with its own UI kit. A third-party module therefore looks like the rest of LPSX, follows the
 theme, and works at 720p and 1080p.
 
-This document is the contract. API version: **1** (`LUMEN_MODULE_API`).
+This document is the contract. API version: **1** (`LPSX_MODULE_API`).
 
 | | Status |
 |---|---|
@@ -24,7 +24,7 @@ This document is the contract. API version: **1** (`LUMEN_MODULE_API`).
 
 ## 1. Identity and lifecycle
 
-Every module has an `id`: `a-z0-9-`, 2 to 24 characters. The ids `lumen`, `core`, `system`
+Every module has an `id`: `a-z0-9-`, 2 to 24 characters. The ids `lpsx`, `core`, `system`
 and `settings` are reserved.
 
 A module is in one of these states (`MOD_*` in `src/module.h`):
@@ -45,40 +45,40 @@ A module is in one of these states (`MOD_*` in `src/module.h`):
   and the toast names them.
 - **When modules start**: at boot, after settings and translations, in dependency order.
   When switched on, `start()`; when switched off, `stop()`, after which every contribution
-  the module registered is removed by Lumen, even ones it forgot.
+  the module registered is removed by LPSX, even ones it forgot.
 - **`MOD_F_RESTART`** marks a module whose switch only takes effect at the next start
   (kernel modules that cannot be unloaded, overlays on `/usr`). Toggling it marks it
   `MOD_RESTART`, and the Modules page offers the restart.
 - **`MOD_F_REQUIRED`** marks a module that cannot be switched off. None of today's modules
-  use it; it is reserved for features that other parts of Lumen depend on.
+  use it; it is reserved for features that other parts of LPSX depend on.
 
 ## 2. Translations
 
-**Every language Lumen ships is mandatory, English first.** Today that is `de`, `en`, `es`,
+**Every language LPSX ships is mandatory, English first.** Today that is `de`, `en`, `es`,
 `fr`, `it` and `pt` (`dist/lang/`).
 
 - **Every text a module contributes is a translation key, never a literal**: its name, its
   description, every menu entry, row label, value and toast.
 - **A module's keys start with `mod.<id>.`**: `mod.wifi.name`, `mod.wifi.description`,
-  `mod.wifi.signal`. A module cannot read or override Lumen's keys, or another module's.
+  `mod.wifi.signal`. A module cannot read or override LPSX's keys, or another module's.
 - **Required keys**: `mod.<id>.name` (up to 24 characters in English) and
   `mod.<id>.description` (one sentence, up to 90 characters; the help line of the Modules
   page shows it).
-- **Built-in modules** keep their keys in `dist/lang/*.lang`, next to Lumen's own.
+- **Built-in modules** keep their keys in `dist/lang/*.lang`, next to LPSX's own.
   `tools/check-lang.sh` already fails when a language lacks a key the others have.
 - **Installable modules** (phase 2) carry `lang/<code>.lang` files, in the format of
-  Lumen's. Installing one fails unless there is one file for every language Lumen ships,
+  LPSX's. Installing one fails unless there is one file for every language LPSX ships,
   each with exactly the keys of `en.lang`, all with the module's prefix.
-- **If a later Lumen adds a language**, the modules already installed keep working: that
+- **If a later LPSX adds a language**, the modules already installed keep working: that
   language shows their English text, and the module's detail page says the translation is
   missing. The registry requires the new language for later versions.
 
 ## 3. Extension points
 
 Contributions are owned by a module. They are created and updated from the module's
-`start()`, `poll()` or `event()`, all on the render thread. Lumen removes them all when the
+`start()`, `poll()` or `event()`, all on the render thread. LPSX removes them all when the
 module stops. Each point has a per-module limit, so no module can crowd the screen, and
-Lumen's own elements always come first.
+LPSX's own elements always come first.
 
 ### `status`: the status bar (implemented)
 
@@ -100,7 +100,7 @@ mod_status_clear(owner, "signal");
 
 ### `menu.game`: the game menu (implemented)
 
-These are entries in the card that Start opens on a game. They sit after Lumen's own entries
+These are entries in the card that Start opens on a game. They sit after LPSX's own entries
 (Play, Favourites) and before Folders.
 
 ```c
@@ -124,16 +124,16 @@ void (*event)(int ev, const void *arg);
 | Event | When | `arg` |
 |---|---|---|
 | `MEV_STARTED` | every module has started (boot) | |
-| `MEV_ONLINE` / `MEV_OFFLINE` | the first connection (Wi-Fi or cable) came up / the last one went down; Lumen emits them | |
+| `MEV_ONLINE` / `MEV_OFFLINE` | the first connection (Wi-Fi or cable) came up / the last one went down; LPSX emits them | |
 | `MEV_LANGUAGE` | the language changed (rebuild what holds translated text) | the language code |
-| `MEV_LAUNCH` | a game or app is about to start (Lumen exits next; `run.sh` starts it again afterwards) | the game index (`const int *`) |
-| `MEV_EXIT` | Lumen is about to exit, for any reason (launch, restart, update): save what must survive | |
+| `MEV_LAUNCH` | a game or app is about to start (LPSX exits next; `run.sh` starts it again afterwards) | the game index (`const int *`) |
+| `MEV_EXIT` | LPSX is about to exit, for any reason (launch, restart, update): save what must survive | |
 
 ### `hints`: the help bar (next)
 
 A module will be able to add one action to a help bar set (`HINTS_CAROUSEL`, or
 `HINTS_CAROUSEL` with the focus on one system), bound to a button that the set leaves free.
-For example, Square opens the store with the focus on Homebrew. Lumen routes that button to
+For example, Square opens the store with the focus on Homebrew. LPSX routes that button to
 the module only while the hint is shown.
 
 ### `settings`: rows in Settings (next)
@@ -152,13 +152,13 @@ their modules is on (implemented).
 
 ## 4. Built-in modules: the C API
 
-A built-in module is compiled into Lumen. It is a `lumen_module_t` listed in
+A built-in module is compiled into LPSX. It is a `lpsx_module_t` listed in
 `src/module.c` (`k_builtin`):
 
 ```c
 typedef struct {
    const char *id;                       /* "wifi" */
-   int         api;                      /* LUMEN_MODULE_API */
+   int         api;                      /* LPSX_MODULE_API */
    unsigned    flags;                    /* MOD_F_DEFAULT_ON, MOD_F_RESTART, MOD_F_REQUIRED */
    const char *requires;                 /* "ethernet wifi": space-separated ids, or NULL */
    const char *version;                  /* "1.0" */
@@ -167,7 +167,7 @@ typedef struct {
    void (*stop)(void);
    void (*poll)(double t);               /* every frame while running */
    void (*event)(int ev, const void *arg);
-} lumen_module_t;
+} lpsx_module_t;
 ```
 
 Every callback is optional. `available()` must be cheap: it is asked when the Modules page is
@@ -195,7 +195,7 @@ the same packages.
 
 ```
 module.ini               the manifest (below)
-lang/<code>.lang         one file per language Lumen ships (section 2)
+lang/<code>.lang         one file per language LPSX ships (section 2)
 icon.png                 optional, 64 x 64, white on transparent (tinted like the glyphs)
 bin/<service>            optional: the module's process (ARM hard-float, glibc 2.24)
 glyphs/<name>.png        optional: status glyphs, used as "<id>/<name>"
@@ -206,7 +206,7 @@ id=netlib
 api=1
 version=1.2.0
 author=Someone
-lumen=0.24                    ; the oldest Lumen that runs it
+lpsx=0.24                    ; the oldest LPSX that runs it
 requires=wifi                 ; or several, space-separated
 restart=0
 permissions=network storage   ; network, bluetooth, storage, launch
@@ -222,8 +222,8 @@ order=10
 when=system:psx               ; optional filters: system:<id>, kind:game|app, ext:<list>
 ```
 
-Lumen unpacks the package to `<home>/modules/<id>/`. It checks the files (no links, nothing
-outside the folder), the id, `api`, `lumen`, the translations (section 2) and, for a package
+LPSX unpacks the package to `<home>/modules/<id>/`. It checks the files (no links, nothing
+outside the folder), the id, `api`, `lpsx`, the translations (section 2) and, for a package
 from the registry, its signature. A package with no signature can be installed, but its
 detail page marks it "Third party, not verified" and the user confirms. Installing never
 switches a module on.
@@ -231,7 +231,7 @@ switches a module on.
 ### The service and its protocol
 
 A module with a `service` runs it as its own process while the module is on. The service
-talks to Lumen over a Unix socket (`$LUMEN_MODULE_SOCKET`), one command per line,
+talks to LPSX over a Unix socket (`$LPSX_MODULE_SOCKET`), one command per line,
 `verb key=value ...`, with values percent-encoded:
 
 ```
@@ -244,9 +244,9 @@ talks to Lumen over a Unix socket (`$LUMEN_MODULE_SOCKET`), one command per line
 <- stop
 ```
 
-- **Lumen never waits for a service.** Commands are read on a thread and applied at the
+- **LPSX never waits for a service.** Commands are read on a thread and applied at the
   next frame.
-- **If the service crashes**, Lumen keeps running. It removes the module's live
+- **If the service crashes**, LPSX keeps running. It removes the module's live
   contributions, marks the module "Error" with its log (`logs/mod-<id>.log`), and starts it
   again after 2, 4, 8... seconds. After five failures in a row it stops trying until the
   next boot.

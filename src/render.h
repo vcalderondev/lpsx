@@ -1,10 +1,10 @@
-/* Lumen render kit (render.c): the 2D drawing every Lumen screen is made of, shared by the
- * dashboard (main.c and its modules) and by lumen-play's in-game screens.
+/* LPSX render kit (render.c): the 2D drawing every LPSX screen is made of, shared by the
+ * dashboard (main.c and its modules) and by lpsx-play's in-game screens.
  *
  * The layout is a 1280x720 logical space (W x H); g_ui_scale maps it to the drawable
  * (g_dw x g_dh device px). The host program provides logf_(), now_s() and g_home. */
-#ifndef LUMEN_RENDER_H
-#define LUMEN_RENDER_H
+#ifndef LPSX_RENDER_H
+#define LPSX_RENDER_H
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_ttf.h>
 #include "gl.h"
@@ -80,7 +80,7 @@ float  glyph_w(const char *name, float h);
 
 /* ---- tuning and measurement switches (settings / bench) */
 extern int    g_card_merge, g_tile_split, g_fx_shadows;
-extern int    g_cost_on;   /* LUMEN_COST=1: pixels and draws per frame */
+extern int    g_cost_on;   /* LPSX_COST=1: pixels and draws per frame */
 extern double g_cost_px_opaque, g_cost_px_blend, g_cost_px_heavy, g_cost_draws;
 extern double g_pf_text_ms; extern int g_pf_text_n;   /* text rendered during this frame */
 void   cost_add(float w, float h, int mode);

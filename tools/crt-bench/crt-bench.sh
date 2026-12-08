@@ -1,10 +1,10 @@
 #!/bin/sh
-# crt-bench.sh [OUT_DIR]: time Lumen's RetroArch CRT shaders the way RetroArch draws them
+# crt-bench.sh [OUT_DIR]: time LPSX's RetroArch CRT shaders the way RetroArch draws them
 # (crt-bench.c) on psc-sim's software GPU (Mesa llvmpipe, one thread so the numbers track
 # the per-pixel work), and save each frame to compare the looks. Needs psc-sim's Docker
 # image (repos/core/psc-sim: bin/psc-sim image). Writes OUT_DIR/results.txt and PNGs.
-#   before: crt-lumen-quality.glsl through the viewport FBO + copy pass (the 0.20 presets)
-#   after:  crt-lumen.glsl straight to the screen (the current presets)
+#   before: crt-lpsx-quality.glsl through the viewport FBO + copy pass (the 0.20 presets)
+#   after:  crt-lpsx.glsl straight to the screen (the current presets)
 # and the dashboard's pass (src/crt.c) before (CRT_BENCH_BASE, default 0.20.0) and now.
 # CRT_BENCH_PASS=1 times the fastest single pass alone instead of whole frames (the number
 # to compare shader variants with: it leaves out the upload and the clear).
@@ -18,10 +18,10 @@ mkdir -p "$OUT/dash"
 git -C "$HERE" show "$BASE:src/crt.c" > "$OUT/dash/crt-before.c"
 SRC="$(cd "$HERE/../../src" && pwd)"
 docker run --rm -e LP_NUM_THREADS=1 -e FRAMES="$FRAMES" ${CRT_BENCH_PASS:+-e CRT_BENCH_PASS=1} \
-  -v "$HERE":/bench:ro -v "$SHADERS":/shaders:ro -v "$SRC":/lumen-src:ro \
+  -v "$HERE":/bench:ro -v "$SHADERS":/shaders:ro -v "$SRC":/lpsx-src:ro \
   -v "$OUT":/out psc-sim sh -c '
 set -e
-cc -O2 -w -I/lumen-src -o /tmp/crt-bench /bench/crt-bench.c /lumen-src/crt.c -lEGL -lGLESv2 -lSDL2 -lm
+cc -O2 -w -I/lpsx-src -o /tmp/crt-bench /bench/crt-bench.c /lpsx-src/crt.c -lEGL -lGLESv2 -lSDL2 -lm
 mkdir -p /tmp/f && python3 /bench/make-frames.py /tmp/f
 SOFT="0.30 0.16 0.022 0.14 0.22"; STRONG="0.55 0.32 0.045 0.24 0.34"
 {
@@ -35,9 +35,9 @@ for src in 320x240 640x480; do
       printf "%-10s %-8s %-28s %10s\n" $src $lv $1 $ms
     }
     run off none -
-    run before-quality-fbo fbo /shaders/crt-lumen-quality.glsl
-    run quality-direct direct /shaders/crt-lumen-quality.glsl
-    run after-fast-direct direct /shaders/crt-lumen.glsl
+    run before-quality-fbo fbo /shaders/crt-lpsx-quality.glsl
+    run quality-direct direct /shaders/crt-lpsx-quality.glsl
+    run after-fast-direct direct /shaders/crt-lpsx.glsl
   done
 done
 for lv in soft strong; do

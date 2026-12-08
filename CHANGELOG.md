@@ -1,37 +1,54 @@
 # Changelog
 
 Format: [Keep a Changelog](https://keepachangelog.com/); versions: [SemVer](https://semver.org/).
-Each release zip also lists the psc-platform components it ships (`lumen/VERSION`).
+Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`).
 
 ## [Unreleased]
 
+### Changed
+- The product is **LPSX** everywhere: the repository (`vcalderondev/lpsx`), the stick's home
+  folder (`lpsx/`, the console's `/media/lpsx`), the programs (`lpsx`, `lpsx-buttons`,
+  `lpsx-play`), the release (`lpsx-<ver>.zip` and `.manifest`), the CRT shaders
+  (`crt-lpsx*`), RetroArch's Ozone theme art (`ozone/png/lpsx/`) and every `LPSX_*`
+  variable. Platform: psc-platform v2.11.0.
+
+### Added
+- A stick from before the rename moves to the new folder by itself: at the next start the
+  boot payload (or `boot.sh`, started through `psc/execute`) renames `lumen/` to `lpsx/`, or
+  merges it into an `lpsx/` that is already there (settings, profiles, saves and backups move
+  in; the new release's files win), and rewrites the installed `MANIFEST`. `emulator.<id> =
+  lumen` in `settings.ini` reads as `lpsx`, a VERSION file in the old form still gives the
+  installed version, and the rear-boot kernel built before the rename is still recognised.
+- Every release also publishes `lumen-psx-<ver>.zip` and its manifest, the same files under
+  `lumen/`: the only form the updater of consoles from before the rename installs.
+
 ## [0.30.0] - 2026-12-08
 
-Lumen's own emulators become the default for the NES, the Super Nintendo, the Game Boy
-Advance and the Mega Drive: their games run in lumen-play with lpsx-nes and the new
+LPSX's own emulators become the default for the NES, the Super Nintendo, the Game Boy
+Advance and the Mega Drive: their games run in lpsx-play with lpsx-nes and the new
 lpsx-snes, lpsx-gba and lpsx-md instead of RetroArch's fceumm, snes9x, gpSP and Genesis
 Plus GX. A game they cannot run yet starts in RetroArch's core on its own, and saves carry
 over: both write the same `.srm` files. Save states made in RetroArch cannot be loaded by
-Lumen's emulators; they stay in place and load again if RetroArch is picked for the system.
+LPSX's emulators; they stay in place and load again if RetroArch is picked for the system.
 lpsx-snes runs a frame in about 7.3 ms on the console, of 16.7 ms.
 The dashboard starts about 0.8 s sooner and fills covers in faster with a quarter of the
 GPU memory, and the CRT filter gains a Scanlines level, the lightest pass.
-Platform: lumen-play v0.2.0; lpsx-nes v0.2.0; lpsx-snes v0.2.1; lpsx-gba and lpsx-md v0.1.0
+Platform: lpsx-play v0.2.0; lpsx-nes v0.2.0; lpsx-snes v0.2.1; lpsx-gba and lpsx-md v0.1.0
 (`native.lock`).
 
 ### Added
-- lpsx-snes, Lumen's Super Nintendo emulator (`lumen/engines/lpsx-snes.so`), built by the
+- lpsx-snes, LPSX's Super Nintendo emulator (`lpsx/engines/lpsx-snes.so`), built by the
   release workflow at the tag in `native.lock`, with the console profile its repository
   keeps for profile-guided optimization. It does not run games with a coprocessor chip
   (DSP, Super FX, SA-1, S-DD1 and the like) or ROMs over 4 MB yet.
-- lpsx-gba, Lumen's Game Boy Advance emulator (`lumen/engines/lpsx-gba.so`): SRAM, Flash,
+- lpsx-gba, LPSX's Game Boy Advance emulator (`lpsx/engines/lpsx-gba.so`): SRAM, Flash,
   EEPROM and the real-time clock, with gpSP's `.srm` layout, so gpSP saves load as they are.
   Without a BIOS file it uses its own; a real one in `retroarch/system/gba_bios.bin` is
   used when present.
-- lpsx-md, Lumen's Mega Drive emulator (`lumen/engines/lpsx-md.so`): save RAM and Sega's
+- lpsx-md, LPSX's Mega Drive emulator (`lpsx/engines/lpsx-md.so`): save RAM and Sega's
   EEPROM in Genesis Plus GX's `.srm` layout, the Super Street Fighter II mapper. No 32X,
   Sega CD or Master System yet.
-- The first time Lumen's emulator runs a game, RetroArch's save of it is copied to
+- The first time LPSX's emulator runs a game, RetroArch's save of it is copied to
   `<saves>/retroarch-backup/<game>.srm`, once; that copy is never changed or removed. A
   save RetroArch kept in a core folder (`<saves>/<core>/`) is copied to `<saves>/`, where
   both emulators read it.
@@ -45,25 +62,25 @@ Platform: lumen-play v0.2.0; lpsx-nes v0.2.0; lpsx-snes v0.2.1; lpsx-gba and lps
   RetroArch against 2.6 ms for Soft. In the menu it needs no offscreen frame: the menu draws
   straight to the screen and the lines are blended over it (no extra 1080p buffer, about
   2 ms less per frame there than a pass through one). The same in the menu, in RetroArch
-  (`shaders/crt-lumen-scanlines.glslp`) and in Lumen's own emulators.
-- Lumen's own emulators get scanlines (lumen-play's `video_scanlines`) whenever the CRT
-  filter is on: lumen-play has no other CRT look yet.
+  (`shaders/crt-lpsx-scanlines.glslp`) and in LPSX's own emulators.
+- LPSX's own emulators get scanlines (lpsx-play's `video_scanlines`) whenever the CRT
+  filter is on: lpsx-play has no other CRT look yet.
 
 ### Changed
 - lpsx-snes v0.2.1: an HDMA channel the game enables partway through a frame now runs
   (they were all left finished at the frame's start). In Aladdin the far background no
   longer drifts while Aladdin stands still: its per-line scroll table applies again.
 - `systems/nes.ini`, `snes.ini`, `gba.ini` and `megadrive.ini`: `runner = native`, so
-  Lumen's emulator runs these systems unless Settings → Library → Emulators says RetroArch
+  LPSX's emulator runs these systems unless Settings → Library → Emulators says RetroArch
   (`emulator.nes`, `emulator.snes`, `emulator.gba`, `emulator.megadrive`); a choice already
   saved is kept. The setting no longer says "beta".
-- A game Lumen's emulator cannot run (an unsupported chip or mapper, no engine, a `.zip`)
+- A game LPSX's emulator cannot run (an unsupported chip or mapper, no engine, a `.zip`)
   starts in the system's RetroArch core instead of going back to the dashboard. The launch
   request keeps the RetroArch core beside `runner=native` for this, and the system's
   graphics preset applies to that core.
-- Save states: RetroArch's and Lumen's are different formats. Lumen's emulators keep theirs
+- Save states: RetroArch's and LPSX's are different formats. LPSX's emulators keep theirs
   in `<states>/native/`, and a state made in RetroArch cannot be loaded by them (nor the
-  other way round); "Save and exit" in RetroArch does not resume in Lumen's emulator.
+  other way round); "Save and exit" in RetroArch does not resume in LPSX's emulator.
 - The dashboard shows about 0.8 s sooner at every start, the return from a game included.
   It waited for the audio thread (`boot: audio wait 962 ms` of a 1763 ms start on the
   console), which spent ~0.9 s synthesising the interface sounds with a `sinf` / `cosf` /
@@ -80,63 +97,63 @@ Platform: lumen-play v0.2.0; lpsx-nes v0.2.0; lpsx-snes v0.2.1; lpsx-gba and lps
 
 ## [0.29.0] - 2026-12-07
 
-Lumen's own emulators start, gradually: the NES can run in lumen-play, Lumen's game
-runner, with Lumen's NES emulator (lpsx-nes) instead of RetroArch, as a beta chosen in the
+LPSX's own emulators start, gradually: the NES can run in lpsx-play, LPSX's game
+runner, with LPSX's NES emulator (lpsx-nes) instead of RetroArch, as a beta chosen in the
 settings. RetroArch stays the default. Checked in psc-sim (the settings page, both
 launches, the NES launch animation, the pause screen and its timeline) and on a console
 (Super Mario Bros.: 3.3 ms of emulation and 4.2 ms of work a frame, of 16.7 ms; no late
 frame in 20 s).
-Platform: psc-platform v2.10.0 (unchanged); lumen-play v0.1.0 and lpsx-nes v0.1.0
+Platform: psc-platform v2.10.0 (unchanged); lpsx-play v0.1.0 and lpsx-nes v0.1.0
 (`native.lock`).
 
 ### Added
 - Settings → Library → Emulators: for each system that has both a RetroArch core and an
-  emulator of Lumen's own, RetroArch or Lumen (beta), from the next game
+  emulator of LPSX's own, RetroArch or LPSX (beta), from the next game
   (`emulator.<id>` in `settings.ini`). Only the NES has both for now.
-- `[launch] engine` in a system's declaration (docs/systems.md): Lumen's emulator for that
-  system, `<home>/engines/lpsx-<engine>.so`, run by `lumen/lumen-play`. Beside a core it
+- `[launch] engine` in a system's declaration (docs/systems.md): LPSX's emulator for that
+  system, `<home>/engines/lpsx-<engine>.so`, run by `lpsx/lpsx-play`. Beside a core it
   makes the system's emulator a choice; `runner = native` without a core makes it the only one.
-- The pause screen of a game in Lumen's emulator (OPEN or PS): the game as a tile, a
+- The pause screen of a game in LPSX's emulator (OPEN or PS): the game as a tile, a
   timeline of the last minutes with a picture a second to go back to, and continue, save
-  a state, reset, save and exit, quit (`lumen --dialog play`, `src/playdialog.c`).
+  a state, reset, save and exit, quit (`lpsx --dialog play`, `src/playdialog.c`).
   Select + Start opens it too, for controllers without a PS button (the stock controller).
-- The release zip and `tools/install.sh` carry `lumen/lumen-play` and `lumen/engines/`
-  (built in their own repositories, lumen-play and lpsx-nes). `native.lock` pins the tags
+- The release zip and `tools/install.sh` carry `lpsx/lpsx-play` and `lpsx/engines/`
+  (built in their own repositories, lpsx-play and lpsx-nes). `native.lock` pins the tags
   the release workflow builds, as `platform.lock` pins psc-platform.
 
 ### Changed
-- The drawing code every Lumen screen shares (2D programs, text, shapes, cards, tiles,
+- The drawing code every LPSX screen shares (2D programs, text, shapes, cards, tiles,
   fonts, glyphs) moved from `src/main.c` to `src/render.c`, so the pause screen draws with it.
-- The launch line in `lumen.log` names the emulator (RetroArch or lumen-play).
+- The launch line in `lpsx.log` names the emulator (RetroArch or lpsx-play).
 
 ### Performance (lpsx-nes on the console, Super Mario Bros., 900 frames headless)
 - 14.4 ms a frame for the first version of the emulator, 3.3 ms now (4.4x): the picture
   and the sound catch up with the processor only when something can see them, whole tiles
   are drawn eight pixels at a time with NEON, the sound skips the stretches where it does
   not change.
-- On screen, lumen-play paces frames with a timer under the console's Wayland compositor:
+- On screen, lpsx-play paces frames with a timer under the console's Wayland compositor:
   its vsync missed a refresh 15 to 37 times in 20 s (26 ms frames), the timer none.
 
 ## [0.28.0] - 2026-12-06
 
-RetroArch's in-game menu in Lumen's look, games that start without RetroArch's messages,
+RetroArch's in-game menu in LPSX's look, games that start without RetroArch's messages,
 and a console that no longer stays on Sony's compositor after one failed boot. The menu
 was checked in psc-sim (RetroArch 1.22.2 with psc-platform's patches, a demo core). On a
 console, the new boot.sh brought the compositor back (DualSense, speed and RetroArch at
 1080p as they should be); the raw DualSense layout and 1080p on the KMS context are not yet
 checked on one.
-Platform: psc-platform v2.10.0 (Ozone's Lumen PSX theme, 1080p in RetroArch's KMS fallback).
+Platform: psc-platform v2.10.0 (Ozone's LPSX theme, 1080p in RetroArch's KMS fallback).
 
 ### Changed
-- RetroArch's menu (Start + Select in a game) is Ozone with the Lumen PSX colour theme
+- RetroArch's menu (Start + Select in a game) is Ozone with the LPSX colour theme
   instead of RGUI: Outfit, flat navy-black at 90 % over the game, a white focus ring,
-  Lumen's switches and accent dot, no row icons, the PlayStation button glyphs in the
-  hints, no clock (the console has none), sized like Lumen (x1.5 at 1080p).
-  `lumen/retroarch/assets/` holds its fonts and art (`scripts/ra-assets.sh`, art from
+  LPSX's switches and accent dot, no row icons, the PlayStation button glyphs in the
+  hints, no clock (the console has none), sized like LPSX (x1.5 at 1080p).
+  `lpsx/retroarch/assets/` holds its fonts and art (`scripts/ra-assets.sh`, art from
   `tools/make-ra-theme.py` in `assets/retroarch/`).
 - RetroArch's quick menu shows the game's cover (the one of the shelf, from any game
   layout): the launch request carries it (`cover=`), `run.sh` passes it as
-  `LUMEN_RA_COVER`. A game without a cover has no panel.
+  `LPSX_RA_COVER`. A game without a cover has no panel.
 - A game starts without RetroArch's messages: no "content loaded" banner, no
   "controller configured", no remap / override / initial disc / patch / refresh-rate lines,
   no FPS or statistics (all set off in `retroarch.cfg`), no BIOS or hack notices from the
@@ -168,13 +185,13 @@ Platform: psc-platform v2.9.0 (the rear-boot kernel image, the DualSense's batte
 ### Added
 - Settings, System: **Boot from the rear port**. **Patch** writes psc-platform's rear-boot
   kernel (Sony's kernel plus `psc_boot_host`, which makes the rear micro-USB port a USB
-  host at boot) to BOOTIMG1, so the console boots a Lumen stick on a powered OTG adapter
+  host at boot) to BOOTIMG1, so the console boots a LPSX stick on a powered OTG adapter
   there. Same steps as the stock kernel restore (firmware copy, verified backup of the
   current kernel, write, verify, write-back on a mismatch); only the known build is written
   (md5 pinned in `kernel.sh`). **Remove the patch** puts Sony's kernel back. The row shows
-  when `lumen/kernel/BOOTIMG1-lumen-otg.img` is on the stick or the patch is installed.
+  when `lpsx/kernel/BOOTIMG1-lpsx-otg.img` is on the stick or the patch is installed.
 - `kernel.sh patch`, and `status` reports `patch=installed|ready|none` and the running
-  patched kernel as `kernel=lumenotg` (from `/proc/version`). `tools/test-kernel.sh` covers it.
+  patched kernel as `kernel=lpsxotg` (from `/proc/version`). `tools/test-kernel.sh` covers it.
 
 ## [0.26.0] - 2026-11-28
 
@@ -190,7 +207,7 @@ the menus. Checked in psc-sim; not yet verified on a console.
 - The help bar draws Select and Start as the controller in use has them: Create and
   Options marks on a DualSense, SHARE and OPTIONS on a DualShock 4, SELECT and START on
   the others. The controller is told by its vendor and product (the joystick's GUID); the
-  last one plugged in or pressed is the one in use (`LUMEN_PAD_STYLE=ds4|ds5` forces it).
+  last one plugged in or pressed is the one in use (`LPSX_PAD_STYLE=ds4|ds5` forces it).
 - Settings: rows are grouped under small caps headers (Display: Output, Look; Sound: Output,
   Menu; Profile: Profiles, This profile), and every row says what it does under its label
   (the first sentence of its description; the rest stays in the help line at the foot).
@@ -224,7 +241,7 @@ the menus. Checked in psc-sim; not yet verified on a console.
 - The focus ring is finer: a dark keyline between the element and the ring (it stays crisp
   over bright art), corners concentric with the element's, and a soft halo of the focus
   colour (theme key `focus_glow`). The focused cover uses the same ring as every menu.
-- Menus are black: in Lumen's own look the cards, the game sheet and the dialogs are one
+- Menus are black: in LPSX's own look the cards, the game sheet and the dialogs are one
   opaque flat colour, the black of the welcome screen (the card colour was a translucent
   dark blue lit from the top), and so is the screen around the game menu and the dialogs;
   behind Settings it is 90 % black, so the dashboard just shows through. The focused row,
@@ -260,7 +277,7 @@ the menus. Checked in psc-sim; not yet verified on a console.
   rail's rows have the 14 px radius of every control. The Home's status row leaves the
   screen under the settings.
 - Settings, Display: what is in use now is the page's caption instead of a row; direct
-  scanout is listed only under Lumen's compositor and "Restart to apply" only when there is
+  scanout is listed only under LPSX's compositor and "Restart to apply" only when there is
   something to apply (they were dimmed rows).
 - Theme swatches are larger (72 x 44).
 - Home: the position in the list ("3 / 16" and its track) moves to the bottom left, on the
@@ -310,7 +327,7 @@ the menus. Checked in psc-sim; not yet verified on a console.
 
 ## [0.25.0] - 2026-11-27
 
-A new look, "Lumen 2: lit by the game" (lumen-design, `mockups/proposals/lumen-2`): the
+A new look, "LPSX 2: lit by the game" (lpsx-design, `mockups/proposals/lpsx-2`): the
 Home, the game menu, the settings and the pause dialog are redrawn, with one glyph set, more
 theme tokens, a third theme and the console's own interface sounds. Checked in psc-sim with
 the four looks and with the contents of a real stick; not yet verified on a console, and the
@@ -365,7 +382,7 @@ draw cost is not measured there.
 - The in-game pause dialog uses the same glass card, kicker and focus ring as every other
   menu (it had an opaque card and a filled blue selection).
 - Every screen takes its colours from the theme: the dashboard's tabs and focus rings, the
-  keyboard and the settings no longer keep their own whites, and Lumen's own look has one
+  keyboard and the settings no longer keep their own whites, and LPSX's own look has one
   value for secondary text and for danger (the settings and the menus differed).
 - `card_alpha` of a theme works again: 1 is an opaque card (Retro).
 - A settings row leaving the list fades out instead of being cut in half.
@@ -409,14 +426,14 @@ authenticates but does not hold a connection yet (the adapter resets under radio
 
 ### Added
 - Each system's tiles have the proportions of its game boxes: tall for NES, Mega Drive or
-  PSP, wide for Super Nintendo and Nintendo 64, square for PlayStation. Lumen knows the
+  PSP, wide for Super Nintendo and Nintendo 64, square for PlayStation. LPSX knows the
   box of some 80 systems by their id; `[media] cover = W:H` in a system's declaration sets
   it (docs/systems.md). The page of L1 / R1 follows what the row shows.
 - Theme **Retro** (`themes/retro`, Settings > Display > Theme): a 1990s console look with
   the grey of the original console's shell, square corners, the four colours of its logo
   and a plain engineering typeface (Barlow, OFL).
 - Themes: `radius` in `theme.ini` scales the corner rounding of every card, row, tile, pill
-  and shadow (1 = Lumen's, 0 = square corners). docs/themes.md.
+  and shadow (1 = LPSX's, 0 = square corners). docs/themes.md.
 - Modules (docs/modules.md, API 1): features the user switches on and off in the new
   **Settings > Modules** page, each with its name, state and a one-line description. A
   module's detail page has its switch, state, version and origin.
@@ -428,7 +445,7 @@ authenticates but does not hold a connection yet (the adapter resets under radio
   the game menu) and events (`MEV_STARTED`, `MEV_ONLINE` / `MEV_OFFLINE`, `MEV_LANGUAGE`,
   `MEV_LAUNCH`, `MEV_EXIT`).
 - Glyphs `wifi-0` to `wifi-3`, `bluetooth` and `ethernet` (`tools/make-glyphs.py`).
-- `/lumen/modules/state.ini`: which modules are on.
+- `/lpsx/modules/state.ini`: which modules are on.
 
 ### Changed
 - A native port's launch: the flickering arcs, the shake, the shockwave and the six
@@ -436,9 +453,9 @@ authenticates but does not hold a connection yet (the adapter resets under radio
   crawl). Light runs along the machine's edges, a glow settles behind it, it hops like any
   other launch, and the glow swells until its light takes the frame before the fade. 2.9 s
   instead of 3.4; `bolt.png` / `bolt2.png` are no longer loaded.
-- Sound > Audio output applies at once, with no restart: Lumen moves its sound to the
+- Sound > Audio output applies at once, with no restart: LPSX moves its sound to the
   chosen output while running. A Bluetooth headset chosen as the output is used from the
-  moment it connects (at power-on Bluetooth comes up after Lumen, so the choice was
+  moment it connects (at power-on Bluetooth comes up after LPSX, so the choice was
   silently dropped for the whole session) and the sound goes back to the TV when it leaves.
   Choosing a paired headset that is not connected connects it.
 - Wi-Fi uses the 2.4 GHz band only (`<home>/debug/wifi-5ghz` lifts it): a dual-band USB
@@ -458,13 +475,13 @@ authenticates but does not hold a connection yet (the adapter resets under radio
   started without it and its presence is checked. A scan now waits for results (up to 12 s)
   instead of a fixed 4 s, too short for a dual-band adapter's first scan.
 - A named audio output (a Bluetooth headset, a USB card) is played by a child process
-  (`lumen --audio-sink`) that owns the ALSA device and is fed through a pipe; the TV keeps
+  (`lpsx --audio-sink`) that owns the ALSA device and is fed through a pipe; the TV keeps
   playing until the output is ready. Opening a Bluetooth output through SDL gave no sound on
   the console and froze the dashboard; an output that hangs now costs a killed child and a
   toast. When the headset is switched off the sound goes back to the TV by itself.
 - DualSense in games: the controller did nothing in RetroArch, or had its face buttons
   swapped and a dead right stick. SDL switched it to "enhanced reports", which the console's
-  kernel cannot read (now off: `SDL_JOYSTICK_ENHANCED_REPORTS=0` in Lumen and `run.sh`), and
+  kernel cannot read (now off: `SDL_JOYSTICK_ENHANCED_REPORTS=0` in LPSX and `run.sh`), and
   the kernel has no DualSense driver, so the pad was numbered in the order of its HID report.
   `net.sh` loads psc-platform's `hid-dualsense` module (standard gamepad layout, Bluetooth
   and cable) at start and with Bluetooth; RetroArch's stock profile then fits as it is.
@@ -472,19 +489,19 @@ authenticates but does not hold a connection yet (the adapter resets under radio
   analog in the games that read them (they were digital pads: the sticks did nothing). On
   the other systems the left stick moves like the D-pad.
 - RetroArch's controller profiles no longer open its menu with the Home / PS button
-  (`package.sh` drops `input_menu_toggle_btn`): that button is Lumen's.
+  (`package.sh` drops `input_menu_toggle_btn`): that button is LPSX's.
 - The PS / Home button of a controller (DualShock 4, DualSense and any pad with a Home
   button) does what the console's OPEN button does: in a game it pauses and asks (continue,
   change disc, save and exit, exit), in a homebrew app it quits it; in the dashboard it
   closes whatever is open and goes back to the games.
 - Bluetooth audio never opened: bluez-alsa's ALSA plugin needs GLib from the Bluetooth
-  package, and neither Lumen nor RetroArch could find it (the plugin's RUNPATH does not
-  reach its libraries' own dependencies). Lumen loads those libraries before it opens the
+  package, and neither LPSX nor RetroArch could find it (the plugin's RUNPATH does not
+  reach its libraries' own dependencies). LPSX loads those libraries before it opens the
   output, and `run.sh` puts the package's `lib/` on `LD_LIBRARY_PATH` for RetroArch and
   native ports when the Bluetooth output is in use.
 - Bluetooth pairing no longer takes a fixed 35 s: `net.sh` stops waiting the moment the
   device is paired and connected, tries the connection twice, and logs BlueZ's reason when
-  it fails. Lumen tells "connected" from "paired, but it did not connect".
+  it fails. LPSX tells "connected" from "paired, but it did not connect".
 - Add device: the row shows "Pairing…" with moving dots from the press on; a press no longer
   waits for the running search to end (the search is given up); devices found stay listed
   45 s after BlueZ drops them, so the list does not empty between searches or during a
@@ -520,7 +537,7 @@ authenticates but does not hold a connection yet (the adapter resets under radio
   RAM. Without the file nothing listens.
 - `<home>/debug/bt-wake` (experiment): before the suspend, `power.sh` allows the USB
   Bluetooth adapter and the hubs and host controller above it to wake the console, and logs it.
-- `net: bt devices: N listed, N paired, N connected` in `lumen.log` whenever BlueZ's list
+- `net: bt devices: N listed, N paired, N connected` in `lpsx.log` whenever BlueZ's list
   changes; `<home>/debug/bt-trace` adds to `net.log` `bluetoothctl`'s raw answer, the Bluetooth
   firmware path and the kernel's `RTL:` lines, what each search found, and the steps of the
   cable's bring-up.
@@ -538,15 +555,15 @@ through a Realtek RTL8821C receiver. Not yet on the console: a real update, Blue
 ### Added
 - System update over Wi-Fi or cable (Settings > System > System update), the way lpsx.dev
   updates a stick: the latest release from `lpsx.dev/services/releases` (GitHub as a
-  fallback), its manifest checked against `SHA256SUMS` and compared with `lumen/MANIFEST`;
+  fallback), its manifest checked against `SHA256SUMS` and compared with `lpsx/MANIFEST`;
   only the files that changed are downloaded, as byte ranges of the release zip, and each
-  one is checked (size + SHA-256) into `lumen/.update/`. "Restart and update" exits 13 and
+  one is checked (size + SHA-256) into `lpsx/.update/`. "Restart and update" exits 13 and
   `boot.sh` runs `update.sh` from RAM: files moved into place, what the release dropped
   removed (only while unchanged), `MANIFEST` last, `.update/` deleted, console restarted.
   An install cut by a power cut finishes at the next power-on; an unfinished download is
   removed. `settings.ini`, `state.txt`, `profiles/`, `logs/`, `backup/` and the games are
-  never touched; an edited `lumen.conf` / `retroarch.cfg` gets the new copy as `.new`; a
-  replaced boot payload is backed up once to `lumen/backup/`, as the web does. Checking and
+  never touched; an edited `lpsx.conf` / `retroarch.cfg` gets the new copy as `.new`; a
+  replaced boot payload is backed up once to `lpsx/backup/`, as the web does. Checking and
   downloading need a connection (the rows say so without one).
 - A daily check while online (`update_auto`, on by default; `update_last`), with a toast
   when a new version is out. It never installs anything by itself.
@@ -562,7 +579,7 @@ through a Realtek RTL8821C receiver. Not yet on the console: a real update, Blue
   controller is connected, wired or not. For consoles whose two front ports are all they
   have. Only game controllers are paired that way, one per card; one that does not pair is
   left alone for a minute. The receiver is found by its USB class even with Bluetooth off.
-  `LUMEN_PADWAIT=0` turns the card off (psc-sim).
+  `LPSX_PADWAIT=0` turns the card off (psc-sim).
 - Bluetooth > Add a device: the search shows what is nearby with its kind (controller,
   keyboard, mouse, audio...); Devices lists the paired ones.
 - More USB adapters, with psc-platform 2.6.0: Realtek Bluetooth chips RTL8723D, RTL8821C,
@@ -593,7 +610,7 @@ through a Realtek RTL8821C receiver. Not yet on the console: a real update, Blue
   focused row; it no longer runs over the label.
 - Wi-Fi and Bluetooth only offer networks and devices once switched on with an adapter that
   answers.
-- User-visible text says LPSX instead of Lumen, in the six languages and the default
+- User-visible text says LPSX instead of LPSX, in the six languages and the default
   theme's name.
 
 ## [0.22.0] - 2026-11-19
@@ -635,7 +652,7 @@ the dashboard on psc-sim, with the same look. Not yet measured on the console.
 ### Changed
 - CRT filter, much lighter for the console's GPU, same look. Games: the presets no longer
   set `scale_type`, so RetroArch draws the pass straight to the screen instead of into an
-  extra viewport-sized FBO that a second pass then copies out; `crt-lumen.glsl` takes 1
+  extra viewport-sized FBO that a second pass then copies out; `crt-lpsx.glsl` takes 1
   bilinear fetch per pixel instead of 5, works out its constants (line count, gain,
   mask levels, corner radius) per vertex and hands them over as flat varyings, draws the
   gaussian beam without exp or division and keeps its colour maths in mediump.
@@ -646,7 +663,7 @@ the dashboard on psc-sim, with the same look. Not yet measured on the console.
 
 ### Added
 - `crt_shader=quality` in `settings.ini`: the games' CRT filter with the previous maths
-  (`crt-lumen-{soft,strong}-quality.glslp`, `crt-lumen-quality.glsl`); the launch request's
+  (`crt-lpsx-{soft,strong}-quality.glslp`, `crt-lpsx-quality.glsl`); the launch request's
   `crt=` takes `soft-quality` / `strong-quality`.
 - `crt_pass=mesh` in `settings.ini`: the dashboard's CRT pass drawn as a curved mesh
   (curvature, vignette and edge per vertex), to try on the console; the default stays the
@@ -659,7 +676,7 @@ the dashboard on psc-sim, with the same look. Not yet measured on the console.
 
 Connections: Wi-Fi, Bluetooth controllers and a USB network cable, from RAM, and the
 console's kernel: which one runs, and putting Sony's back so all of it works. Verified on
-the console: SDL3 runs Lumen; the kernel restore (Project Eris v47 to Sony's) with its full
+the console: SDL3 runs LPSX; the kernel restore (Project Eris v47 to Sony's) with its full
 backup first; on Sony's kernel the network modules load. Not yet tried with real Wi-Fi /
 Bluetooth / Ethernet adapters.
 
@@ -672,20 +689,20 @@ Bluetooth / Ethernet adapters.
   2019, other). On one that is not Sony's, it can put Sony's back from the console's own
   recovery partition: a full read-only firmware backup first (also on its own, Square),
   the current kernel copied to the stick, the write checked and undone at once if it does
-  not match, and a way back to the previous kernel. The only place Lumen writes the
+  not match, and a way back to the previous kernel. The only place LPSX writes the
   internal memory; while it is being proven on more consoles it needs the file
-  `lumen/kernel-write-ok` on the stick. Recovery guide: https://lpsx.dev/recovery
+  `lpsx/kernel-write-ok` on the stick. Recovery guide: https://lpsx.dev/recovery
 - The on-screen keyboard has a symbols layer (Shift: A, a, #+=) and longer texts.
 
 ### Changed
-- SDL3 3.4.20 with sdl2-compat runs Lumen on the PSC compositor (psc-platform 2.5.0): the
-  same SDL2 calls, newer controller support. If Lumen shows no picture with it, the next
+- SDL3 3.4.20 with sdl2-compat runs LPSX on the PSC compositor (psc-platform 2.5.0): the
+  same SDL2 calls, newer controller support. If LPSX shows no picture with it, the next
   start uses SDL 2.0.4 again by itself; `sdl=stock` in settings.ini turns it off.
 - POWER waits while the kernel is being written.
 
 ### Platform
 - psc-platform 2.5.0: `psc-sdl3`, `psc-net`, `psc-bt` and `psc-netmod-stock` ship in
-  `lumen/compositor/`.
+  `lpsx/compositor/`.
 
 ## [0.19.0] - 2026-11-16
 
@@ -737,7 +754,7 @@ ways, stop, the drive vanishing mid-copy, not enough space, the FAT32 4 GB limit
 the offer, Settings) and the library check (a library broken on purpose, LibCrypt images,
 a case-sensitive disk). Not verified on the console: detecting and mounting a real second
 drive, remounting it writable, power drop-outs on the front ports, a real native port
-started from Lumen, and the cost of the native-port launch on the console's GPU.
+started from LPSX, and the cost of the native-port launch on the console's GPU.
 
 ### Added
 - Native ports of a system's games. A game recompiled to run on the console itself (no
@@ -745,32 +762,32 @@ started from Lumen, and the cost of the native-port launch on the console's GPU.
   PlayStation; `[library] ports` in the declaration), in the layout of a homebrew app
   (`app.ini`, the program, `cover.png`), and is listed among that system's games like any
   other, not under Homebrew. Its tile carries a "Native port" chip, and its launch is its
-  own (lumen-design guidelines/06, "Launch: a native port"): the PlayStation takes the disc
+  own (lpsx-design guidelines/06, "Launch: a native port"): the PlayStation takes the disc
   as always, then charges up: energy runs along its edges, an aura builds, arcs flicker,
   it shakes, rises on a shockwave and the energy floods the frame (3.4 s). A system
   without an energized machine shows the cover as a card that switches itself on. It
   starts as a program (`kind=app`); graphics levels, the CRT filter and attract-mode demos
   do not apply to it.
-- Record mode, for videos made in a simulator: `LUMEN_RECORD=<file or fifo>` makes time
-  advance exactly `1/LUMEN_RECORD_FPS` (default 60) per presented frame and appends every
+- Record mode, for videos made in a simulator: `LPSX_RECORD=<file or fifo>` makes time
+  advance exactly `1/LPSX_RECORD_FPS` (default 60) per presented frame and appends every
   frame as raw RGBA; scripted inputs and screenshots follow that clock;
-  `LUMEN_RECORD_SECONDS` ends the run. Normal runs are not affected.
-- USB transfer: copy files between the Lumen stick and a second USB drive with the pad
-  (`docs/usb-transfer.md`; lumen-design `usb-transfer*.html`). Plugging a second drive in
+  `LPSX_RECORD_SECONDS` ends the run. Normal runs are not affected.
+- USB transfer: copy files between the LPSX stick and a second USB drive with the pad
+  (`docs/usb-transfer.md`; lpsx-design `usb-transfer*.html`). Plugging a second drive in
   shows a pill on the Home for 8 s (Square opens the transfer; nothing opens by itself),
   and Settings, Library has "Transfer files". One card with two panes, one per drive:
   Left / Right change pane, Cross opens a folder or marks a file, Square marks, Start
   copies what is marked to the other drive, Triangle opens the options. The
-  destination is the folder open in the other pane or, on the Lumen stick, the games
+  destination is the folder open in the other pane or, on the LPSX stick, the games
   folder of any system declared in `systems/`. Both directions.
 - The copy runs on its own thread with a progress card (bytes, file count, time left) and
   can be stopped. Free space is checked first; files already on the destination with the
   same size are skipped, so a copy cut short can be repeated. Each file is written as
-  `<name>.lumen-part`, flushed and renamed; the second drive is mounted read-only and is
+  `<name>.lpsx-part`, flushed and renamed; the second drive is mounted read-only and is
   writable only while it is the destination. A drive that disappears mid-copy ends the
-  copy with a message and the unfinished file is removed. After a copy to the Lumen stick
+  copy with a message and the unfinished file is removed. After a copy to the LPSX stick
   the library is rescanned.
-- Library check: Settings, Library, "Check library" (`docs/library-check.md`; lumen-design
+- Library check: Settings, Library, "Check library" (`docs/library-check.md`; lpsx-design
   `library-audit.html`). It reads every system declared in `systems/` and lists, game by
   game, what keeps a game from being listed or from starting: a folder without `Game.ini`,
   a `Game.ini` without `Discs=` or naming a disc that is not there, a `.cue` or `.m3u`
@@ -783,25 +800,25 @@ started from Lumen, and the cost of the native-port launch on the console's GPU.
   native ports folders are checked too, with the rules of homebrew apps. Each problem
   shows the file and the folder. Read-only; the scan runs on its own thread.
 - USB transfer, Triangle: options. "Eject USB", and "Delete N items" for what is marked on
-  either drive, after a confirmation (Cancel focused). Lumen's own folder cannot be deleted.
-- `LUMEN_USB2=<folder>` makes a folder play the second drive (psc-sim) and
-  `LUMEN_USB2_KBPS=<n>` slows the copy down, to test the flow without hardware.
+  either drive, after a confirmation (Cancel focused). LPSX's own folder cannot be deleted.
+- `LPSX_USB2=<folder>` makes a folder play the second drive (psc-sim) and
+  `LPSX_USB2_KBPS=<n>` slows the copy down, to test the flow without hardware.
 
 ## [0.17.0] - 2026-11-15
 
 Interface sounds. Checked in psc-sim (the sim has no audio output: the sounds were reviewed
-from `LUMEN_SFX_DUMP`) and on the console.
+from `LPSX_SFX_DUMP`) and on the console.
 
 ### Added
 - Interface sounds on the dashboard, Settings, the game menu and the keyboard
-  (lumen-design guidelines/06 "Sound"): a tick per move, a soft wooden tap for a system
+  (lpsx-design guidelines/06 "Sound"): a tick per move, a soft wooden tap for a system
   (higher for the next, lower for the previous), two quick taps for a page, short notes for
   open / back / confirm / play. Synthesised at start like the launch clicks, no sound
   files; up to four at once. Nothing sounds when nothing moved, during the screensaver or
   during the launch.
 - Settings, Sound, "Interface sounds" (on by default, setting `ui_sounds`); the Volume of
   that page scales them. The launch click plays either way.
-- `LUMEN_SFX_DUMP=<dir>` writes every effect as a WAV, to review them or put them on a video.
+- `LPSX_SFX_DUMP=<dir>` writes every effect as a WAV, to review them or put them on a video.
 
 ## [0.16.0] - 2026-11-15
 
@@ -825,7 +842,7 @@ Flat launch animations. Checked in psc-sim only; not yet verified on the console
 
 ### Changed
 - The launch animations are flat illustrations instead of 3D models (`launch = flat`, the
-  design of lumen-design's "Launch: flat"). A field of the game's colour wipes over the
+  design of lpsx-design's "Launch: flat"). A field of the game's colour wipes over the
   dashboard, the system's machine drops in and floats, and its medium goes into it: the
   disc under the PlayStation's lid (no jewel case any more), the cartridge into the slot
   of the Nintendo 64, Super Nintendo and Mega Drive, through the front door of the NES,
@@ -856,28 +873,28 @@ Flat launch animations. Checked in psc-sim only; not yet verified on the console
 The POWER button works: it suspends the console and brings the session back.
 
 ### Fixed
-- POWER suspends the console (red LED) and POWER again resumes the Lumen session; it was
+- POWER suspends the console (red LED) and POWER again resumes the LPSX session; it was
   ignored since 0.3.0 because the session did not come back. Cause: Sony's power manager
   unmounts the USB stick before it suspends, and at the resume the kernel disconnects the
-  stick and finds it again a few seconds later, while Lumen's session scripts and its
+  stick and finds it again a few seconds later, while LPSX's session scripts and its
   button daemon ran from the stick and kept logs open on it.
-  Now `boot.sh`, `run.sh`, `power.sh` and `lumen-buttons` run from copies in RAM
-  (`/tmp/lumen-run`) and log there (`logsync.sh` appends the logs to the stick);
+  Now `boot.sh`, `run.sh`, `power.sh` and `lpsx-buttons` run from copies in RAM
+  (`/tmp/lpsx-run`) and log there (`logsync.sh` appends the logs to the stick);
   `power.sh suspend` closes the game (saved) and the frontend, writes the logs out and
   unmounts the stick; `power.sh resume` waits up to 20 s for the stick (sda1 / sdb1, label
   SONY*), mounts it and only then starts the compositor and the frontend. If the stick
   does not come back the console restarts instead of staying on a black screen.
   Verified on the console with a FAT32 stick (three suspend / resume cycles); not tested
-  with an exFAT stick. An empty file `lumen/debug/no-power-suspend` on the stick turns it
+  with an exFAT stick. An empty file `lpsx/debug/no-power-suspend` on the stick turns it
   off (POWER ignored, everything runs from the stick as before).
-  `lumen/logs/suspend.log` records every suspend and resume step.
-- The power LED no longer stays orange during a Lumen session: Sony's start-up leaves the
+  `lpsx/logs/suspend.log` records every suspend and resume step.
+- The power LED no longer stays orange during a LPSX session: Sony's start-up leaves the
   red LED on next to the green one and nothing turned it off; `boot.sh` now does.
 
 ## [0.14.0] - 2026-11-15
 
 Menus that speak the dashboard's language, and a generic launch animation for systems
-whose hardware Lumen does not know. Checked in psc-sim and built with the console
+whose hardware LPSX does not know. Checked in psc-sim and built with the console
 toolchain; not yet verified on the console.
 
 ### Added
@@ -890,7 +907,7 @@ toolchain; not yet verified on the console.
 
 ### Changed
 - Menus redesigned to follow the dashboard's language (design source:
-  [lumen-design](https://github.com/vcalderondev/lumen-design)): every menu is a glass card
+  [lpsx-design](https://github.com/vcalderondev/lpsx-design)): every menu is a glass card
   over the dimmed game art, the focus is the same white ring as on the tiles, and no
   selection is a filled bar of colour any more.
   - Settings: no longer an opaque full-screen list. The status row stays, the sections are
@@ -937,7 +954,7 @@ Games start again and no longer stall on a slow stick. psc-platform 2.4.1.
 
 ### Fixed
 - Every game closed a few seconds after starting (`retroarch exit=139`) since 0.12.0:
-  RetroArch crashed on the `GET_STATUS` question of `lumen-buttons`' watchdog. Fixed in
+  RetroArch crashed on the `GET_STATUS` question of `lpsx-buttons`' watchdog. Fixed in
   psc-platform 2.4.1 (`platform.lock`), verified on the console.
 - Games on a disc image no longer stop for ~300 ms every couple of seconds on a slow USB
   stick. `run.sh` sets the kernel read-ahead of the stick to 2 MB (default: 128 KB), so
@@ -950,9 +967,9 @@ Games start again and no longer stall on a slow stick. psc-platform 2.4.1.
 Packaging only: the console runs exactly what 0.12.0 runs.
 
 ### Added
-- Release manifest: `lumen/MANIFEST` in the zip, and `lumen-psx-v0.12.1.manifest` next to
+- Release manifest: `lpsx/MANIFEST` in the zip, and `lpsx-v0.12.1.manifest` next to
   it (covered by `SHA256SUMS`), list every folder and file of the package with its
-  SHA-256 and size. The web installer (lumen-web `/install`) compares it with the copy
+  SHA-256 and size. The web installer (lpsx-web `/install`) compares it with the copy
   left on the stick by the previous install, downloads only the changed files as byte
   ranges of the zip, deletes the files a release dropped and repairs damaged ones.
 
@@ -964,13 +981,13 @@ psc-platform 2.4.0. Verified on the console (1080p, Weston 16) on top of 0.9.1; 
 
 ### Added
 - Boot: no more long black screen between Sony's animation and the dashboard. The boot
-  splash (the logo with dark letters, the first frame of Lumen's own splash) now carries
+  splash (the logo with dark letters, the first frame of LPSX's own splash) now carries
   "Loading" at the bottom right with three dots that light up in turn, in the language
   set in Settings (`boot.loading` in every `.lang`; `assets/boot/loading-<lang>[-1080].png`
   for the boot payload, made by `tools/make-boot-text.py`). `boot.sh` keeps the payload's
   splash up until the compositor is swapped (the package is unpacked before, not after,
   stopping Sony's Weston), starts it again on the new compositor and closes it when
-  Lumen's splash is on screen; Lumen's splash shows the same text and keeps the dots
+  LPSX's splash is on screen; LPSX's splash shows the same text and keeps the dots
   moving during the library scan. Needs the boot payload of psc-platform that ships
   `splash.sh`; with an older payload the screen stays black as before.
 - `tools/sim-boot.sh`: the whole boot sequence on the desktop simulator, filmed, with the
@@ -1015,7 +1032,7 @@ games that hang. psc-platform 2.3.1.
   colour / depth buffer copies to RDRAM, LOD emulation or hybrid filter, and dupes frames;
   Original is the console's own 320x240 (verified on the console: Super Mario 64 plays
   well, and cleaner than before), Enhanced is 640x480. Core option keys may contain `-`.
-- Game watchdog (`lumen-buttons`): a RetroArch whose main loop stopped is closed and the
+- Game watchdog (`lpsx-buttons`): a RetroArch whose main loop stopped is closed and the
   dashboard comes back, instead of a console that looks frozen (a hung core answers
   neither RESET, OPEN nor Start+Select). The daemon asks RetroArch `GET_STATUS` every 2 s
   over its command interface: 20 s without an answer (60 s for a game that never answered:
@@ -1044,7 +1061,7 @@ Lighter launch animations. Measured in the simulator; not yet timed on a console
   0.05 - 0.10 mm; 134,000 -> 104,000 triangles, 402,000 -> 86,000 vertices, 12.6 -> 2.3 MB
   to read from the USB stick at start-up).
 - The launch runs on real time down to 10 fps (it ran slow under 20 fps).
-- `logs/lumen.log` gets one line per launch with how it ran (`launch: N frames in X s
+- `logs/lpsx.log` gets one line per launch with how it ran (`launch: N frames in X s
   (fps), worst frame`).
 
 ### Fixed
@@ -1064,7 +1081,7 @@ The real hardware in every launch: 3D models of each console, cartridge and case
 ### Added
 - Launch animations for every system, with the real hardware modelled in 3D (Blender, by
   script, from published measurements, design-patent drawings and photos measured to scale;
-  `tools/models/`, no logos or lettering). Lumen loads them from `assets/models/*.lmdl`
+  `tools/models/`, no logos or lettering). LPSX loads them from `assets/models/*.lmdl`
   (`src/meshes.inc`) with plastic shading; a missing model falls back to a procedural one.
   - Consoles: Nintendo 64, Super Famicom / PAL Super Nintendo, Mega Drive (model 1), NES,
     PC Engine, Game Boy and Game Boy Advance, each with its moving parts (dust flaps, the
@@ -1097,7 +1114,7 @@ Hardware-rendered cores and a CRT look, for the dashboard and the games.
   `settings.ini`): scanlines, aperture grille, slight curvature, halation and vignette.
   The dashboard draws through one extra GLES 3 pass (`src/crt.c`, MSAA kept, applied
   live, also on the splash, the launch animation and the in-game dialog); games get the
-  same look from `lumen/shaders/crt-lumen-*.glslp`, which `run.sh` hands to RetroArch
+  same look from `lpsx/shaders/crt-lpsx-*.glslp`, which `run.sh` hands to RetroArch
   (`video_shader_enable` in the extra config, `--set-shader`) for software and GLES 3 cores.
   Launch request: new `crt=` line.
 
@@ -1118,14 +1135,14 @@ Hardware-rendered cores and a CRT look, for the dashboard and the games.
   are per profile (`profiles/<id>/collections.tsv`) and a folder disappears with its last
   game. Cross still plays; the help bar shows Start = Options.
 - Save and exit: OPEN in a game adds "Save and exit" to the pause dialog. The state goes to
-  RetroArch's slot 9 (`LUMEN_RESUME_SLOT` in `lumen.conf`), `run.sh` checks it was written
+  RetroArch's slot 9 (`LPSX_RESUME_SLOT` in `lpsx.conf`), `run.sh` checks it was written
   and records the game in `profiles/<id>/resume.tsv`; the next Play on it asks "Continue
   where you left off?" (Continue loads the state with `--entryslot`; Start over forgets it).
 - Homebrew apps: `systems/apps.ini` (layout `apps`, `/media/games/apps/<name>/app.ini`)
   lists native programs; `run.sh` runs them from their folder, RESET or OPEN quit them
   (docs/systems.md).
-- Themes: `lumen/themes/<id>/theme.ini` colours plus optional fonts, glyphs, menu music
-  and system logos, chosen in Settings → Display → Theme and applied by restarting Lumen
+- Themes: `lpsx/themes/<id>/theme.ini` colours plus optional fonts, glyphs, menu music
+  and system logos, chosen in Settings → Display → Theme and applied by restarting LPSX
   (docs/themes.md, example `dist/themes/sunset`).
 - Power LED: green breathes while the dashboard is on screen, solid in a game
   (`led=solid` in `settings.ini` keeps it solid; an on/off-only LED gets a slow beat).
@@ -1138,18 +1155,18 @@ Hardware-rendered cores and a CRT look, for the dashboard and the games.
 
 ## [0.6.0] - 2026-11-14
 
-The Lumen PSX brand on the console, and a boot that no longer cuts Sony's animation.
+The LPSX brand on the console, and a boot that no longer cuts Sony's animation.
 
 ### Added
-- The Lumen PSX logo (frontal LPSX, one colour per letter) at the top centre of the dashboard,
+- The LPSX logo (frontal LPSX, one colour per letter) at the top centre of the dashboard,
   entering letter by letter each time the dashboard appears; 720p and 1080p renders in
   `assets/brand/` (`tools/make-brand.py`), installed by the zip and `tools/install.sh`.
 - Startup splash: the LPSX logo fades in with dark letters and fills them with colour, voxel
-  row by voxel row from L to X, as Lumen loads; then it dissolves into the dashboard. The boot
+  row by voxel row from L to X, as LPSX loads; then it dissolves into the dashboard. The boot
   screen before it (`assets/splash.png`) stays black, so the logo shows only once.
 
 ### Fixed
-- Sony's boot animation plays to the end before Lumen starts (psc-platform 2.2.1 boot
+- Sony's boot animation plays to the end before LPSX starts (psc-platform 2.2.1 boot
   payload), instead of being cut mid-way.
 
 Verified on the console: dashboard logo, splash and boot animation.
@@ -1159,14 +1176,14 @@ Verified on the console: dashboard logo, splash and boot animation.
 No Project Eris at all: the release zip is ready to use on any PlayStation Classic.
 
 ### Added
-- Lumen's own boot payload in the zip (`d8781dae-…/{diag,LDIAG.BIN}`, psc-platform 2.2.0
+- LPSX's own boot payload in the zip (`d8781dae-…/{diag,LDIAG.BIN}`, psc-platform 2.2.0
   `boot/`, signed in the release from a private input). Sony's USB hook runs it from the
   stick, and nothing is written to the console.
   - On a never-modded console it loads overlayfs and xpad as modules from RAM.
-  - An empty `lumen/disable-boot` gives the original menu back.
+  - An empty `lpsx/disable-boot` gives the original menu back.
   - Verified on the console: exFAT and FAT32 sticks, the hand-back to Sony's menu, a stick
     set up from scratch from a release zip, and a built-in game through RetroArch 1.22.
-- The zip also has `lumen/logs/`, an empty `games/<system>/` per system, and new install
+- The zip also has `lpsx/logs/`, an empty `games/<system>/` per system, and new install
   instructions (FAT32 stick named SONY, unzip, plug in).
 
 ### Changed
@@ -1194,7 +1211,7 @@ No Project Eris at all: the release zip is ready to use on any PlayStation Class
 
 ## [0.3.0] - 2026-11-14
 
-Project Eris' emulator stack is gone: games run on Lumen's own RetroArch 1.22 and an
+Project Eris' emulator stack is gone: games run on LPSX's own RetroArch 1.22 and an
 upstream PCSX-ReARMed, on a PSC compositor built from source.
 
 ### Added
@@ -1215,13 +1232,13 @@ upstream PCSX-ReARMed, on a PSC compositor built from source.
   game and opens a dialog: continue, quit, or, in multi-disc games, pick the disc.
 - Multi-disc games: the discs of a game folder (Game.ini `Discs=`, else every .cue) are
   given to RetroArch as one playlist, so discs can be swapped in game.
-- Crash reporter for RetroArch (`lumen/debug/psc-crash.so`): a crash leaves
+- Crash reporter for RetroArch (`lpsx/debug/psc-crash.so`): a crash leaves
   `logs/crash.log`.
-- Release workflow: builds Lumen, takes the pinned psc-platform release
+- Release workflow: builds LPSX, takes the pinned psc-platform release
   (`platform.lock`) and publishes the USB package with this changelog.
 
 ### Known issues
-- POWER does nothing during a Lumen session: Sony's suspend to RAM goes to sleep but the
+- POWER does nothing during a LPSX session: Sony's suspend to RAM goes to sleep but the
   session does not come back yet. Turn the console off by unplugging it (saves and
   states are written when a game exits). Being worked on.
 
@@ -1231,5 +1248,5 @@ upstream PCSX-ReARMed, on a PSC compositor built from source.
 - The compositor selector (the newest working compositor is used).
 
 ### Changed
-- Boot screen: plain black until the Lumen PSX mark is designed.
+- Boot screen: plain black until the LPSX mark is designed.
 - License: GPL-3.0-or-later.

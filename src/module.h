@@ -2,26 +2,26 @@
  * points they contribute to (docs/modules.md, API version 1).
  *
  * A module never draws: it registers contributions (a status bar item, a game menu entry)
- * and Lumen draws them with its UI kit. Every text a module shows is a translation key
- * "mod.<id>.*" (all languages Lumen ships, English first). Everything here runs on the
+ * and LPSX draws them with its UI kit. Every text a module shows is a translation key
+ * "mod.<id>.*" (all languages LPSX ships, English first). Everything here runs on the
  * render thread. */
-#ifndef LUMEN_MODULE_H
-#define LUMEN_MODULE_H
+#ifndef LPSX_MODULE_H
+#define LPSX_MODULE_H
 #include <stddef.h>
 
-#define LUMEN_MODULE_API 1
+#define LPSX_MODULE_API 1
 
-/* lumen_module_t.flags */
+/* lpsx_module_t.flags */
 #define MOD_F_DEFAULT_ON 0x1u   /* on until the user switches it off            */
 #define MOD_F_RESTART    0x2u   /* the switch takes effect at the next start    */
 #define MOD_F_REQUIRED   0x4u   /* cannot be switched off                       */
 
-/* events (lumen_module_t.event) */
+/* events (lpsx_module_t.event) */
 enum { MEV_STARTED, MEV_ONLINE, MEV_OFFLINE, MEV_LANGUAGE, MEV_LAUNCH, MEV_EXIT };
 
 typedef struct {
    const char *id;                       /* a-z0-9-, 2..24 characters                    */
-   int         api;                      /* LUMEN_MODULE_API                             */
+   int         api;                      /* LPSX_MODULE_API                             */
    unsigned    flags;                    /* MOD_F_*                                      */
    const char *requires;                 /* space-separated module ids, or NULL          */
    const char *version;                  /* "1.0"                                        */
@@ -30,7 +30,7 @@ typedef struct {
    void (*stop)(void);
    void (*poll)(double t);               /* every frame while running                    */
    void (*event)(int ev, const void *arg);
-} lumen_module_t;
+} lpsx_module_t;
 
 /* state of a module (module_state) */
 enum { MOD_OFF, MOD_ON, MOD_UNAVAILABLE, MOD_BLOCKED, MOD_RESTART };
@@ -40,7 +40,7 @@ void        modules_init(const char *home);    /* after settings, i18n and net_i
 void        modules_poll(double t);            /* every frame */
 void        modules_emit(int ev, const void *arg);   /* to every running module */
 int         modules_count(void);
-const lumen_module_t *module_at(int i);        /* in display order */
+const lpsx_module_t *module_at(int i);        /* in display order */
 int         module_index(const char *id);      /* -1 unknown */
 int         module_state(int i);               /* MOD_* */
 int         module_switch(int i);              /* the user's switch: 0/1 */

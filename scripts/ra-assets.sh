@@ -1,18 +1,18 @@
 #!/bin/sh
-# Lumen's look for RetroArch's menu: lay out the folder that retroarch.cfg names as
-# assets_directory (/media/lumen/retroarch/assets on the console). RetroArch's Ozone menu
-# driver, with its "Lumen PSX" colour theme (psc-platform retroarch/patches/0005), reads:
+# LPSX's look for RetroArch's menu: lay out the folder that retroarch.cfg names as
+# assets_directory (/media/lpsx/retroarch/assets on the console). RetroArch's Ozone menu
+# driver, with its "LPSX" colour theme (psc-platform retroarch/patches/0005), reads:
 #
 #   ozone/regular.ttf, ozone/bold.ttf   Outfit Regular and SemiBold (assets/fonts): the
 #                                       menu and RetroArch's notifications
 #   ozone/png/cursor_border.png         the focus ring    (tools/make-ra-theme.py, committed
-#   ozone/png/lumen/*.png               cursor, switch,    in assets/retroarch/)
+#   ozone/png/lpsx/*.png               cursor, switch,    in assets/retroarch/)
 #                                       accent dot
 #   xmb/monochrome/png/input_*.png      the PlayStation button glyphs (assets/glyphs): the
 #                                       hints at the foot of the menu and the button rows of
 #                                       the controls pages; Ozone looks for them there
 #
-# No other icon is shipped: Lumen's rows carry no decorative icons (lumen-design
+# No other icon is shipped: LPSX's rows carry no decorative icons (lpsx-design
 # guidelines/04), and retroarch.cfg sets menu_ignore_missing_assets so Ozone draws the
 # rest as text.
 #

@@ -18,7 +18,7 @@ index in document order (the symbols), `drop` removes some.
 ## From a 3D model (pad: the DualSense)
 
 No free vector of the DualSense has the detail of the others, so its lines are drawn from a
-3D model (glTF, not in the repository; its source is recorded in lumen-design,
+3D model (glTF, not in the repository; its source is recorded in lpsx-design,
 `guidelines/credits.md`):
 
 ```sh

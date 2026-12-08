@@ -4,8 +4,8 @@
  * callback) and decoded in the callback: .ogg with stb_vorbis, .wav with SDL_LoadWAV
  * (converted once at load). Tracks loop. Every call is main-thread only and cheap.
  * If the audio device cannot be opened, everything is a logged no-op. */
-#ifndef LUMEN_MUSIC_H
-#define LUMEN_MUSIC_H
+#ifndef LPSX_MUSIC_H
+#define LPSX_MUSIC_H
 
 int  music_init(void);                          /* 0 ok, -1 no audio (no-ops from then on) */
 void music_play(const char *path, float fade_s);/* crossfade to path ("" or NULL = fade to silence);
@@ -25,7 +25,7 @@ void music_sfx(int id);
 void music_sfx_level(float v);                  /* 0..1; the Sound page: switch x volume */
 int  music_reopen(const char *alsa_dev, const char *alsa_conf);   /* move the sound to another ALSA output, live ("" = the default); returns at once */
 int  music_bt_libs(void);                      /* the Bluetooth audio plugin's libraries, loaded once: 1 ok */
-int  music_sink_main(const char *name, const char *conf, int rate);   /* "lumen --audio-sink": plays stdin on an ALSA device */
+int  music_sink_main(const char *name, const char *conf, int rate);   /* "lpsx --audio-sink": plays stdin on an ALSA device */
 int  music_output_state(void);                 /* the named output: 0 none, 1 opening, 2 playing, -1 failed / gone */
 void music_shutdown(void);                      /* stop, close the device, join the loader (before exit) */
 

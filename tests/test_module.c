@@ -13,7 +13,7 @@
 #include <unistd.h>
 #include "../src/module.h"
 
-/* ---- what module.c needs from the rest of Lumen ---- */
+/* ---- what module.c needs from the rest of LPSX ---- */
 void logf_(const char *fmt, ...) { (void)fmt; }
 static double s_now;
 double now_s(void) { return s_now; }
@@ -31,11 +31,11 @@ static void p0(double t) { (void)t; polls[0]++; }
 static void e0(int ev, const void *a) { (void)a; events[0]++; last_ev = ev; }
 static const char *a0(void) { return wifi_why; }
 
-const lumen_module_t mod_wifi = { .id = "wifi", .api = LUMEN_MODULE_API, .flags = MOD_F_DEFAULT_ON, .version = "1.0",
+const lpsx_module_t mod_wifi = { .id = "wifi", .api = LPSX_MODULE_API, .flags = MOD_F_DEFAULT_ON, .version = "1.0",
                                   .available = a0, .start = s0, .stop = x0, .poll = p0, .event = e0 };
-const lumen_module_t mod_ethernet = { .id = "ethernet", .api = LUMEN_MODULE_API, .version = "1.0",   /* default off */
+const lpsx_module_t mod_ethernet = { .id = "ethernet", .api = LPSX_MODULE_API, .version = "1.0",   /* default off */
                                       .start = s1, .stop = x1 };
-const lumen_module_t mod_bluetooth = { .id = "bluetooth", .api = LUMEN_MODULE_API, .flags = MOD_F_DEFAULT_ON,
+const lpsx_module_t mod_bluetooth = { .id = "bluetooth", .api = LPSX_MODULE_API, .flags = MOD_F_DEFAULT_ON,
                                        .requires = "wifi", .version = "1.0", .start = s2, .stop = x2 };
 
 static int fails;
@@ -61,7 +61,7 @@ int main(void)
    char st[512];
    int wi, ei, bi, h[MOD_MENU_MAX], n;
 
-   snprintf(s_home, sizeof(s_home), "/tmp/lumen-module-test-%d", (int)getpid());
+   snprintf(s_home, sizeof(s_home), "/tmp/lpsx-module-test-%d", (int)getpid());
    mkdir(s_home, 0755);
 
    /* defaults: wifi and bluetooth on, ethernet off; bluetooth starts after wifi */

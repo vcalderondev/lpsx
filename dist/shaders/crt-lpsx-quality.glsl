@@ -1,12 +1,12 @@
-/* Lumen CRT, quality maths (RetroArch GLSL, gl driver: GLSL ES 3.00 on GLES 3, 1.00 on GLES 2).
- * The heavier version of crt-lumen.glsl, kept for crt_shader=quality (about 5x its cost).
- * The look of Lumen's dashboard filter (src/crt.c) on the game image: gaussian
+/* LPSX CRT, quality maths (RetroArch GLSL, gl driver: GLSL ES 3.00 on GLES 3, 1.00 on GLES 2).
+ * The heavier version of crt-lpsx.glsl, kept for crt_shader=quality (about 5x its cost).
+ * The look of LPSX's dashboard filter (src/crt.c) on the game image: gaussian
  * scanlines (wider on bright pixels), aperture grille, slight curvature with rounded
  * edges, halation and vignette. One pass, 5 bilinear fetches per pixel.
  * Scanlines follow the core's lines: 224/240p are drawn line by line; cores that render
  * above 300 lines (480i, Mupen64Plus-Next and PPSSPP at their enhanced resolutions) get
  * the same density by halving, so they keep their detail.
- * Presets: crt-lumen-soft-quality.glslp, crt-lumen-strong-quality.glslp. */
+ * Presets: crt-lpsx-soft-quality.glslp, crt-lpsx-strong-quality.glslp. */
 #version 130
 
 #pragma parameter CRT_SCAN "CRT scanlines" 0.30 0.0 1.0 0.05

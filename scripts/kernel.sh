@@ -1,15 +1,15 @@
 #!/bin/sh
 # The console's kernel: see which one runs, put Sony's stock kernel back in BOOTIMG1 (or the
-# one that was there before), or install the rear-boot patch. The ONLY part of Lumen that
+# one that was there before), or install the rear-boot patch. The ONLY part of LPSX that
 # writes to the console's internal memory, and only when the user confirms it in Settings.
 #
-#   kernel.sh status         kernel=<stock|lumenotg|eris47|mmc2019|other> boot1=<md5>
+#   kernel.sh status         kernel=<stock|lpsxotg|eris47|mmc2019|other> boot1=<md5>
 #                            boot2=<stock|bad> backup=<newest backup file or none>
 #                            patch=<installed|ready|none> uname=<uname -v>
 #   kernel.sh restore-stock  back up BOOTIMG1 to the stick, then BOOTIMG2 (Sony's, kept
 #                            intact by every console for recovery) -> BOOTIMG1
 #   kernel.sh restore-backup <file>   write a backup made by restore-stock back to BOOTIMG1
-#   kernel.sh patch          the rear-boot patch: <home>/kernel/BOOTIMG1-lumen-otg.img ->
+#   kernel.sh patch          the rear-boot patch: <home>/kernel/BOOTIMG1-lpsx-otg.img ->
 #                            BOOTIMG1, same steps and checks as restore-stock. That image is
 #                            Sony's kernel plus psc-platform's psc_boot_host (the rear
 #                            micro-USB port is a USB host from boot, so the console boots a
@@ -41,19 +41,19 @@
 # backup above, which is why it is copied first and kept.
 # Tests: KERNEL_BOOT1 / KERNEL_BOOT2 point at files instead of the partitions,
 # KERNEL_STOCK_MD5 replaces Sony's md5, KERNEL_PATCH_MD5 the patch's, KERNEL_FAULT=write|revert|backup inject a failure.
-LUMEN_HOME="${LUMEN_HOME:-/media/lumen}"
+LPSX_HOME="${LPSX_HOME:-/media/lpsx}"
 BOOT1="${KERNEL_BOOT1:-/dev/disk/by-partlabel/BOOTIMG1}"
 BOOT2="${KERNEL_BOOT2:-/dev/disk/by-partlabel/BOOTIMG2}"
 STOCK_MD5="${KERNEL_STOCK_MD5:-28ce5f6de4981764411393310311b517}"
-# psc-platform kernel/build-otg-kernel.sh (out/kernel-otg/BOOTIMG1-lumen-otg.img.md5)
+# psc-platform kernel/build-otg-kernel.sh (out/kernel-otg/BOOTIMG1-lpsx-otg.img.md5)
 PATCH_MD5="${KERNEL_PATCH_MD5:-421d4908595c21577e3d4a6e3ca4f357}"
-PATCH_IMG="${KERNEL_PATCH_IMG:-${LUMEN_HOME}/kernel/BOOTIMG1-lumen-otg.img}"
+PATCH_IMG="${KERNEL_PATCH_IMG:-${LPSX_HOME}/kernel/BOOTIMG1-lpsx-otg.img}"
 SIZE=8388608
-BK="${LUMEN_HOME}/backup/kernel"
-FW="${LUMEN_HOME}/backup/firmware"
+BK="${LPSX_HOME}/backup/kernel"
+FW="${LPSX_HOME}/backup/firmware"
 PARTS="${KERNEL_PARTDIR:-/dev/disk/by-partlabel}"      # tests: a folder of files
 MMC="${KERNEL_MMCDIR:-/dev}"                            # mmcblk0boot0/1
-LOGF="${LUMEN_HOME}/logs/kernel-restore.log"   # logs/kernel.log is the boot's dmesg
+LOGF="${LPSX_HOME}/logs/kernel-restore.log"   # logs/kernel.log is the boot's dmesg
 STOCK_UNAME="#1 SMP PREEMPT Sun Sep 9 15:21:14 UTC 2018"
 ERIS47_UNAME="#1 SMP PREEMPT Sun Feb 23 19:09:17 UTC 2020"
 MMC2019_UNAME="#1 SMP PREEMPT Fri Aug 16 08:38:35 UTC 2019"
@@ -68,7 +68,7 @@ md5_part() { dd if="$1" bs=4096 count=$((SIZE / 4096)) 2>/dev/null | md5sum | cu
 kernel_name() {
   case "$(uname -v)" in
     "${STOCK_UNAME}")   # the patch answers uname -v like Sony's; /proc/version tells it apart
-      if grep -q 'lumen@psc-platform' "${KERNEL_PROC_VERSION:-/proc/version}" 2>/dev/null; then echo lumenotg; else echo stock; fi ;; "${ERIS47_UNAME}") echo eris47 ;;
+      if grep -qE '(lpsx|lumen)@psc-platform' "${KERNEL_PROC_VERSION:-/proc/version}" 2>/dev/null; then echo lpsxotg; else echo stock; fi ;; "${ERIS47_UNAME}") echo eris47 ;;
     "${MMC2019_UNAME}") echo mmc2019 ;; *) echo other ;;
   esac
 }
@@ -105,7 +105,7 @@ check_image() {
 # A complete MANIFEST already there: nothing to do (it is never overwritten).
 firmware_backup() {
   [ -f "${FW}/MANIFEST" ] && { echo "firmware ${FW}"; return 0; }
-  avail=$(df -k "${LUMEN_HOME}" 2>/dev/null | awk 'NR == 2 {print $4}')
+  avail=$(df -k "${LPSX_HOME}" 2>/dev/null | awk 'NR == 2 {print $4}')
   [ -n "${avail}" ] && [ "${avail}" -lt 700000 ] && fail space "${avail} KiB free, the firmware copy needs about 600 MB"
   mkdir -p "${FW}" || fail backup "cannot create ${FW}"
   sync
@@ -130,9 +130,9 @@ firmware_backup() {
 install_image() {  # image md5 what
   img=$1; want=$2
   # POWER waits while this exists (power.sh suspend); gone however this script ends
-  : > /tmp/lumen-kernel-writing; trap 'rm -f /tmp/lumen-kernel-writing' EXIT INT TERM
+  : > /tmp/lpsx-kernel-writing; trap 'rm -f /tmp/lpsx-kernel-writing' EXIT INT TERM
   [ "$(md5_part "${BOOT1}")" = "${want}" ] && fail same "BOOTIMG1 already is ${3}"
-  avail=$(df -k "${LUMEN_HOME}" 2>/dev/null | awk 'NR == 2 {print $4}')
+  avail=$(df -k "${LPSX_HOME}" 2>/dev/null | awk 'NR == 2 {print $4}')
   [ -n "${avail}" ] && [ "${avail}" -lt 20480 ] && fail space "${avail} KiB free on the stick"
   echo "step firmware"
   firmware_backup || exit 1
@@ -167,7 +167,7 @@ case "$1" in
     [ -f "${PATCH_IMG}" ] || fail image "no ${PATCH_IMG}"
     check_image "${PATCH_IMG}" || fail image "${PATCH_IMG} is not a kernel partition image"
     # from a RAM copy, checked there: what is written is what was checked
-    tmp=/tmp/lumen-patch.img
+    tmp=/tmp/lpsx-patch.img
     cp "${PATCH_IMG}" "${tmp}" && [ "$(md5_of "${tmp}")" = "${PATCH_MD5}" ] ||
       { rm -f "${tmp}"; fail image "${PATCH_IMG} is not the known patch build (${PATCH_MD5})"; }
     install_image "${tmp}" "${PATCH_MD5}" "the rear-boot patch"; rc=$?
@@ -176,7 +176,7 @@ case "$1" in
     [ "$(id -u)" = 0 ] || fail root "not root"
     [ "$(md5_part "${BOOT2}")" = "${STOCK_MD5}" ] || fail boot2 "BOOTIMG2 is not Sony's stock kernel partition"
     # from a RAM copy: the partition is not read twice while it is written elsewhere
-    tmp=/tmp/lumen-bootimg2.img
+    tmp=/tmp/lpsx-bootimg2.img
     dd if="${BOOT2}" of="${tmp}" bs=4096 count=$((SIZE / 4096)) 2>>"${LOGF}" && [ "$(md5_of "${tmp}")" = "${STOCK_MD5}" ] ||
       { rm -f "${tmp}"; fail boot2 "BOOTIMG2 did not read back as Sony's"; }
     install_image "${tmp}" "${STOCK_MD5}" "Sony's stock kernel"; rc=$?

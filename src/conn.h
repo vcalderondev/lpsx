@@ -1,9 +1,9 @@
-/* Connections cards over the Settings panel (lumen-design: connections-wifi.html,
+/* Connections cards over the Settings panel (lpsx-design: connections-wifi.html,
  * connections-bluetooth.html): the Wi-Fi networks and the Bluetooth controllers, in the
  * library check's card. Data and actions: net.h. */
-#ifndef LUMEN_CONN_H
-#define LUMEN_CONN_H
-#include "lumen.h"
+#ifndef LPSX_CONN_H
+#define LPSX_CONN_H
+#include "lpsx.h"
 
 void  conn_open_wifi(void);
 void  conn_open_bt(void);         /* the devices paired with the console */

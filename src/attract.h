@@ -4,8 +4,8 @@
  * IDLE --demos on, candidates, attract_demo_delay--> DEMO_OUT (1.5 s) --> launch_demo
  * any state --input--> LEAVE (0.6 s) --> OFF   (that input never reaches the carousel)
  */
-#ifndef LUMEN_ATTRACT_H
-#define LUMEN_ATTRACT_H
+#ifndef LPSX_ATTRACT_H
+#define LPSX_ATTRACT_H
 
 typedef struct {
    int   move, plat_move;   /* carousel steps requested this frame (auto-rotation) */

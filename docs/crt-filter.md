@@ -19,24 +19,24 @@ README, "CRT filter".
   where that is missing a multisampled renderbuffer is resolved with one blit. The
   target's depth and the window's old contents are invalidated, so neither costs memory
   bandwidth. The splash, the launch animation and the in-game dialog go through it too.
-  Cost (`LUMEN_COST=1`, psc-sim): +0.92 Mpx/frame at 720p, +2.07 Mpx/frame at 1080p, one
+  Cost (`LPSX_COST=1`, psc-sim): +0.92 Mpx/frame at 720p, +2.07 Mpx/frame at 1080p, one
   draw call; check it on the console with the `bench` file.
-- **Games**: `lumen/shaders/crt-lumen-{soft,strong}.glslp` (one-pass GLSL,
-  `dist/shaders/crt-lumen.glsl`, same maths and values). The pass draws straight into
+- **Games**: `lpsx/shaders/crt-lpsx-{soft,strong}.glslp` (one-pass GLSL,
+  `dist/shaders/crt-lpsx.glsl`, same maths and values). The pass draws straight into
   the screen (no `scale_type`, so RetroArch adds no FBO and no copy pass), with 1 bilinear
   fetch per pixel, its constants worked out per vertex (flat varyings: the pixel loads no
   uniform), a gaussian beam without exp or division and its colour maths in mediump.
   `crt_shader=quality` in `settings.ini` switches the games to the older, heavier maths
-  (`crt-lumen-{soft,strong}-quality.glslp`: 5 fetches, all highp). When the setting is on, the
+  (`crt-lpsx-{soft,strong}-quality.glslp`: 5 fetches, all highp). When the setting is on, the
   launch request carries `crt=soft|strong`; `run.sh` puts `video_shader_enable = "true"`
   first in the extra config and hands the preset to RetroArch with `--set-shader`
-  (`LUMEN_RA_SHADER`; RetroArch 1.22 has no config key for the shader path). It works the
+  (`LPSX_RA_SHADER`; RetroArch 1.22 has no config key for the shader path). It works the
   same for software cores and for the GLES 3 cores (Mupen64Plus-Next, PPSSPP), whose
   image RetroArch passes through the shader too. Scanlines follow the core's lines:
   224/240p are drawn line by line; above 300 lines (480i, enhanced resolutions) the
   density is halved until it fits, so upscaled 3D keeps its detail. A custom
-  `run_retroarch()` in `lumen.conf` must pass `--set-shader "$LUMEN_RA_SHADER"` when it
-  is set (the shipped `lumen.conf` does). Without the presets the game runs unfiltered
+  `run_retroarch()` in `lpsx.conf` must pass `--set-shader "$LPSX_RA_SHADER"` when it
+  is set (the shipped `lpsx.conf` does). Without the presets the game runs unfiltered
   (logged in `session.log`).
 
 ## Cost

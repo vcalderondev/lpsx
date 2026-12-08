@@ -2,8 +2,8 @@
 
 Settings, Library, **Check library** looks at the games on the stick and lists what would
 keep one from showing up or from starting. It only reports: no file is changed. Cross
-checks again, Circle goes back. Source: `src/audit.c`; design: lumen-design
-`mockups/library-audit.html`. The result also goes to `logs/lumen.log` (`audit:` lines).
+checks again, Circle goes back. Source: `src/audit.c`; design: lpsx-design
+`mockups/library-audit.html`. The result also goes to `logs/lpsx.log` (`audit:` lines).
 
 It reads every `<home>/systems/<id>.ini` itself (a system whose games are all broken is
 not loaded by the frontend, and that is the one to report) and walks its `paths` with the
@@ -27,7 +27,7 @@ console's and are not checked.
 | Empty game folder | psc, apps | |
 | The system's core is missing | psc, files | `<home>/cores/<core>` of a system that has games |
 | The folder has no `app.ini` / `app.ini` points to a program that is not there | apps, native ports | |
-| Unfinished copy | psc, files | a `*.lumen-part` left by an interrupted USB transfer |
+| Unfinished copy | psc, files | a `*.lpsx-part` left by an interrupted USB transfer |
 
 Each row is one problem (a game with two problems has two rows), sorted by system and
 folder; the pane on the right gives the file and the folder.

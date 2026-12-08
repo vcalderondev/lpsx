@@ -1,6 +1,6 @@
 #!/bin/sh
-# Wi-Fi and Bluetooth for Lumen, entirely from RAM: nothing on the console's eMMC changes,
-# everything is gone at power-off. Run as root (Lumen runs as root).
+# Wi-Fi and Bluetooth for LPSX, entirely from RAM: nothing on the console's eMMC changes,
+# everything is gone at power-off. Run as root (LPSX runs as root).
 #
 #   net.sh caps                    wifi=<yes|load|no> bt=<yes|load|no> eth=<yes|load|no> kernel=<stock|other>
 #   net.sh wifi on|off|status|scan
@@ -23,8 +23,8 @@
 #                                  range when given; fails unless the whole answer arrived
 #
 # Pieces (psc-platform, in <home>/compositor/):
-#   psc-net.tar.gz          wpa_supplicant, iw, curl, OpenSSL, ntpd, firmware -> /tmp/lumen-net
-#   psc-bt.tar.gz           bluetoothd, bluetoothctl, GLib, bluealsad (audio) -> /tmp/lumen-bt
+#   psc-net.tar.gz          wpa_supplicant, iw, curl, OpenSSL, ntpd, firmware -> /tmp/lpsx-net
+#   psc-bt.tar.gz           bluetoothd, bluetoothctl, GLib, bluealsad (audio) -> /tmp/lpsx-bt
 #   psc-netmod-stock.tar.gz mac80211 + Wi-Fi drivers, Bluetooth, USB Ethernet modules for
 #                           Sony's stock kernel; loaded only on that exact build and only
 #                           for what the running kernel lacks (any other kernel: what it has)
@@ -32,20 +32,20 @@
 # /etc is read-only: resolv.conf and the D-Bus policy are bind-mounted from /tmp.
 # Kept on the stick (<home>/network/): wpa_supplicant.conf (networks, PSK hashes) and
 # bluetooth.tar (pairings: BlueZ names files with ':', which FAT/exFAT refuse).
-LUMEN_HOME="${LUMEN_HOME:-/media/lumen}"
-PKG="${LUMEN_HOME}/compositor"
-CONF="${LUMEN_HOME}/network"
-NET=/tmp/lumen-net; BT=/tmp/lumen-bt; MOD=/tmp/lumen-netmod
-RUN=/run/lumen-net
-BTSTORE=/run/lumen-bt/lib/bluetooth          # BlueZ's compiled-in STORAGEDIR
-LOGF="${LUMEN_HOME}/logs/net.log"
+LPSX_HOME="${LPSX_HOME:-/media/lpsx}"
+PKG="${LPSX_HOME}/compositor"
+CONF="${LPSX_HOME}/network"
+NET=/tmp/lpsx-net; BT=/tmp/lpsx-bt; MOD=/tmp/lpsx-netmod
+RUN=/run/lpsx-net
+BTSTORE=/run/lpsx-bt/lib/bluetooth          # BlueZ's compiled-in STORAGEDIR
+LOGF="${LPSX_HOME}/logs/net.log"
 mkdir -p "${RUN}" "${CONF}" 2>/dev/null
 
 log() { echo "$(cut -d' ' -f1 /proc/uptime) $*" >> "${LOGF}" 2>/dev/null; }
 # <home>/debug/bt-trace: more detail in net.log (Bluetooth firmware and searches, the
 # steps of the cable's bring-up); nothing without it
-trace() { [ -f "${LUMEN_HOME}/debug/bt-trace" ] && log "trace: $*"; return 0; }
-die() { log "error: $*"; rm -f "${LUMEN_HOME}/network/loading-wifi" 2>/dev/null; echo "error: $*" >&2; exit 1; }
+trace() { [ -f "${LPSX_HOME}/debug/bt-trace" ] && log "trace: $*"; return 0; }
+die() { log "error: $*"; rm -f "${LPSX_HOME}/network/loading-wifi" 2>/dev/null; echo "error: $*" >&2; exit 1; }
 # the kernel's last words, into the log, when an adapter does not come up: which driver took
 # the dongle, which firmware it asked for and whether it got it
 kmsg() { log "kernel messages ($1):"; dmesg 2>/dev/null | tail -n 40 | sed 's/^/  kernel: /' >> "${LOGF}" 2>/dev/null; }
@@ -134,7 +134,7 @@ guard_check() {
   # a mark of THIS boot is not a crash: Wi-Fi was switched off and on again within the 20 s
   # the mark lives (that blocked a working driver for good). /tmp is RAM: the flag below is
   # gone after a real crash, which is what tells the two apart.
-  if [ -f /tmp/lumen-wifi-mark.boot ]; then rm -f "${MARK}"; return 0; fi
+  if [ -f /tmp/lpsx-wifi-mark.boot ]; then rm -f "${MARK}"; return 0; fi
   { cat "${BLOCKED}" 2>/dev/null; cat "${MARK}"; } | sort -u > "${RUN}/blocked.new"
   fsw "${BLOCKED}" < "${RUN}/blocked.new"
   log "crash guard: the console went down while starting $(tr '\n' ' ' < "${MARK}"): blocked from now on"
@@ -144,7 +144,7 @@ is_blocked() { grep -qx "$1" "${BLOCKED}" 2>/dev/null; }
 # the kernel's messages onto the stick while a driver starts (4 a second, 20 s): what is
 # left to read if the console dies
 kwatch() {
-  ( i=0; while [ $i -lt 80 ]; do dmesg 2>/dev/null | tail -n 120 | fsw "${LUMEN_HOME}/logs/wifi-kmsg.log"; sleep 0.25; i=$((i + 1)); done ) >/dev/null 2>&1 &
+  ( i=0; while [ $i -lt 80 ]; do dmesg 2>/dev/null | tail -n 120 | fsw "${LPSX_HOME}/logs/wifi-kmsg.log"; sleep 0.25; i=$((i + 1)); done ) >/dev/null 2>&1 &
 }
 
 # ---- packages
@@ -175,7 +175,7 @@ resolv_on() {
 }
 # busybox udhcpc is started in the background by the shell (&) and keeps asking for ever
 # (-t 0): the address arrives whenever the link is up (a Wi-Fi network joined, a cable
-# plugged in). In the foreground it held net.sh, and with it Lumen's worker: for ever with
+# plugged in). In the foreground it held net.sh, and with it LPSX's worker: for ever with
 # -b -t 0, 9 s with -t 3, which is how long switching Wi-Fi on seemed to hang.
 dhcp_script() {  # busybox udhcpc: address, route, DNS into the bind-mounted resolv.conf
   cat > "${RUN}/udhcpc.sh" <<'SH'
@@ -186,9 +186,9 @@ case "$1" in
     ip addr flush dev "$interface"
     ip addr add "$ip/${mask:-24}" ${broadcast:+broadcast $broadcast} dev "$interface"
     [ -n "$router" ] && { ip route del default 2>/dev/null; for r in $router; do ip route add default via "$r" dev "$interface"; break; done; }
-    : > /run/lumen-net/resolv.conf
-    for d in $dns; do echo "nameserver $d" >> /run/lumen-net/resolv.conf; done
-    echo "$ip" > /run/lumen-net/ip ;;
+    : > /run/lpsx-net/resolv.conf
+    for d in $dns; do echo "nameserver $d" >> /run/lpsx-net/resolv.conf; done
+    echo "$ip" > /run/lpsx-net/ip ;;
 esac
 SH
   chmod 755 "${RUN}/udhcpc.sh"
@@ -202,7 +202,7 @@ SH
 wifi_txpower() {  # interface, drivers
   tp=""
   for m in $2; do case " ${WIFI_VENDOR} " in *" $m "*) tp=300 ;; esac; done
-  [ -f "${LUMEN_HOME}/debug/wifi-txpower" ] && tp=$(tr -cd 'a-z0-9' < "${LUMEN_HOME}/debug/wifi-txpower")
+  [ -f "${LPSX_HOME}/debug/wifi-txpower" ] && tp=$(tr -cd 'a-z0-9' < "${LPSX_HOME}/debug/wifi-txpower")
   [ -z "${tp}" ] && return 0
   [ -x "${NET}/sbin/iw" ] || return 0
   if [ "${tp}" = auto ]; then netenv "${NET}/sbin/iw" dev "$1" set txpower auto 2>>"${LOGF}"
@@ -216,7 +216,7 @@ wifi_on() {
     guard_check
     want=""; skipped=""
     vendor=""
-    [ -f "${LUMEN_HOME}/debug/wifi-vendor-drivers" ] && vendor="${WIFI_VENDOR}"
+    [ -f "${LPSX_HOME}/debug/wifi-vendor-drivers" ] && vendor="${WIFI_VENDOR}"
     for m in $(match_mods ${WIFI_DRIVERS} ${vendor}); do
       if is_blocked "$m"; then skipped="${skipped} $m"; else want="${want} $m"; fi
     done
@@ -229,11 +229,11 @@ wifi_on() {
       case " ${mods} " in *" mac80211 "*) mods="${WIFI_CRYPTO} ${mods}" ;; esac
       log "wifi: adapter driver:${want} (loading: ${mods})"
       echo ${want} | tr ' ' '\n' | fsw "${MARK}"
-      : > /tmp/lumen-wifi-mark.boot
-      { echo "$(cut -d' ' -f1 /proc/uptime) about to load: ${mods}"; cat /sys/bus/usb/devices/*/modalias 2>/dev/null; } | fsw "${LUMEN_HOME}/logs/wifi-trace.log"
+      : > /tmp/lpsx-wifi-mark.boot
+      { echo "$(cut -d' ' -f1 /proc/uptime) about to load: ${mods}"; cat /sys/bus/usb/devices/*/modalias 2>/dev/null; } | fsw "${LPSX_HOME}/logs/wifi-trace.log"
       kwatch
       load_set ${mods}
-      echo "$(cut -d' ' -f1 /proc/uptime) loaded: ${mods}" | fsw "${LUMEN_HOME}/logs/wifi-trace.log"
+      echo "$(cut -d' ' -f1 /proc/uptime) loaded: ${mods}" | fsw "${LPSX_HOME}/logs/wifi-trace.log"
       ( sleep 20; rm -f "${MARK}"; sync ) >/dev/null 2>&1 &
     elif [ -n "${skipped}" ]; then
       log "wifi: the adapter's driver (${skipped} ) is blocked: it crashed the console before"
@@ -251,7 +251,7 @@ wifi_on() {
   # controller port: thousands of USB errors, then a disconnect, again and again, taking
   # the adapter's Bluetooth with it). On 2.4 GHz the same adapter joins and stays.
   WIFI_FREQS="freq_list=2412 2417 2422 2427 2432 2437 2442 2447 2452 2457 2462 2467 2472"
-  [ -f "${LUMEN_HOME}/debug/wifi-5ghz" ] && WIFI_FREQS=""
+  [ -f "${LPSX_HOME}/debug/wifi-5ghz" ] && WIFI_FREQS=""
   { echo "ctrl_interface=${RUN}/wpa"; [ -n "${WIFI_FREQS}" ] && echo "${WIFI_FREQS}"
     grep -v '^ctrl_interface=\|^freq_list=' "${CONF}/wpa_supplicant.conf"; } > "${RUN}/wpa.conf"
   ip link set "${IF}" up
@@ -384,13 +384,13 @@ http_get() {  # url out [range]
   unpack_pkg psc-net.tar.gz "${NET}" || die "psc-net.tar.gz missing"
   rm -f "$2"
   if [ -n "$3" ]; then
-    code=$(netenv "${NET}/bin/curl" -sSL -A lumen-psx --connect-timeout 20 --max-time 900 \
+    code=$(netenv "${NET}/bin/curl" -sSL -A lpsx --connect-timeout 20 --max-time 900 \
            --retry 3 --retry-delay 2 -r "$3" -o "$2" -w '%{http_code}' "$1" 2>>"${LOGF}") || { rm -f "$2"; die "http: $1 ($3) failed"; }
     [ "${code}" = 206 ] || { rm -f "$2"; die "http: $1 ($3) answered ${code}"; }
     want=$(( ${3#*-} - ${3%-*} + 1 )); got=$(wc -c < "$2")
     [ "${got}" -eq "${want}" ] || { rm -f "$2"; die "http: $1 ($3) short: ${got} of ${want}"; }
   else
-    netenv "${NET}/bin/curl" -fsSL -A lumen-psx --connect-timeout 20 --max-time 900 \
+    netenv "${NET}/bin/curl" -fsSL -A lpsx --connect-timeout 20 --max-time 900 \
       --retry 3 --retry-delay 2 -o "$2" "$1" 2>>"${LOGF}" || { rm -f "$2"; die "http: $1 failed"; }
   fi
   echo ok
@@ -465,11 +465,11 @@ bt_on() {
     mount --bind "${BT}/share/dbus-1/system.d" /usr/share/dbus-1/system.d
   dbus-send --system --type=method_call --dest=org.freedesktop.DBus / org.freedesktop.DBus.ReloadConfig 2>/dev/null
   pidof bluetoothd >/dev/null || { btenv "${BT}/libexec/bluetooth/bluetoothd" -n -f "${BT}/lib/psc-bt/main.conf" \
-      >> "${LUMEN_HOME}/logs/bluetoothd.log" 2>&1 & }
+      >> "${LPSX_HOME}/logs/bluetoothd.log" 2>&1 & }
   i=0; while [ $i -lt 30 ]; do bt_ctl show 2>/dev/null | grep -q "Powered:" && break; sleep 0.2; i=$((i + 1)); done
   bt_ctl show | grep -q "Controller" || { kmsg "bt on"; die "no Bluetooth adapter (plug in a USB Bluetooth dongle)"; }
   bt_ctl power on >/dev/null; bt_ctl pairable on >/dev/null
-  if [ -f "${LUMEN_HOME}/debug/bt-trace" ]; then
+  if [ -f "${LPSX_HOME}/debug/bt-trace" ]; then
     trace "firmware path: $(cat /sys/module/firmware_class/parameters/path 2>/dev/null)"
     dmesg 2>/dev/null | grep -iE "RTL:|firmware|hci0" | tail -n 12 | sed 's/^/  kernel: /' >> "${LOGF}" 2>/dev/null
     # could a Bluetooth device wake the console from its suspend? What the kernel offers:
@@ -494,7 +494,7 @@ bt_audio_on() {
   [ -x "${BT}/bin/bluealsad" ] || return 0   # a package without audio
   sed "s|@LIB@|${BT}/lib|g" "${BT}/lib/psc-bt/asound-bluealsa.conf" > "${BT}/asound-bluealsa.conf"
   mkdir -p /usr/var/lib/bluealsa 2>/dev/null   # bluealsad keeps each headset's volume there (RAM overlay)
-  pidof bluealsad >/dev/null || { btenv "${BT}/bin/bluealsad" -p a2dp-source >> "${LUMEN_HOME}/logs/bluealsad.log" 2>&1 & }
+  pidof bluealsad >/dev/null || { btenv "${BT}/bin/bluealsad" -p a2dp-source >> "${LPSX_HOME}/logs/bluealsad.log" 2>&1 & }
   log "bt audio on"
 }
 bt_audio() {  # mac: connected (or connected now) and an audio device
@@ -517,8 +517,8 @@ bt_scan() {  # seconds
 }
 bt_devices() {
   # <home>/debug/bt-trace: what bluetoothctl answers, raw, into net.log (a paired device
-  # that Lumen does not list)
-  if [ -f "${LUMEN_HOME}/debug/bt-trace" ]; then
+  # that LPSX does not list)
+  if [ -f "${LPSX_HOME}/debug/bt-trace" ]; then
     log "bt-trace: bluetoothctl devices:"; bt_ctl devices 2>&1 | sed 's/^/  /' >> "${LOGF}" 2>/dev/null
     log "bt-trace: bluetoothctl show:"; bt_ctl show 2>&1 | sed 's/^/  /' >> "${LOGF}" 2>/dev/null
     log "bt-trace: done"
@@ -578,11 +578,11 @@ bt_remove() { bt_ctl remove "$1" >/dev/null; bt_save; log "bt: removed $1"; echo
 # to the eMMC; without the file the port is left as Sony set it. Every step is logged
 # before it is tried.
 usb_serial_on() {
-  [ -f "${LUMEN_HOME}/debug/usb-serial" ] || return 0
-  [ -f /tmp/lumen-usb-serial.on ] && return 0
+  [ -f "${LPSX_HOME}/debug/usb-serial" ] || return 0
+  [ -f /tmp/lpsx-usb-serial.on ] && return 0
   G=/sys/class/android_usb/android0
   [ -d "$G" ] || { log "usb-serial: no android_usb gadget in this kernel"; return 0; }
-  : > /tmp/lumen-usb-serial.on
+  : > /tmp/lpsx-usb-serial.on
   log "usb-serial: gadget was: enable=$(cat $G/enable 2>/dev/null) functions=$(cat $G/functions 2>/dev/null) state=$(cat $G/state 2>/dev/null)"
   (
     log "usb-serial: disabling the gadget"; echo 0 > $G/enable 2>/dev/null
@@ -602,7 +602,7 @@ usb_serial_on() {
     # a root shell on the port, started again when it ends. Plain sh on the port: getty and
     # setsid are not needed for a line-by-line console (no job control, which is fine)
     n=0
-    while [ -f /tmp/lumen-usb-serial.on ]; do
+    while [ -f /tmp/lpsx-usb-serial.on ]; do
       n=$((n + 1)); [ $n -le 3 ] && log "usb-serial: shell ${n} on /dev/ttyGS0"
       /bin/sh -i < /dev/ttyGS0 > /dev/ttyGS0 2>&1
       rc=$?; [ $n -le 3 ] && log "usb-serial: shell ${n} ended (${rc})"
@@ -616,7 +616,7 @@ usb_serial_on() {
 # port 2222 (Sony's system already listens on 22): root, keys only, no passwords; everything it needs is made in RAM, nothing on the eMMC
 # changes. Without the file nothing listens. Its log: <home>/logs/sshd.log.
 ssh_on() {
-  SK="${LUMEN_HOME}/debug/ssh"; SD=/tmp/lumen-ssh
+  SK="${LPSX_HOME}/debug/ssh"; SD=/tmp/lpsx-ssh
   [ -s "${SK}" ] || return 0
   [ -x /usr/sbin/sshd ] || { log "ssh: no /usr/sbin/sshd on this console"; return 0; }
   [ -f "${SD}/sshd.pid" ] && kill -0 "$(cat "${SD}/sshd.pid")" 2>/dev/null && return 0
@@ -655,7 +655,7 @@ StrictModes no
 UseDNS no
 Subsystem sftp internal-sftp
 SSHD
-  if /usr/sbin/sshd -f "${SD}/sshd_config" -E "${LUMEN_HOME}/logs/sshd.log" 2>> "${LOGF}"; then
+  if /usr/sbin/sshd -f "${SD}/sshd_config" -E "${LPSX_HOME}/logs/sshd.log" 2>> "${LOGF}"; then
     log "ssh on (port 2222, keys of debug/ssh): $(ip -4 addr 2>/dev/null | sed -n 's/^ *inet \([0-9.]*\).* \([a-z0-9]*\)$/\2=\1/p' | grep -v '^lo=' | tr '\n' ' ')"
   else log "ssh: sshd did not start (see sshd.log)"; fi
 }

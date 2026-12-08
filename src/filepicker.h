@@ -10,9 +10,9 @@
  *
  * Controls: D-pad moves (Right / Cross open a folder, Left / Circle go up one), Cross on
  * a file picks it, L1 / R1 page, Circle at the top folder or Triangle cancel. */
-#ifndef LUMEN_FILEPICKER_H
-#define LUMEN_FILEPICKER_H
-#include "lumen.h"
+#ifndef LPSX_FILEPICKER_H
+#define LPSX_FILEPICKER_H
+#include "lpsx.h"
 
 /* what the console's SDL_image decodes (no WebP library on the PSC) */
 #define FP_EXTS_IMAGE "png,jpg,jpeg,bmp,gif"

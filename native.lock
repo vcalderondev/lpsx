@@ -1,6 +1,6 @@
-# lumen-play and Lumen's own emulators that go into every Lumen PSX release: tags of their
+# lpsx-play and LPSX's own emulators that go into every LPSX release: tags of their
 # (private) repositories, built by release.yml with the PSC toolchain.
-LUMEN_PLAY=v0.2.0
+LPSX_PLAY=v0.2.0
 LPSX_NES=v0.2.0
 LPSX_SNES=v0.2.1
 LPSX_GBA=v0.1.0

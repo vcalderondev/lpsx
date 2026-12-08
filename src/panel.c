@@ -1,5 +1,5 @@
 /* Settings panel, on-screen keyboard, confirm dialog and toast (docs/settings-design.md 6;
- * look and layout: lumen-design, settings.html / keyboard.html / confirm.html).
+ * look and layout: lpsx-design, settings.html / keyboard.html / confirm.html).
  *
  * Everything lives in static storage: the rows of the current page are rebuilt every
  * frame into fixed buffers (plain string copies, no heap), and every text on screen is a
@@ -15,7 +15,7 @@
 #include <sys/statvfs.h>
 #include <time.h>
 #include <unistd.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "music.h"
 #include "panel.h"
 #include "i18n.h"
@@ -39,7 +39,7 @@
 /* geometry and colours                                                      */
 /* a full-screen section (opaque backdrop drawn by main.c under the help bar): the
  * content is a centred column inside the TV-safe area */
-/* a section over the dimmed art (lumen-design, settings.html): the title and the rail of
+/* a section over the dimmed art (lpsx-design, settings.html): the title and the rail of
  * sections on the left, one glass card with the focused section on the right */
 #define TITLE_X 84.0f
 #define TITLE_Y 44.0f
@@ -159,21 +159,21 @@ static int comp_available(int i)
    }
    return has;
 }
-/* the compositor boot.sh will start: Lumen's when installed */
+/* the compositor boot.sh will start: LPSX's when installed */
 static int comp_setting(void)
 {
    return comp_available(1) ? 1 : 0;
 }
-/* what is running now: boot.sh exports LUMEN_COMPOSITOR and LUMEN_DISPLAY */
+/* what is running now: boot.sh exports LPSX_COMPOSITOR and LPSX_DISPLAY */
 static int comp_in_use(void)
 {
-   const char *c = getenv("LUMEN_COMPOSITOR");
+   const char *c = getenv("LPSX_COMPOSITOR");
    int i;
    for (i = 0; c && i < 2; i++) if (!strcmp(c, k_comp_id[i])) return i;
    return 0;
 }
 static int out_1080(void) { return !strcmp(settings_get("display", "720p"), "1080p"); }
-static int out_in_use_1080(void) { const char *d = getenv("LUMEN_DISPLAY"); return d ? !strcmp(d, "1080p") : g_ui_scale > 1.2f; }
+static int out_in_use_1080(void) { const char *d = getenv("LPSX_DISPLAY"); return d ? !strcmp(d, "1080p") : g_ui_scale > 1.2f; }
 static int display_pending(void)
 {
    return out_1080() != out_in_use_1080() || comp_setting() != comp_in_use();
@@ -183,7 +183,7 @@ static void update_yes(void) { ui_request_update(); }
 
 /* ---- Sound > Audio output: the ALSA cards (/proc/asound/cards, read when the page opens:
  * a USB headset or DAC can come and go). run.sh hands the choice to RetroArch (audio_device)
- * and to Lumen at its start (AUDIODEV); while Lumen runs, panel_audio_route() moves the
+ * and to LPSX at its start (AUDIODEV); while LPSX runs, panel_audio_route() moves the
  * sound itself, with no restart. "auto" = ALSA's default (HDMI). */
 #define AO_MAX 8
 static struct { char id[20], name[64]; } s_ao[AO_MAX];
@@ -212,7 +212,7 @@ static void audio_scan(void)
 static const char *audio_out(void) { return settings_get("audio_out", "auto"); }
 /* Bluetooth audio: the paired headsets and speakers, when the Bluetooth package has
  * bluez-alsa (net.sh starts bluealsad); audio_out = "bt_<address without colons>" */
-static int bt_audio_available(void) { return access("/tmp/lumen-bt/bin/bluealsad", X_OK) == 0; }
+static int bt_audio_available(void) { return access("/tmp/lpsx-bt/bin/bluealsad", X_OK) == 0; }
 static int dev_is_audio(const net_dev_t *d) { return !strncmp(d->icon, "audio-", 6) || !strcmp(d->icon, "multimedia-player"); }
 static void bt_out_id(char *out, size_t n, const char *mac)
 {
@@ -223,10 +223,10 @@ static void bt_out_id(char *out, size_t n, const char *mac)
 }
 /* ---- the audio route: where the sound goes now, following the setting and what is there.
  * A Bluetooth headset chosen as the output is used from the moment it is connected (at
- * power-on Bluetooth comes up after Lumen) and the sound goes back to the default when it
+ * power-on Bluetooth comes up after LPSX) and the sound goes back to the default when it
  * leaves; a USB card likewise. Nothing restarts: music_reopen() moves the device. */
-#define BT_ALSA_CONF "/tmp/lumen-bt/asound-bluealsa.conf"
-static char s_route[72];          /* the ALSA device in use ("" = the default, where Lumen starts) */
+#define BT_ALSA_CONF "/tmp/lpsx-bt/asound-bluealsa.conf"
+static char s_route[72];          /* the ALSA device in use ("" = the default, where LPSX starts) */
 
 /* the ALSA device the setting asks for and that can be opened now ("" = the default) */
 static void audio_target(char *out, size_t n)
@@ -502,7 +502,7 @@ static double      s_toast_t = -100.0;
 
 /* ------------------------------------------------------------------------ */
 /* rows of the current page                                                  */
-/* the help line of each row (lumen-design: a console's settings explain the focused option
+/* the help line of each row (lpsx-design: a console's settings explain the focused option
  * at the foot of the card); sub-page rows explain the page they open */
 static const char *row_desc(int id)
 {
@@ -626,7 +626,7 @@ static int gfx_level(int plat)
 }
 static const char *const gfx_names[3] = { "original", "enhanced", "native" };
 
-/* the systems with two emulators (a RetroArch core and Lumen's own): emulator.<id> */
+/* the systems with two emulators (a RetroArch core and LPSX's own): emulator.<id> */
 static int emu_choice(int plat) { return g_plat[plat].has_engine && g_plat[plat].core[0]; }
 static int emu_native(int plat)
 {
@@ -669,7 +669,7 @@ static void page_build(void)
       int hd = out_1080(), sc = settings_get_int("scanout", 1, 0, 1);
       if ((r = row_add(R_CHOICE, ID_DSP_OUTPUT, tr("display.output"), hd ? "1080p" : "720p")))
       { r->at_lo = !hd; r->at_hi = hd; r->group = "group.output"; r->seg[0] = "720p"; r->seg[1] = "1080p"; r->nseg = 2; r->seg_sel = hd; }
-      /* direct scanout exists only under Lumen's compositor; restart only with something to apply */
+      /* direct scanout exists only under LPSX's compositor; restart only with something to apply */
       if (comp_in_use() != 0 && (r = row_switch(ID_DSP_SCANOUT, tr("display.scanout"), sc)))
       { r->at_lo = !sc; r->at_hi = sc; }
       if (display_pending()) row_add(R_ACTION, ID_DSP_RESTART, tr("display.restart"), NULL);
@@ -683,7 +683,7 @@ static void page_build(void)
             r->nseg = k; r->seg_sel = cl;
          }
       }
-      {  /* theme: a swatch per theme in the row (lumen-2 mockup, "Settings"); fonts and art load
+      {  /* theme: a swatch per theme in the row (lpsx-2 mockup, "Settings"); fonts and art load
           * at start, so a theme other than the one in use offers the restart right under it */
          int ti = theme_setting_index();
          if ((r = row_add(R_CHOICE, ID_DSP_THEME, tr("display.theme"), theme_name(ti))))
@@ -743,10 +743,10 @@ static void page_build(void)
          int nat;
          if (!emu_choice(i)) continue;
          nat = emu_native(i);
-         if ((r = row_add(R_CHOICE, ID_EMU + i, g_plat[i].name, tr(nat ? "emu.lumen" : "emu.retroarch"))))
+         if ((r = row_add(R_CHOICE, ID_EMU + i, g_plat[i].name, tr(nat ? "emu.lpsx" : "emu.retroarch"))))
          {
             r->at_lo = !nat; r->at_hi = nat; r->nseg = 2; r->seg_sel = nat;
-            r->seg[0] = tr("emu.retroarch"); r->seg[1] = tr("emu.lumen");
+            r->seg[0] = tr("emu.retroarch"); r->seg[1] = tr("emu.lpsx");
          }
       }
       snprintf(s_foot, sizeof(s_foot), "%s", tr(!s_nrows ? "emu.none" : "emu.note"));
@@ -790,7 +790,7 @@ static void page_build(void)
       break;
    }
    case P_NETWORK:
-   {  /* lumen-design, settings-connections.html: the Wi-Fi switch and its network, the cable */
+   {  /* lpsx-design, settings-connections.html: the Wi-Fi switch and its network, the cable */
       const net_state_t *ns = net_state();
       const int m_wifi = mod_on("wifi"), m_eth = mod_on("ethernet");
       if (m_wifi && (r = row_switch(ID_NET_WIFI, tr("net.wifi"), ns->wifi_on)))
@@ -846,7 +846,7 @@ static void page_build(void)
    }
    case P_MODULE:
    {
-      const lumen_module_t *m = module_at(s_mod_sel);
+      const lpsx_module_t *m = module_at(s_mod_sel);
       int on = module_switch(s_mod_sel);
       if (!m) break;
       if ((r = row_switch(ID_MOD_SWITCH, tr("mods.switch"), on)))
@@ -887,7 +887,7 @@ static void page_build(void)
          r->enter = 1;   /* not Sony's stock kernel, or a backup to go back to: kern.c */
       if (*kern_patch_key() && (r = row_add(R_ACTION, ID_KERNEL_PATCH, tr("kern.patch_row"), tr(kern_patch_key()))))
          r->enter = 1;   /* the rear-boot patch on the stick, or installed: kern.c */
-      if ((r = row_add(R_ACTION, P_ABOUT, tr("section.about"), LUMEN_VERSION))) r->enter = 1;
+      if ((r = row_add(R_ACTION, P_ABOUT, tr("section.about"), LPSX_VERSION))) r->enter = 1;
       if ((r = row_add(R_ACTION, ID_SYS_REBOOT, tr("system.reboot"), NULL))) r->group = "group.power";
       break;
    case P_LANGUAGE:
@@ -899,7 +899,7 @@ static void page_build(void)
    {
       const update_info_t *u = update_info();
       const int busy = u->state == UPD_CHECKING || u->state == UPD_PREPARING, online = net_online();
-      row_add(R_INFO, ID_INFO, tr("update.installed"), u->installed[0] ? u->installed : LUMEN_VERSION);
+      row_add(R_INFO, ID_INFO, tr("update.installed"), u->installed[0] ? u->installed : LPSX_VERSION);
       row_add(R_INFO, ID_INFO, tr("update.status"), update_status(v, sizeof(v)));
       if (u->state == UPD_AVAILABLE && (r = row_add(R_ACTION, ID_UPD_GET, trf(v, sizeof(v), "update.get", "v", u->version, NULL), NULL)) && !online)
       { r->enabled = 0; r->dim = 1; r->why = "update.need_net"; }
@@ -933,7 +933,7 @@ static void page_build(void)
       break;
    }
    case P_ABOUT:
-      row_add(R_INFO, ID_INFO, tr("about.version"), LUMEN_VERSION);
+      row_add(R_INFO, ID_INFO, tr("about.version"), LPSX_VERSION);
       snprintf(num, sizeof(num), "%d", g_ngames);
       row_add(R_INFO, ID_INFO, tr("about.games"), num);
       snprintf(num, sizeof(num), "%d", g_nplat);
@@ -1304,7 +1304,7 @@ static void row_change(const row_t *r, int dir)
       {
          char k[64];
          snprintf(k, sizeof(k), "emulator.%s", g_plat[r->id - ID_EMU].id);
-         settings_set(k, dir > 0 ? "lumen" : "retroarch");
+         settings_set(k, dir > 0 ? "lpsx" : "retroarch");
       }
       else if (r->id >= ID_GFX && r->id < ID_GFX + g_nplat)
       {
@@ -1948,7 +1948,7 @@ void panel_draw(double t)
       {  /* the version, and what is going on */
          const update_info_t *u = update_info();
          title = u->state == UPD_AVAILABLE || u->state == UPD_READY || u->state == UPD_PREPARING ?
-                 trf(buf, sizeof(buf), "update.title_new", "v", u->version, NULL) : trf(buf, sizeof(buf), "update.title", "v", u->installed[0] ? u->installed : LUMEN_VERSION, NULL);
+                 trf(buf, sizeof(buf), "update.title_new", "v", u->version, NULL) : trf(buf, sizeof(buf), "update.title", "v", u->installed[0] ? u->installed : LPSX_VERSION, NULL);
          cap = update_status(num, sizeof(num));
          if (u->state == UPD_PREPARING)
          {  /* a progress bar under the caption */

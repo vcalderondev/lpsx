@@ -1,7 +1,7 @@
 /* Game menu and resume question, see gamemenu.h. */
 #include <stdio.h>
 #include <string.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "module.h"
 #include "music.h"
 #include "gamemenu.h"
@@ -12,9 +12,9 @@
 #include "theme.h"
 #include "ui.h"
 
-/* lumen-design, proposals/lumen-2 "Game menu": a sheet on the right edge, full height, so
+/* lpsx-design, proposals/lpsx-2 "Game menu": a sheet on the right edge, full height, so
  * the game stays visible on the left; the facts are a table, every action has its glyph and
- * the main one is filled (the theme's `primary`, white in Lumen's own look) */
+ * the main one is filled (the theme's `primary`, white in LPSX's own look) */
 #define CW      468.0f   /* sheet width                  */
 #define CX      (W - CW)
 #define HEAD    326.0f   /* header: cover, kicker, title, the facts */
@@ -54,7 +54,7 @@ static void rows_build(void)
    }
    s_rows[s_n++] = (mrow_t){ R_PLAY, -1, 0 };
    s_rows[s_n++] = (mrow_t){ R_FAV, -1, 0 };
-   {  /* the modules' entries for this game, after Lumen's own (docs/modules.md, "menu.game") */
+   {  /* the modules' entries for this game, after LPSX's own (docs/modules.md, "menu.game") */
       int h[MOD_MENU_MAX], n = mod_menu_list(s_gi, h, MOD_MENU_MAX), k;
       for (k = 0; k < n; k++) s_rows[s_n++] = (mrow_t){ R_MOD, h[k], 0 };
    }
@@ -240,7 +240,7 @@ void gamemenu_draw(double t)
    spring_step(&s_pill, rowy[s_sel], 260, 26, s_dt);
 
    gl_use_2d();
-   ui_scrim(a);   /* the theme's scrim: flat black in Lumen's own look */
+   ui_scrim(a);   /* the theme's scrim: flat black in LPSX's own look */
    /* the sheet: one flat ink shape to the edge of the screen, lit along its left edge */
    draw_2d(0, cx, 0, W - cx + 1, H, card, 0);
    draw_2d(0, cx, 0, 1, H, edge, 0);

@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "launch.h"
 
 static int one_line(const char *s) { return !s || !strpbrk(s, "\n\r"); }

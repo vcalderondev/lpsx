@@ -1,8 +1,8 @@
 /* Profiles: each one has its own memory cards and save states (docs/settings-design.md 7).
  * <home>/profiles/<id>/profile.ini (name, color, created) + saves/ + states/ + avatar.png (optional).
  * "main" is built in, always exists and keeps the save folders RetroArch already uses. */
-#ifndef LUMEN_PROFILES_H
-#define LUMEN_PROFILES_H
+#ifndef LPSX_PROFILES_H
+#define LPSX_PROFILES_H
 #include <stddef.h>
 
 #define MAX_PROFILES 8

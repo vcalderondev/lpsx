@@ -1,9 +1,9 @@
-/* In-game pause screen for native games (lumen --dialog play): the game recedes into a
+/* In-game pause screen for native games (lpsx --dialog play): the game recedes into a
  * tile, its timeline runs along the bottom, the actions stand beside it.
  *
- * The game is run by lumen-play (repos/core/lumen-play), which knows nothing about menus:
- * when paused it leaves a description of itself in /tmp/lumen-play (LUMEN_PLAY_DIR) and
- * answers commands on UDP 127.0.0.1:55355 (LUMEN_PLAY_PORT). See lumen-play's
+ * The game is run by lpsx-play (repos/core/lpsx-play), which knows nothing about menus:
+ * when paused it leaves a description of itself in /tmp/lpsx-play (LPSX_PLAY_DIR) and
+ * answers commands on UDP 127.0.0.1:55355 (LPSX_PLAY_PORT). See lpsx-play's
  * docs/dashboard-api.md. This screen reads:
  *   info        title, system, time played, whether a saved state exists, the timeline's
  *               ages (seconds before the paused moment, oldest first)
@@ -12,7 +12,7 @@
  * and asks HISTORY_PREVIEW n (the entry's picture into frame.raw) while the timeline is
  * scrubbed, and HISTORY_RESUME n when the game goes on from an earlier moment.
  *
- * Answer (exit code, read by lumen-buttons): 0 continue, 2 quit the game, 3 save and quit,
+ * Answer (exit code, read by lpsx-buttons): 0 continue, 2 quit the game, 3 save and quit,
  * 4 save the state, 5 load the state, 6 restart the game.
  */
 #include <arpa/inet.h>
@@ -24,7 +24,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "ui.h"
 #include "theme.h"
 #include "i18n.h"
@@ -56,7 +56,7 @@ static struct {
    double asked_t;
 } P;
 
-/* ---- the files lumen-play leaves */
+/* ---- the files lpsx-play leaves */
 static int read_file(const char *name, uint8_t **out, size_t *size)
 {
    char p[400];
@@ -176,10 +176,10 @@ static GLuint thumb_tex(int i)
    return P.tc[lru].tex;
 }
 
-/* ---- commands to lumen-play */
+/* ---- commands to lpsx-play */
 static void net_open_(void)
 {
-   const char *port = getenv("LUMEN_PLAY_PORT");
+   const char *port = getenv("LPSX_PLAY_PORT");
    P.sock = socket(AF_INET, SOCK_DGRAM, 0);
    if (P.sock >= 0) fcntl(P.sock, F_SETFL, O_NONBLOCK);
    memset(&P.to, 0, sizeof(P.to));
@@ -225,12 +225,12 @@ int play_dialog_run(SDL_Window *win, const play_dialog_hooks *hk)
    spring p = { 0 }, pill = { 0 }, scroll = { 0 }, cur_x = { 0 };
    double t0 = now_s(), tp = t0, scrub_t = -1;
    char buf[160], tb[32], kick[96];
-   const char *env = getenv("LUMEN_PLAY_DIR");
+   const char *env = getenv("LPSX_PLAY_DIR");
 
    memset(&P, 0, sizeof(P));
    memset(rows, 0, sizeof(rows));
    memset(lbl, 0, sizeof(lbl));
-   snprintf(P.dir, sizeof(P.dir), "%s", env ? env : "/tmp/lumen-play");
+   snprintf(P.dir, sizeof(P.dir), "%s", env ? env : "/tmp/lpsx-play");
    P.prev_entry = -2;
    P.sock = -1;
    read_info();
@@ -272,7 +272,7 @@ int play_dialog_run(SDL_Window *win, const play_dialog_hooks *hk)
       tp = t;
       if (hk->poll(&nv, t)) { answer = PD_CONTINUE; logf_("play dialog: closed by the system"); break; }
 
-      /* answers from lumen-play: a preview is ready in frame.raw */
+      /* answers from lpsx-play: a preview is ready in frame.raw */
       while ((rep = recv_reply()))
       {
          int e;
@@ -308,7 +308,7 @@ int play_dialog_run(SDL_Window *win, const play_dialog_hooks *hk)
          if (nv.confirm)
          {
             if (ans[sel] == PD_CONTINUE && cursor < P.n)
-            {  /* go on from that moment: lumen-play drops the timeline after it */
+            {  /* go on from that moment: lpsx-play drops the timeline after it */
                double tw = now_s();
                const char *r = NULL;
                snprintf(buf, sizeof(buf), "HISTORY_RESUME %d", cursor);
@@ -331,7 +331,7 @@ int play_dialog_run(SDL_Window *win, const play_dialog_hooks *hk)
          }
       }
 
-      /* the tile shows the moment under the cursor: ask lumen-play for its picture once the
+      /* the tile shows the moment under the cursor: ask lpsx-play for its picture once the
        * cursor rests (a thumbnail stands in meanwhile) */
       if (cursor != shown_cursor && !P.asked && cursor < P.n && P.prev_entry != cursor)
       {
@@ -347,7 +347,7 @@ int play_dialog_run(SDL_Window *win, const play_dialog_hooks *hk)
 
       {
          const float pe = clampf(p.x, 0, 1), a = clampf(p.x * 1.4f - 0.2f, 0, 1);
-         /* the game: full screen (as lumen-play shows it) -> a tile at the top left */
+         /* the game: full screen (as lpsx-play shows it) -> a tile at the top left */
          const float TX = 64, TY = 56, TWd = 520, THd = 390;
          float fw = H * (P.aspect > 0 ? P.aspect : 4.0f / 3.0f), fh = H, gx, gy, gw, gh, rad;
          float txt[4], dim[4], red[4], scrim[4], white[4] = { 1, 1, 1, 1 };

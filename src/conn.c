@@ -8,7 +8,7 @@
  * net.c straight away and wiped here; net.sh keeps only its WPA hash. */
 #include <stdio.h>
 #include <string.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "conn.h"
 #include "i18n.h"
 #include "music.h"

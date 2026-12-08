@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "i18n.h"
 
 typedef struct { const char *k, *v; } entry_t;

@@ -6,21 +6,21 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "i18n.h"
 #include "module.h"
 #include "settings.h"
 
 /* the built-in modules (src/mod_net.c), in the order Settings > Modules lists them */
-extern const lumen_module_t mod_wifi, mod_ethernet, mod_bluetooth;
-static const lumen_module_t *const k_builtin[] = { &mod_wifi, &mod_ethernet, &mod_bluetooth };
+extern const lpsx_module_t mod_wifi, mod_ethernet, mod_bluetooth;
+static const lpsx_module_t *const k_builtin[] = { &mod_wifi, &mod_ethernet, &mod_bluetooth };
 
 #define MOD_MAX 32
 
 typedef struct {
-   const lumen_module_t *m;
+   const lpsx_module_t *m;
    int  sw;              /* the user's switch                                  */
-   int  boot_sw;         /* the switch when Lumen started (MOD_F_RESTART)      */
+   int  boot_sw;         /* the switch when LPSX started (MOD_F_RESTART)      */
    int  running;         /* start() called, stop() not yet                     */
    char name_key[40], desc_key[48];
 } mod_t;
@@ -35,7 +35,7 @@ static double s_next_check;
 
 static int id_ok(const char *id)
 {
-   static const char *const reserved[] = { "lumen", "core", "system", "settings" };
+   static const char *const reserved[] = { "lpsx", "core", "system", "settings" };
    size_t n = id ? strlen(id) : 0, i;
    if (n < 2 || n > 24) return 0;
    for (i = 0; i < n; i++)
@@ -80,7 +80,7 @@ static void state_save(void)
    mkdir(dir, 0755);
    snprintf(tmp, sizeof(tmp), "%s.tmp", s_state_path);
    if (!(f = fopen(tmp, "w"))) { logf_("modules: cannot write %s: %s", tmp, strerror(errno)); return; }
-   fprintf(f, "# Lumen modules: 1 on, 0 off (Settings > Modules, docs/modules.md)\n");
+   fprintf(f, "# LPSX modules: 1 on, 0 off (Settings > Modules, docs/modules.md)\n");
    for (i = 0; i < s_n; i++) fprintf(f, "%s=%d\n", s_mod[i].m->id, s_mod[i].sw);
    fflush(f);
    fsync(fileno(f));
@@ -251,9 +251,9 @@ void modules_init(const char *home)
    snprintf(s_state_path, sizeof(s_state_path), "%s/modules/state.ini", home);
    for (i = 0; i < (int)(sizeof(k_builtin) / sizeof(k_builtin[0])) && s_n < MOD_MAX; i++)
    {
-      const lumen_module_t *m = k_builtin[i];
+      const lpsx_module_t *m = k_builtin[i];
       mod_t *d;
-      if (!id_ok(m->id) || m->api != LUMEN_MODULE_API || module_index(m->id) >= 0)
+      if (!id_ok(m->id) || m->api != LPSX_MODULE_API || module_index(m->id) >= 0)
       { logf_("modules: built-in '%s' refused (id, api %d, or a duplicate)", m->id ? m->id : "?", m->api); continue; }
       d = &s_mod[s_n++];
       memset(d, 0, sizeof(*d));
@@ -289,7 +289,7 @@ void modules_emit(int ev, const void *arg)
 }
 
 int modules_count(void) { return s_n; }
-const lumen_module_t *module_at(int i) { return i >= 0 && i < s_n ? s_mod[i].m : NULL; }
+const lpsx_module_t *module_at(int i) { return i >= 0 && i < s_n ? s_mod[i].m : NULL; }
 int module_switch(int i) { return i >= 0 && i < s_n ? s_mod[i].sw : 0; }
 int module_running(const char *id) { int i = module_index(id); return i >= 0 && s_mod[i].running; }
 const char *module_name_key(int i) { return i >= 0 && i < s_n ? s_mod[i].name_key : ""; }

@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "stats.h"
 #include "i18n.h"
 

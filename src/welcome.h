@@ -1,7 +1,7 @@
 /* First-run presentation (src/welcome.c). */
-#ifndef LUMEN_WELCOME_H
-#define LUMEN_WELCOME_H
-#include "lumen.h"
+#ifndef LPSX_WELCOME_H
+#define LPSX_WELCOME_H
+#include "lpsx.h"
 
 void  welcome_init(void);                     /* after settings, fonts and i18n */
 int   welcome_active(void);                   /* 1 while shown or fading out: owns the input */

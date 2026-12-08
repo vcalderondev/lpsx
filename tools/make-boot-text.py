@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Render the boot splash's "Loading" text, one PNG per language.
 
-The boot payload (psc-platform boot/, lumen-splash) shows the splash before Lumen runs,
+The boot payload (psc-platform boot/, lpsx-splash) shows the splash before LPSX runs,
 on the console's own SDL without a font library, so its text comes pre-rendered:
 
   assets/boot/loading-<code>.png        white on transparent, UI font at 720p (21 px)
   assets/boot/loading-<code>-1080.png   the same at 1080p (32 px)
 
 The text is the `boot.loading` string of every dist/lang/<code>.lang, in the font and
-size Lumen's own splash uses for it (src/main.c splash_loading_draw: g_font_sub), on a
+size LPSX's own splash uses for it (src/main.c splash_loading_draw: g_font_sub), on a
 canvas as tall as the font's line box, so both splashes put it on the same pixels. The
-payload reads the language from <stick>/lumen/settings.ini and falls back to "en".
+payload reads the language from <stick>/lpsx/settings.ini and falls back to "en".
 Run it again after changing a translation of that key or adding a language.
 
 Usage: python3 tools/make-boot-text.py   (from the repo root). Requires Pillow

@@ -3,9 +3,9 @@
  *   Play / Add to favourites (Remove from) / Add to folder  v  (drops down: one row per
  *   folder with a check, "New folder...")
  * Resume: Continue where you left off / Start over. Circle closes (or folds the folders). */
-#ifndef LUMEN_GAMEMENU_H
-#define LUMEN_GAMEMENU_H
-#include "lumen.h"
+#ifndef LPSX_GAMEMENU_H
+#define LPSX_GAMEMENU_H
+#include "lpsx.h"
 
 enum { GM_NONE, GM_PLAY, GM_PLAY_RESUME };
 

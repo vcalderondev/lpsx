@@ -1,7 +1,7 @@
 /* Settings panel, on-screen keyboard and confirm dialog (docs/settings-design.md 6). */
-#ifndef LUMEN_PANEL_H
-#define LUMEN_PANEL_H
-#include "lumen.h"
+#ifndef LPSX_PANEL_H
+#define LPSX_PANEL_H
+#include "lpsx.h"
 
 /* help bar sets (main.c draws them; the panel says which one applies) */
 enum { HINTS_CAROUSEL, HINTS_CAROUSEL_FOLDER, HINTS_PANEL_ROOT, HINTS_PANEL_PAGE, HINTS_PANEL_LIST, HINTS_PANEL_INFO,
@@ -36,7 +36,7 @@ void  ui_language_changed(void);        /* section 5.3 */
 void  ui_sound_changed(void);           /* "music" / "music_volume" changed: apply them */
 void  ui_start_attract(void);           /* "Preview now" (step 5; a no-op before) */
 void  ui_request_reboot(void);          /* Display page: save and restart the console */
-void  ui_request_restart(void);         /* theme: restart Lumen only (run.sh starts it again) */
+void  ui_request_restart(void);         /* theme: restart LPSX only (run.sh starts it again) */
 void  ui_request_update(void);          /* Software update: save, exit 13, boot.sh installs and restarts */
 
 #endif

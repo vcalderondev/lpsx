@@ -1,14 +1,14 @@
 #!/bin/sh
 # Install a software update staged by the frontend (src/update.c) in <home>/.update/:
 #
-#   update.sh apply        run by boot.sh from RAM, with nothing of Lumen in use: after the
+#   update.sh apply        run by boot.sh from RAM, with nothing of LPSX in use: after the
 #                          session ends with 13 ("Restart and update"), or at power-on when
 #                          an install was cut short. boot.sh restarts the console afterwards.
 #
 # <home>/.update/
 #   files/<path>   every new file, already checked against the release manifest (SHA-256)
 #   PLAN           what to do, one "<op> <path>" a line, paths as in the manifest
-#                  (lumen/... in <home>, the rest at the stick root):
+#                  (lpsx/... in <home>, the rest at the stick root):
 #                    d  create the folder            b  back up a boot payload file once
 #                    w  move the new file in         n  move it in as <path>.new
 #                    x  remove (still the file the previous release installed)
@@ -19,17 +19,17 @@
 # Every step can run again: a power cut halfway through leaves READY, and the next
 # power-on starts over, skipping what is done (a moved file is no longer in files/).
 # Nothing outside the plan is touched: settings, profiles, saves, logs and games stay.
-LUMEN_HOME="${LUMEN_HOME:-/media/lumen}"
-ROOT="$(dirname "${LUMEN_HOME}")"
-U="${LUMEN_HOME}/.update"
-LOGF="${LUMEN_HOME}/logs/update.log"
+LPSX_HOME="${LPSX_HOME:-/media/lpsx}"
+ROOT="$(dirname "${LPSX_HOME}")"
+U="${LPSX_HOME}/.update"
+LOGF="${LPSX_HOME}/logs/update.log"
 
 log() { echo "$(date -u '+%F %T' 2>/dev/null) $*" >> "${LOGF}" 2>/dev/null; echo "update: $*"; }
 
 stick() {  # manifest path -> path on the stick
   case "$1" in
-    lumen) echo "${LUMEN_HOME}" ;;
-    lumen/*) echo "${LUMEN_HOME}/${1#lumen/}" ;;
+    lpsx) echo "${LPSX_HOME}" ;;
+    lpsx/*) echo "${LPSX_HOME}/${1#lpsx/}" ;;
     *) echo "${ROOT}/$1" ;;
   esac
 }
@@ -46,7 +46,7 @@ apply() {
     [ -d "${U}" ] && { rm -rf "${U}"; log "unfinished download removed"; }
     return 0
   }
-  mkdir -p "${LUMEN_HOME}/logs"
+  mkdir -p "${LPSX_HOME}/logs"
   log "installing $(cat "${U}/READY")"
   fails=0
   while read -r op p; do
@@ -55,7 +55,7 @@ apply() {
     t=$(stick "${p}")
     case "${op}" in
       d) mkdir -p "${t}" ;;
-      b) bk="${LUMEN_HOME}/backup/${p}"
+      b) bk="${LPSX_HOME}/backup/${p}"
          if [ -f "${t}" ] && [ ! -f "${bk}" ]; then
            mkdir -p "$(dirname "${bk}")" && cp "${t}" "${bk}.tmp" && mv -f "${bk}.tmp" "${bk}" ||
              { log "backup of ${p} failed"; fails=$((fails + 1)); }
@@ -80,7 +80,7 @@ apply() {
     else echo "${tries}" > "${U}/TRIES"; log "install incomplete (${fails} errors), tried again at the next power-on"; fi
     sync; return 1
   fi
-  mv -f "${U}/MANIFEST" "${LUMEN_HOME}/MANIFEST" && sync
+  mv -f "${U}/MANIFEST" "${LPSX_HOME}/MANIFEST" && sync
   rm -rf "${U}"
   sync
   log "installed"

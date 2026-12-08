@@ -128,7 +128,7 @@ static void uniforms(GLuint p, float ow, float oh, float iw, float ih, float tw,
    glUseProgram(p);
    glUniformMatrix4fv(glGetUniformLocation(p, "MVPMatrix"), 1, GL_FALSE, mvp);
    glUniform2f(glGetUniformLocation(p, "OutputSize"), ow, oh);
-   glUniform1f(glGetUniformLocation(p, "SCAN_DEPTH"), par[0]);   /* crt-lumen-scanlines.glsl */
+   glUniform1f(glGetUniformLocation(p, "SCAN_DEPTH"), par[0]);   /* crt-lpsx-scanlines.glsl */
    glUniform2f(glGetUniformLocation(p, "InputSize"), iw, ih);
    glUniform2f(glGetUniformLocation(p, "TextureSize"), tw, th);
    glUniform1i(glGetUniformLocation(p, "Texture"), 0);
@@ -163,7 +163,7 @@ static void dash_uniforms(GLuint p, const float *par)
    glUniform4f(glGetUniformLocation(p, "uB"), par[4], h / per, gain, 0.5f - 0.5f / per);
 }
 
-/* what src/crt.c needs from Lumen */
+/* what src/crt.c needs from LPSX */
 #include <stdarg.h>
 #include "crt.h"
 static const char *g_level = "soft";

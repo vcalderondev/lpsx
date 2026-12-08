@@ -13,7 +13,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
-#include "lumen.h"
+#include "lpsx.h"
 #include "filepicker.h"
 #include "image.h"
 #include "i18n.h"
@@ -531,7 +531,7 @@ static void draw_preview(float px, float py, float pw, double t, float a)
 
 void filepicker_draw(double t)
 {
-   /* lumen-design, file-picker.html: one glass card; the kicker asks, the title is the
+   /* lpsx-design, file-picker.html: one glass card; the kicker asks, the title is the
     * folder we are in, its path sits at the right */
    float a = filepicker_amount(), cx = (W - CW) * 0.5f, cy = 112.0f + (1 - a) * 16;
    float lx = cx + LIST_X, ly = cy + LIST_Y, lh = VIS * ROW;

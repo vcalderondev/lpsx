@@ -1,5 +1,5 @@
-/* Lumen scanlines (RetroArch GLSL, gl driver: GLSL ES 3.00 on GLES 3, 1.00 on GLES 2).
- * The lightest of Lumen's CRT looks (setting crt = scanlines), the same as the dashboard's
+/* LPSX scanlines (RetroArch GLSL, gl driver: GLSL ES 3.00 on GLES 3, 1.00 on GLES 2).
+ * The lightest of LPSX's CRT looks (setting crt = scanlines), the same as the dashboard's
  * scanlines pass (src/crt.c, FS_LINE): each line of the game gets a bright middle and darker
  * edges, a parabola 1 - depth * (2f)^2 times a gain that wins back the light it takes. No
  * mask, no curvature, no halation, no vignette. Cores that render above 300 lines (480i,
@@ -12,7 +12,7 @@
  *    y = (y_pixel + span / 2) - t span     (span = 0: the pixel's own y)
  * so the pixel needs no floor, no subtraction of 1/2 and no per-pixel products of
  * constants. Same output as the first version (commit 4a04769) to the rounding.
- * Preset: crt-lumen-scanlines.glslp. */
+ * Preset: crt-lpsx-scanlines.glslp. */
 #version 130
 
 #pragma parameter SCAN_DEPTH "Scanline depth" 0.40 0.0 1.0 0.05

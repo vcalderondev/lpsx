@@ -38,14 +38,14 @@ def splash_off():
             if p.isdigit() and open(f'/proc/{p}/comm').read().strip() == 'sdl_display': os.kill(int(p), signal.SIGTERM)
         except OSError: pass
 
-for f in ('/tmp/lumen-splash-shown', '/tmp/lumen-boot-splash', '/tmp/lumen-presented', '/tmp/lumen-splash.sh'):
+for f in ('/tmp/lpsx-splash-shown', '/tmp/lpsx-boot-splash', '/tmp/lpsx-presented', '/tmp/lpsx-splash.sh'):
     if os.path.exists(f): os.remove(f)
 
 ev("Sony's boot animation ends (black)")
 if not BEFORE:
     # start: the splash on Sony's Weston (720p pictures), and the launcher for boot.sh
-    open('/tmp/lumen-splash.sh', 'w').write(f'#!/bin/sh\nexec sh "{PAYLOAD}/splash.sh" "$@"\n')
-    subprocess.Popen(['sh', '/tmp/lumen-splash.sh'], env=ENV, stderr=open(f'{OUT}/splash.log', 'a'))
+    open('/tmp/lpsx-splash.sh', 'w').write(f'#!/bin/sh\nexec sh "{PAYLOAD}/splash.sh" "$@"\n')
+    subprocess.Popen(['sh', '/tmp/lpsx-splash.sh'], env=ENV, stderr=open(f'{OUT}/splash.log', 'a'))
     ev('start: boot splash started (splash.sh)')
 time.sleep(0.5); ev('start: Sony UI stopped, modules; boot.sh starts')
 if BEFORE:
@@ -54,30 +54,30 @@ else:
     time.sleep(1.0); ev('boot.sh: compositor unpacked; splash off, Weston stops'); splash_off()
 time.sleep(GAP); ev(f'boot.sh: new compositor up ({GAP:.1f} s, simulated)')
 if not BEFORE:
-    subprocess.Popen(['sh', '/tmp/lumen-splash.sh', '1080p' if h == '1080' else '720p'], env=ENV,
+    subprocess.Popen(['sh', '/tmp/lpsx-splash.sh', '1080p' if h == '1080' else '720p'], env=ENV,
                      stderr=open(f'{OUT}/splash.log', 'a'))
     ev('boot.sh: boot splash again (1080p pictures)')
 time.sleep(1.2); ev('boot.sh: buttons daemon, logs; frontend starts')
 if not BEFORE:
-    open('/tmp/lumen-boot-splash', 'w').close()
-    def watcher():   # boot.sh: the boot splash goes when Lumen's own is on screen
-        while not (os.path.exists('/tmp/lumen-splash-shown') or os.path.exists('/tmp/lumen-presented')): time.sleep(0.1)
-        time.sleep(0.2); splash_off(); ev("boot.sh: Lumen's splash is up, boot splash closed")
+    open('/tmp/lpsx-boot-splash', 'w').close()
+    def watcher():   # boot.sh: the boot splash goes when LPSX's own is on screen
+        while not (os.path.exists('/tmp/lpsx-splash-shown') or os.path.exists('/tmp/lpsx-presented')): time.sleep(0.1)
+        time.sleep(0.2); splash_off(); ev("boot.sh: LPSX's splash is up, boot splash closed")
     threading.Thread(target=watcher, daemon=True).start()
-t_lumen = time.time()
-lumen = subprocess.Popen(['/tmp/app/lumen', '--root', '/media', '--home', '/media/lumen', '--log', f'{OUT}/lumen.log'], env=ENV)
+t_lpsx = time.time()
+lpsx = subprocess.Popen(['/tmp/app/lpsx', '--root', '/media', '--home', '/media/lpsx', '--log', f'{OUT}/lpsx.log'], env=ENV)
 startup = None
-while time.time() - t_lumen < 30 and startup is None:
+while time.time() - t_lpsx < 30 and startup is None:
     time.sleep(0.05)
     try:
-        for line in open(f'{OUT}/lumen.log'):
+        for line in open(f'{OUT}/lpsx.log'):
             if line.startswith('startup '): startup = line.strip()
     except OSError: pass
-ev(f'lumen: dashboard ({startup})')
+ev(f'lpsx: dashboard ({startup})')
 time.sleep(2.0)
-stop.set(); lumen.terminate(); splash_off()
-try: lumen.wait(5)
-except subprocess.TimeoutExpired: lumen.kill()
+stop.set(); lpsx.terminate(); splash_off()
+try: lpsx.wait(5)
+except subprocess.TimeoutExpired: lpsx.kill()
 xvfb.terminate()
 
 # what was on screen: black stretches, and a contact sheet

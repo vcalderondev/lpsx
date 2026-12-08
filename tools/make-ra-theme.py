@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Generate the art of Lumen's RetroArch menu: Ozone's "Lumen PSX" colour theme
+"""Generate the art of LPSX's RetroArch menu: Ozone's "LPSX" colour theme
 (psc-platform retroarch/patches/0005) reads it from <assets>/ozone/png/.
 
-Shapes only, in the lumen-design tokens: the focused row is a quiet white fill (glass
-selected, white 16 %) inside a 3 px white focus ring; the switch is Lumen's ui_switch
+Shapes only, in the lpsx-design tokens: the focused row is a quiet white fill (glass
+selected, white 16 %) inside a 3 px white focus ring; the switch is LPSX's ui_switch
 (a pill track and a light knob); a chosen item is an accent dot (ui_mark).
 
   ozone/png/cursor_border.png        the focus ring, 80x80 9-slice (white, Ozone tints it)
-  ozone/png/lumen/cursor_noborder.png the focused row's fill, 80x80 9-slice
-  ozone/png/lumen/cursor_static.png  fill + ring in one (the on-screen keyboard's cursor)
-  ozone/png/lumen/switch.png         the switch track: a white pill, 46x26 at 2x
-  ozone/png/lumen/switch_knob.png    the switch knob: a white disc, 20 px at 2x
-  ozone/png/lumen/check.png          the chosen item: an accent dot, 30 px box at 2x
+  ozone/png/lpsx/cursor_noborder.png the focused row's fill, 80x80 9-slice
+  ozone/png/lpsx/cursor_static.png  fill + ring in one (the on-screen keyboard's cursor)
+  ozone/png/lpsx/switch.png         the switch track: a white pill, 46x26 at 2x
+  ozone/png/lpsx/switch_knob.png    the switch knob: a white disc, 20 px at 2x
+  ozone/png/lpsx/check.png          the chosen item: an accent dot, 30 px box at 2x
 
 Ozone draws the cursor slices with a 20 px corner (scaled with the menu), so the ring's
 corner radius stays inside it. Drawn at 8x and downsampled (smooth edges).
@@ -83,15 +83,15 @@ def disc(box, dia, rgb):
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "assets", "retroarch")
     png = os.path.join(out, "ozone", "png")
-    lumen = os.path.join(png, "lumen")
-    os.makedirs(lumen, exist_ok=True)
+    lpsx = os.path.join(png, "lpsx")
+    os.makedirs(lpsx, exist_ok=True)
     r, f = ring(), fill()
     r.save(os.path.join(png, "cursor_border.png"))
-    f.save(os.path.join(lumen, "cursor_noborder.png"))
-    Image.alpha_composite(f, r).save(os.path.join(lumen, "cursor_static.png"))
-    pill(92, 52).save(os.path.join(lumen, "switch.png"))
-    disc(40, 40, WHITE).save(os.path.join(lumen, "switch_knob.png"))
-    disc(60, 22, ACCENT).save(os.path.join(lumen, "check.png"))
+    f.save(os.path.join(lpsx, "cursor_noborder.png"))
+    Image.alpha_composite(f, r).save(os.path.join(lpsx, "cursor_static.png"))
+    pill(92, 52).save(os.path.join(lpsx, "switch.png"))
+    disc(40, 40, WHITE).save(os.path.join(lpsx, "switch_knob.png"))
+    disc(60, 22, ACCENT).save(os.path.join(lpsx, "check.png"))
     print("wrote", os.path.normpath(png))
 
 
