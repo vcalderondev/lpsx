@@ -25,7 +25,8 @@ typedef struct {
    int has_cover;
    float col[3];               /* average cover colour */
    float acc[3];               /* accent: most saturated hue cluster of the cover */
-   int tex_w, tex_h;           /* size of the cover texture (tile cover-fit) */
+   int tex_w, tex_h;           /* the cover's proportions (tile cover-fit): the image's size */
+   int tex_px;                 /* texels of the texture's top level (cover cache, main.c) */
    double tex_used;            /* last time it was near the selection (cover cache) */
 } game_t;
 

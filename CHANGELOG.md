@@ -31,6 +31,10 @@ Platform: lumen-play v0.2.0; lpsx-nes and lpsx-snes v0.2.0; lpsx-gba and lpsx-md
   `<saves>/retroarch-backup/<game>.srm`, once; that copy is never changed or removed. A
   save RetroArch kept in a core folder (`<saves>/<core>/`) is copied to `<saves>/`, where
   both emulators read it.
+- `debug/perf`: a line per second on the covers (decode, upload, request to on screen);
+  the `fps` line every 5 s says how much the covers hold on the GPU.
+- `tools/menu-cost`: the dashboard's CPU costs on the A35 (covers, backgrounds, texts, the
+  interface sounds), estimated on the Mac under qemu-arm.
 
 ### Changed
 - `systems/nes.ini`, `snes.ini`, `gba.ini` and `megadrive.ini`: `runner = native`, so
@@ -44,6 +48,19 @@ Platform: lumen-play v0.2.0; lpsx-nes and lpsx-snes v0.2.0; lpsx-gba and lpsx-md
 - Save states: RetroArch's and Lumen's are different formats. Lumen's emulators keep theirs
   in `<states>/native/`, and a state made in RetroArch cannot be loaded by them (nor the
   other way round); "Save and exit" in RetroArch does not resume in Lumen's emulator.
+- The dashboard shows about 0.8 s sooner at every start, the return from a game included.
+  It waited for the audio thread (`boot: audio wait 962 ms` of a 1763 ms start on the
+  console), which spent ~0.9 s synthesising the interface sounds with a `sinf` / `cosf` /
+  `expf` per sample. They are now made with recurrences: 1.1 G -> 77 M instructions
+  (`tools/menu-cost`), the same sounds within one step of the 16-bit output.
+- Covers fill in faster on a new system or a page turn: two decoders instead of one (a
+  512 px PNG cover is ~27 ms of the A35), and both results uploaded in the frame they
+  arrive.
+- Covers take a quarter of the GPU memory and of the upload: the top mipmap level, which
+  the shelf never samples (more than sqrt(2) texels per pixel on the selected tile), is
+  halved before the upload. Same picture on the shelf (psc-sim, 1080p, real GBA covers:
+  the selected tile within 4/255). `cover_trilinear=1` keeps every level.
+- The cover cache is 24 MB instead of 32: about 68 square covers at 1080p instead of 23.
 
 ## [0.29.0] - 2026-12-07
 

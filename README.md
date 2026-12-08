@@ -392,6 +392,7 @@ third_party/                  SDL_image 2.0.1 / SDL_ttf 2.0.14 headers (zlib lic
 tools/install.sh              USB installer
 tools/check-lang.sh           checks the translation files against es.lang
 tools/make-ra-theme.py        draws the RetroArch menu theme's art (assets/retroarch/)
+tools/menu-cost/              the dashboard's CPU costs on the A35, estimated on the Mac (qemu-arm)
 ```
 
 ## Releases and license
