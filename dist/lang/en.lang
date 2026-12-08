@@ -237,6 +237,7 @@ display.theme_apply = Apply the theme
 display.no_themes = No themes in lumen/themes
 display.theme_confirm = LPSX will restart to apply the theme.
 display.crt = CRT filter
+display.crt_scanlines = Scanlines
 display.crt_soft = Soft
 display.crt_strong = Strong
 confirm.restart = Restart

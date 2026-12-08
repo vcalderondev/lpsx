@@ -39,6 +39,7 @@
 # instead, when the request names one (core= a path, not "native").
 # Its states are its own format, so they live in <states>/native. Its save RAM is
 # RetroArch's: the same <saves>/<content name>.srm, the same raw bytes (lumen_native_saves).
+# With the CRT filter on (any level) it draws its own scanlines: --option video_scanlines=on.
 # Homebrew apps (launch request kind=app): content is a native program, started from its
 # folder with the frontend's video driver; its pid is in /tmp/lumen-app.pid (RESET / OPEN
 # quit it, lumen-buttons).
@@ -107,7 +108,7 @@ lumen_parse_launch() {
   case "$L_KIND" in app) ;; *) L_KIND=game ;; esac
   case "$L_RUNNER" in native) ;; *) L_RUNNER=retroarch ;; esac
   case "$L_ENGINE" in *[!a-z0-9_-]*) L_ENGINE="" ;; esac
-  case "$L_CRT" in soft|strong|soft-quality|strong-quality) ;; *) L_CRT="" ;; esac
+  case "$L_CRT" in scanlines|soft|strong|scanlines-quality|soft-quality|strong-quality) ;; *) L_CRT="" ;; esac
   [ "$L_KIND" = app ] && [ -n "$L_CONTENT" ] && return 0
   [ -n "$L_CORE" ] && [ -n "$L_CONTENT" ]
 }
@@ -182,7 +183,7 @@ lumen_merge_opt() {
 # handed over with --appendconfig. RetroArch keeps the FIRST copy of a key within one
 # file, so these lines must never just be concatenated after its retroarch.cfg.
 # The merged .opt needs no line here: RetroArch reads its per-core file by itself.
-# CRT filter (request crt=soft|strong, or soft-quality|strong-quality when settings.ini has
+# CRT filter (request crt=scanlines|soft|strong, or <level>-quality when settings.ini has
 # crt_shader=quality: the heavier maths): shaders on, before the ra.* lines so it wins, and
 # the preset in LUMEN_RA_SHADER for run_retroarch's --set-shader (RetroArch 1.22 has no
 # cfg key for the shader path: --set-shader acts as a global auto-shader preset).
@@ -410,6 +411,7 @@ lumen_run_native() {
     ${L_SAVES:+--save-dir "${L_SAVES}"} --state-dir "${L_STATES}" \
     --slot "${LUMEN_RESUME_SLOT}" ${LUMEN_RA_ENTRYSLOT:+--entryslot "${LUMEN_RA_ENTRYSLOT}"} \
     --pidfile /tmp/lumen-play.pid --controller-db "${LUMEN_HOME}/gamecontrollerdb.txt" \
+    ${L_CRT:+--option video_scanlines=on} \
     "${L_CONTENT}" > "${LOG}/lumen-play.log" 2>&1
   lp_rc=$?
   slog "lumen-play exit=${lp_rc}"

@@ -35,6 +35,15 @@ Platform: lumen-play v0.2.0; lpsx-nes and lpsx-snes v0.2.0; lpsx-gba and lpsx-md
   the `fps` line every 5 s says how much the covers hold on the GPU.
 - `tools/menu-cost`: the dashboard's CPU costs on the A35 (covers, backgrounds, texts, the
   interface sounds), estimated on the Mac under qemu-arm.
+- CRT filter level "Scanlines" (Settings -> Display -> CRT filter: Off, Scanlines, Soft,
+  Strong; `crt = scanlines`): the lines alone, the lightest pass. A parabola per line, no
+  mask, curvature or glow; on psc-sim's software GPU it adds about 0.3 ms to a frame in
+  RetroArch against 2.6 ms for Soft. In the menu it needs no offscreen frame: the menu draws
+  straight to the screen and the lines are blended over it (no extra 1080p buffer, about
+  2 ms less per frame there than a pass through one). The same in the menu, in RetroArch
+  (`shaders/crt-lumen-scanlines.glslp`) and in Lumen's own emulators.
+- Lumen's own emulators get scanlines (lumen-play's `video_scanlines`) whenever the CRT
+  filter is on: lumen-play has no other CRT look yet.
 
 ### Changed
 - `systems/nes.ini`, `snes.ini`, `gba.ini` and `megadrive.ini`: `runner = native`, so

@@ -17,7 +17,7 @@
  *            (extract-dash.py pulls its shaders out of that src/crt.c) or dash-off (a copy)
  *   live   - the dashboard's CRT pass as it is: this program links src/crt.c and calls
  *            crt_begin() / crt_end() on a 1280x720 pbuffer; the level is soft, or strong
- *            when SCAN > 0.5
+ *            when SCAN > 0.5, scanlines when MASK is 0
  * prints: ms/frame (best of 3 runs of FRAMES frames each) */
 #define EGL_EGLEXT_PROTOTYPES
 #include <EGL/egl.h>
@@ -128,6 +128,7 @@ static void uniforms(GLuint p, float ow, float oh, float iw, float ih, float tw,
    glUseProgram(p);
    glUniformMatrix4fv(glGetUniformLocation(p, "MVPMatrix"), 1, GL_FALSE, mvp);
    glUniform2f(glGetUniformLocation(p, "OutputSize"), ow, oh);
+   glUniform1f(glGetUniformLocation(p, "SCAN_DEPTH"), par[0]);   /* crt-lumen-scanlines.glsl */
    glUniform2f(glGetUniformLocation(p, "InputSize"), iw, ih);
    glUniform2f(glGetUniformLocation(p, "TextureSize"), tw, th);
    glUniform1i(glGetUniformLocation(p, "Texture"), 0);
@@ -216,7 +217,7 @@ int main(int argc, char **argv)
       EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_NONE };
    static const EGLint ctx_attr[] = { EGL_CONTEXT_MAJOR_VERSION, 3, EGL_NONE };
    const char *mode;
-   int live, frames, iw, ih, tw = 1024, th = 512, vpw, vpx, run, f;
+   int live, redraw, frames, iw, ih, tw = 1024, th = 512, vpw, vpx, run, f;
    float par[5], xamt, yamt;
    unsigned char *src;
    GLuint crt = 0, stock, vao, vbo, srctex, scr, scrtex, fbo = 0, fbotex = 0;
@@ -249,9 +250,10 @@ int main(int argc, char **argv)
 
    stock = program(STOCK);
    live = !strcmp(mode, "live");
-   if (live) g_level = par[0] > 0.5f ? "strong" : "soft";
+   if (live) g_level = par[0] > 0.5f ? "strong" : (par[1] == 0.0f ? "scanlines" : "soft");   /* no mask: the scanlines level */
    else if (!strcmp(mode, "dash")) crt = dash_program(argv[2]);
    else if (strcmp(mode, "none")) crt = program(slurp(argv[2]));
+   redraw = (getenv("CRT_BENCH_REDRAW") && atoi(getenv("CRT_BENCH_REDRAW"))) || (live && par[1] == 0.0f);
    glGenVertexArrays(1, &vao); glBindVertexArray(vao);
    glGenBuffers(1, &vbo);
 
@@ -296,8 +298,10 @@ int main(int argc, char **argv)
          if (live)
          {
             double t1;
-            if (run == 0 && f == 0)
-            {  /* the scene, once: SRC drawn into crt.c's target */
+            if ((run == 0 && f == 0) || redraw)
+            {  /* the scene: SRC drawn into crt.c's target (once), or every frame with
+                * CRT_BENCH_REDRAW=1 (whole frames, as the dashboard draws them; the
+                * scanlines level draws over the window, so it always needs it) */
                crt_begin(SCR_W, SCR_H);
                glViewport(0, 0, SCR_W, SCR_H);
                uniforms(stock, SCR_W, SCR_H, iw, ih, tw, th, par);

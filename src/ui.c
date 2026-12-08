@@ -161,7 +161,7 @@ float ui_segmented(ui_seg_t *s, float xr, float cy, const char *const *opts, int
    const float sy = cy - UI_CTL_H * 0.5f, ri = 9 < UI_CTL_R ? 9 : UI_CTL_R;
    float total = 6, sx, on[4], ont[4] = { 0.043f, 0.047f, 0.063f, a }, dim[4];
    int k;
-   if (n > 3) n = 3;
+   if (n > 4) n = 4;
    for (k = 0; k < n; k++) { label_set(&s->l[k], g_font_caps ? g_font_caps : g_font_small, opts[k]); total += s->l[k].w + 28; }
    theme_color(TC_TEXT, on); on[3] = a;
    if (on[0] + on[1] + on[2] < 1.5f) ont[0] = ont[1] = ont[2] = 0.98f;   /* a dark text colour: light on it */
