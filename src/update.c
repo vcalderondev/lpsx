@@ -26,7 +26,7 @@
 #include "version.h"
 
 #define REPO        "vcalderondev/lpsx"
-#define RELEASES    "https://lpsx.dev/services/releases"      /* lpsx-web netlify/functions/releases.mts */
+#define RELEASES    "https://lpsx.dev/services/releases?home=lpsx"   /* lpsx-web netlify/functions/releases.mts: the lpsx-v*.zip (without home: the lumen-psx one, for consoles from before the rename) */
 #define GH_LATEST   "https://api.github.com/repos/" REPO "/releases/latest"
 #define CDN         "https://github.com/" REPO "/releases/download/"
 #define BOOT_DIR    "d8781dae-c45c-4fc1-b961-e03eedebbffb"
