@@ -16,7 +16,7 @@ Lumen's emulators; they stay in place and load again if RetroArch is picked for 
 lpsx-snes runs a frame in about 7.3 ms on the console, of 16.7 ms.
 The dashboard starts about 0.8 s sooner and fills covers in faster with a quarter of the
 GPU memory, and the CRT filter gains a Scanlines level, the lightest pass.
-Platform: lumen-play v0.2.0; lpsx-nes and lpsx-snes v0.2.0; lpsx-gba and lpsx-md v0.1.0
+Platform: lumen-play v0.2.0; lpsx-nes v0.2.0; lpsx-snes v0.2.1; lpsx-gba and lpsx-md v0.1.0
 (`native.lock`).
 
 ### Added
@@ -50,6 +50,9 @@ Platform: lumen-play v0.2.0; lpsx-nes and lpsx-snes v0.2.0; lpsx-gba and lpsx-md
   filter is on: lumen-play has no other CRT look yet.
 
 ### Changed
+- lpsx-snes v0.2.1: an HDMA channel the game enables partway through a frame now runs
+  (they were all left finished at the frame's start). In Aladdin the far background no
+  longer drifts while Aladdin stands still: its per-line scroll table applies again.
 - `systems/nes.ini`, `snes.ini`, `gba.ini` and `megadrive.ini`: `runner = native`, so
   Lumen's emulator runs these systems unless Settings → Library → Emulators says RetroArch
   (`emulator.nes`, `emulator.snes`, `emulator.gba`, `emulator.megadrive`); a choice already
