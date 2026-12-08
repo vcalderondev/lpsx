@@ -7,9 +7,11 @@ Each release zip also lists the psc-platform components it ships (`lumen/VERSION
 
 ### Added
 - CRT filter level "Scanlines" (Settings -> Display -> CRT filter: Off, Scanlines, Soft,
-  Strong; `crt = scanlines`): the lines alone, the lightest pass. One fetch and a parabola
-  per line, no mask, curvature or glow; on psc-sim's software GPU it adds about 0.3 ms to a
-  frame against 2.6 ms for Soft. The same in the menu, in RetroArch
+  Strong; `crt = scanlines`): the lines alone, the lightest pass. A parabola per line, no
+  mask, curvature or glow; on psc-sim's software GPU it adds about 0.3 ms to a frame in
+  RetroArch against 2.6 ms for Soft. In the menu it needs no offscreen frame: the menu draws
+  straight to the screen and the lines are blended over it (no extra 1080p buffer, about
+  2 ms less per frame there than a pass through one). The same in the menu, in RetroArch
   (`shaders/crt-lumen-scanlines.glslp`) and in Lumen's own emulators.
 - Lumen's own emulators get scanlines (lumen-play's `video_scanlines`) whenever the CRT
   filter is on: lumen-play has no other CRT look yet.

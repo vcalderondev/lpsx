@@ -130,34 +130,37 @@ static const char *FS_MESH =
    "   float k = vK;\n"
    FS_TAIL;
 
-/* The "scanlines" level: the lines alone, the lightest pass there is. One triangle, one
- * bilinear fetch and three mediump operations per pixel (a parabola per virtual line,
- * 1 - depth * (2f)^2, times a gain that wins back the light it takes); no mask, no
- * curvature, no edge, no vignette. */
+/* The "scanlines" level: the lines alone, the lightest pass there is. It needs no
+ * offscreen target: the frame is drawn straight into the window (crt_target() is 0) and
+ * one triangle scales it by the line's gain with the blend unit, which a tile-based GPU
+ * (the console's PowerVR) runs on chip. The parabola per virtual line,
+ * gain (1 - depth (2f)^2) with f = t - 1/2, is written as A + B (t - t^2), A = gain
+ * (1 - depth) and B = 4 depth gain from the CPU; gain wins back the light it takes. The
+ * blend is GL_DST_COLOR x src + GL_CONSTANT_COLOR x dst = dst (src + A): the shader
+ * writes only B (t - t^2), in 0..depth gain, so the gain can go above 1 (a colour output
+ * cannot) and the part the output's precision rounds is the small one, A staying exact
+ * in the blend colour. No texture, no fetch, no resolve of a target: per pixel one
+ * fract, one multiply-add and one multiply. No mask, no curvature, no edge, no vignette. */
 static const char *VS_LINE =
    "#version 300 es\n"
-   "uniform vec4 kC;\n"           /* virtual lines, line phase, depth, gain */
-   "out highp vec2 vUv;\n"
+   "uniform vec3 kC;\n"           /* virtual lines, line phase, B */
    "out highp float vYl;\n"
-   "flat out mediump vec2 vS;\n"
+   "flat out mediump float vB;\n"
    "void main() {\n"
    "   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));\n"
-   "   vUv = p;\n"
    "   vYl = p.y * kC.x + kC.y;\n"
-   "   vS = vec2(kC.z * 4.0, kC.w);\n"
+   "   vB = kC.z;\n"
    "   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);\n"
    "}\n";
 static const char *FS_LINE =
    "#version 300 es\n"
    "precision mediump float;\n"
-   "uniform sampler2D uTex;\n"
-   "in highp vec2 vUv;\n"
    "in highp float vYl;\n"
-   "flat in mediump vec2 vS;\n"
+   "flat in mediump float vB;\n"
    "out vec4 oc;\n"
    "void main() {\n"
-   "   float f = fract(vYl) - 0.5;\n"
-   "   oc = vec4(texture(uTex, vUv).rgb * (vS.y - vS.y * vS.x * f * f), 1.0);\n"
+   "   float t = fract(vYl);\n"
+   "   oc = vec4(vec3(vB * (t - t * t)), 1.0);\n"
    "}\n";
 
 /* mesh: cells per half width / height up to where the corner starts, lines across each
@@ -174,13 +177,14 @@ typedef void (*fbtex_ms_fn)(GLenum, GLenum, GLenum, GLuint, GLint, GLsizei);
 typedef void (*rb_ms_fn)(GLenum, GLsizei, GLenum, GLsizei, GLsizei);
 
 static GLuint s_lprog;                         /* the scanlines level's program (FS_LINE) */
-static GLint  s_luTex, s_luC;
+static GLint  s_luC;
 static GLuint s_prog, s_vao, s_vbo, s_ibo, s_fbo, s_tex, s_depth, s_msfbo, s_mscol;
 static GLint  s_uTex, s_uA, s_uB, s_uC, s_uE, s_uK;
 static int    s_mesh = -1;                     /* the program in s_prog: 0 per pixel, 1 mesh */
 static int    s_mesh_w, s_mesh_h, s_mesh_lv;   /* what the mesh was built for */
 static int    s_w, s_h, s_samples, s_mode;   /* mode: 0 plain, 1 on-chip MSAA, 2 MSAA + blit */
 static int    s_failed, s_on, s_level;
+static int    s_lw, s_lh;                       /* the window, for the scanlines pass (it has no target) */
 
 int crt_level(void)
 {
@@ -192,7 +196,7 @@ int crt_level(void)
 
 const char *crt_id(int level) { return level >= 0 && level < CRT_LEVELS ? k_ids[level] : k_ids[0]; }
 
-GLuint crt_target(void) { return s_on ? (s_mode == 2 ? s_msfbo : s_fbo) : 0; }
+GLuint crt_target(void) { return s_on && s_level != CRT_SCANLINES ? (s_mode == 2 ? s_msfbo : s_fbo) : 0; }
 
 static GLuint compile(GLenum type, const char *src)
 {
@@ -255,7 +259,6 @@ static int line_init(void)
    glDeleteShader(fs);
    glGetProgramiv(s_lprog, GL_LINK_STATUS, &ok);
    if (!ok) { logf_("crt: scanlines program link failed"); glDeleteProgram(s_lprog); s_lprog = 0; return -1; }
-   s_luTex = glGetUniformLocation(s_lprog, "uTex");
    s_luC = glGetUniformLocation(s_lprog, "kC");
    if (!s_vao)
    {
@@ -416,11 +419,13 @@ int crt_begin(int w, int h)
 {
    s_on = 0;
    s_level = crt_level();
+   s_lw = w; s_lh = h;
    if (s_level != CRT_OFF && !s_failed)
    {
       if (s_level == CRT_SCANLINES)
-      {
+      {  /* drawn over the window itself: no target (give back one left by another level) */
          if (!s_lprog && line_init() < 0) s_failed = 1;
+         if (s_fbo) target_free();
       }
       else
       {
@@ -428,7 +433,7 @@ int crt_begin(int w, int h)
          if (s_prog && mesh != s_mesh) { glDeleteProgram(s_prog); s_prog = 0; }   /* the setting changed */
          if (!s_prog && program_init(mesh) < 0) s_failed = 1;
       }
-      if (!s_failed && (w != s_w || h != s_h) && target_init(w, h) < 0) s_failed = 1;
+      if (!s_failed && s_level != CRT_SCANLINES && (w != s_w || h != s_h) && target_init(w, h) < 0) s_failed = 1;
       if (s_failed) logf_("crt: filter unavailable, drawing without it");
       else s_on = 1;
    }
@@ -455,6 +460,39 @@ void crt_end(void)
    float gain, per, rad;
    const int lv = s_level;
    if (!s_on) return;
+   if (lv == CRT_SCANLINES)
+   {  /* multiply the lines into the window (see VS_LINE): the frame is already there */
+      const float d = k_lv[lv].scan, g = 1.0f / (1.0f - d / 3.0f);
+      GLint vp[4], bsrc = 0, bdst = 0, bsrca = 0, bdsta = 0;
+      glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
+      glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+      glGetIntegerv(GL_VIEWPORT, vp);
+      glGetIntegerv(GL_BLEND_SRC_RGB, &bsrc); glGetIntegerv(GL_BLEND_DST_RGB, &bdst);
+      glGetIntegerv(GL_BLEND_SRC_ALPHA, &bsrca); glGetIntegerv(GL_BLEND_DST_ALPHA, &bdsta);
+      blend = glIsEnabled(GL_BLEND); depth = glIsEnabled(GL_DEPTH_TEST); scissor = glIsEnabled(GL_SCISSOR_TEST);
+      glBindFramebuffer(GL_FRAMEBUFFER, 0);
+      glDisable(GL_DEPTH_TEST); glDisable(GL_SCISSOR_TEST);
+      glEnable(GL_BLEND);
+      glGetFloatv(GL_BLEND_COLOR, cc);
+      glBlendColor(g * (1.0f - d), g * (1.0f - d), g * (1.0f - d), 0.0f);
+      glBlendFuncSeparate(GL_DST_COLOR, GL_CONSTANT_COLOR, GL_ZERO, GL_ONE);   /* rgb dst (src + A), alpha kept */
+      per = (float)(s_lh >= 1000 ? k_lv[lv].per1080 : k_lv[lv].per720);
+      glViewport(0, 0, s_lw, s_lh);
+      glUseProgram(s_lprog);
+      glUniform3f(s_luC, s_lh / per, 0.5f - 0.5f / per, 4.0f * d * g);
+      glBindVertexArray(s_vao);
+      glDisableVertexAttribArray(0);                      /* gl_VertexID only */
+      glDrawArrays(GL_TRIANGLES, 0, 3);
+      glBlendFuncSeparate(bsrc, bdst, bsrca, bdsta);
+      glBlendColor(cc[0], cc[1], cc[2], cc[3]);
+      if (!blend) glDisable(GL_BLEND);
+      if (depth) glEnable(GL_DEPTH_TEST);
+      if (scissor) glEnable(GL_SCISSOR_TEST);
+      glViewport(vp[0], vp[1], vp[2], vp[3]);
+      glBindVertexArray(vao);
+      glUseProgram(prog);
+      return;
+   }
    if (s_mode == 2)
    {
       glBindFramebuffer(GL_READ_FRAMEBUFFER, s_msfbo);
@@ -476,19 +514,6 @@ void crt_end(void)
    blend = glIsEnabled(GL_BLEND); depth = glIsEnabled(GL_DEPTH_TEST); scissor = glIsEnabled(GL_SCISSOR_TEST);
    glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST); glDisable(GL_SCISSOR_TEST);
    glViewport(0, 0, s_w, s_h);
-   if (lv == CRT_SCANLINES)
-   {  /* the light pass: the parabola's mean is 1 - depth / 3, the gain gives it back */
-      const float d = k_lv[lv].scan;
-      per = (float)(s_h >= 1000 ? k_lv[lv].per1080 : k_lv[lv].per720);
-      glUseProgram(s_lprog);
-      glUniform1i(s_luTex, 0);
-      glUniform4f(s_luC, s_h / per, 0.5f - 0.5f / per, d, 1.0f / (1.0f - d / 3.0f));
-      glBindTexture(GL_TEXTURE_2D, s_tex);
-      glBindVertexArray(s_vao);
-      glDisableVertexAttribArray(0);                      /* gl_VertexID only */
-      glDrawArrays(GL_TRIANGLES, 0, 3);
-      goto restore;
-   }
    /* the mask and the scanlines take light away: win most of it back (bright parts clip) */
    gain = powf(1.0f / ((1.0f - 0.35f * k_lv[lv].scan) * (1.0f - 0.667f * k_lv[lv].mask)), 0.85f);
    per = (float)(s_h >= 1000 ? k_lv[lv].per1080 : k_lv[lv].per720);
@@ -521,7 +546,6 @@ void crt_end(void)
       glDrawArrays(GL_TRIANGLES, 0, 3);
    }
 
-restore:
    glClearColor(cc[0], cc[1], cc[2], cc[3]);
    glBindBuffer(GL_ARRAY_BUFFER, (GLuint)abuf);
    glBindVertexArray(vao);
