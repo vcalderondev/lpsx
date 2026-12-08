@@ -62,7 +62,9 @@
 #include "crt.h"
 #include "playdialog.h"
 
-#define COVER_CACHE_BYTES (32.0 * 1024 * 1024)   /* covers kept on the GPU */
+/* covers kept on the GPU: ~68 square covers at 1080p (halved, cover_halve), ~24 of the
+ * wide ones that keep their full size */
+#define COVER_CACHE_BYTES (24.0 * 1024 * 1024)
 
 /* ------------------------------------------------------------------------ */
 /* logging                                                                   */
