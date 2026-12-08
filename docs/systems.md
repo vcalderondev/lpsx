@@ -34,8 +34,11 @@ core = pcsx_rearmed_libretro.so ; <home>/cores/<core>
                                 ; emulators: Settings > Library > Emulators picks one
                                 ; (emulator.<id> = retroarch | lumen in settings.ini)
 ; runner = retroarch            ; the emulator without a setting: retroarch (default) or native.
-                                ; runner = native and no core: Lumen's emulator only, with no
-                                ; RetroArch to fall back to (engine defaults to the id)
+                                ; runner = native with a core (nes, snes, gba, megadrive): Lumen's emulator by
+                                ; default, and a game it refuses (a chip, a mapper, a .zip)
+                                ; starts in the core. runner = native and no core: Lumen's
+                                ; emulator only, with no RetroArch to fall back to (engine
+                                ; defaults to the id)
 
 [media]
 kind   = disc                   ; disc | cartridge | arcade | card: the badge on the tile

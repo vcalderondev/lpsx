@@ -5026,8 +5026,10 @@ int main(int argc, char **argv)
       if (req.app) snprintf(core, sizeof(core), "app");   /* no libretro core: run.sh runs the program */
       else if (settings_runs_native(lp->id, lp->runner, lp->core, lp->has_engine))
       {  /* lumen-play runs it with the system's own emulator (docs/systems.md, [launch]; the
-          * Emulators page of the settings when the system also has a RetroArch core) */
-         snprintf(core, sizeof(core), "native");
+          * Emulators page of the settings when the system also has a RetroArch core). The
+          * core stays in the request when there is one: run.sh starts the game in it when
+          * Lumen's emulator refuses it (a chip or a mapper it does not have yet) */
+         if (!lp->core[0]) snprintf(core, sizeof(core), "native");
          req.runner = "native"; req.engine = lp->engine;
       }
       req.core = core; req.content = g->content; req.system = lp->id; req.title = g->title;
@@ -5043,7 +5045,7 @@ int main(int argc, char **argv)
          req.crt = crt;
       }
       req.demo_seconds = demo && lp->demo_seconds > 0 ? lp->demo_seconds : settings_get_int("demo_seconds", 60, 20, 300);
-      if (lp->has_gfx && !req.app && !req.runner)   /* a native port or engine has no core to configure */
+      if (lp->has_gfx && !req.app && lp->core[0])   /* also for an engine: its RetroArch fallback */
       {
          char gkey[48];
          const char *gv, *nat;

@@ -22,9 +22,16 @@ made by [Víctor Calderón](https://vcalderon.dev/)
   without RetroArch's banners or debug lines, and RetroArch's in-game menu (Select + Start)
   wears Lumen's look: Outfit, flat navy-black, a white focus ring, Lumen's switches and the
   PlayStation button glyphs (Ozone's "Lumen PSX" theme from psc-platform)
-- Lumen's own emulators (beta): a system that has one besides its RetroArch core (NES) can
-  run its games in lumen-play instead, chosen system by system in Settings → Library →
-  Emulators (RetroArch stays the default). In such a game, OPEN or PS brings Lumen's own
+- Lumen's own emulators: the NES, the Super Nintendo, the Game Boy Advance and the Mega
+  Drive run in lumen-play, Lumen's game runner, with Lumen's emulators (lpsx-nes, lpsx-snes,
+  lpsx-gba, lpsx-md) instead of RetroArch's cores. A game
+  they cannot run yet (a SNES coprocessor chip such as DSP, Super FX or SA-1, a SNES ROM over
+  4 MB, a NES mapper they lack, a `.zip`) starts in RetroArch's core instead. Settings →
+  Library → Emulators picks RetroArch for a system instead. Both use the same save files
+  (`<saves>/<game>.srm`, the same bytes), so a game keeps its progress either way; the
+  first time Lumen's emulator runs a game, RetroArch's save is also copied to
+  `<saves>/retroarch-backup/`. Save states do not carry over between the two: each
+  emulator keeps its own (Lumen's in `<states>/native/`). In such a game, OPEN or PS brings Lumen's own
   pause screen: the game as a tile, a timeline of the last minutes to go back to (one
   picture a second), continue, save a state, reset, save and exit, quit
 - small: a single <!-- lumen-size -->~465 KB<!-- /lumen-size --> binary; only covers near
@@ -142,7 +149,9 @@ USB layout:
                               directly under /lumen still work (fallback)
 /lumen/cores/*.so             libretro cores (PlayStation: pcsx_rearmed_libretro.so)
 /lumen/lumen-play             Lumen's game runner for its own emulators (built in lumen-play)
-/lumen/engines/lpsx-<id>.so   Lumen's own emulators (NES: lpsx-nes.so, built in lpsx-nes)
+/lumen/engines/lpsx-<id>.so   Lumen's own emulators (NES: lpsx-nes.so, SNES: lpsx-snes.so,
+                              GBA: lpsx-gba.so, Mega Drive: lpsx-md.so, each built in its
+                              own repository)
 /lumen/shaders/               CRT filter presets for RetroArch
 /lumen/themes/<id>/           themes (docs/themes.md)
 /lumen/state.txt, logs/       last selection, logs (lumen.log and buttons.log are fsync'ed
@@ -319,7 +328,8 @@ sounds; sub-page **Audio output**: HDMI, a USB audio card or paired Bluetooth he
 the sound moves to the chosen output at once, and to a Bluetooth headset whenever it connects),
 **Network** (Wi-Fi and its networks, USB Ethernet), **Bluetooth** (paired devices, add a
 device), **Library** (built-in games Hidden / Visible, rescanned live; library check; USB
-transfer; sub-page **Emulators**: RetroArch or Lumen (beta) for each system that has both,
+transfer; sub-page **Emulators**: Lumen or RetroArch for each system that has both (NES,
+Super Nintendo, Game Boy Advance, Mega Drive; Lumen by default),
 from the next game), **Modules** (switch Wi-Fi, network cable and Bluetooth on or off, each with a
 short description; Network and Bluetooth leave the rail while their modules are off, see
 [docs/modules.md](docs/modules.md)) and **System** (sub-pages **Language**, applied live, **System update**, **Date

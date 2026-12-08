@@ -32,9 +32,13 @@
 # "continue?" next time (launch request resume=1 -> --entryslot).
 # Lumen's own emulators (launch request runner=native: the system's emulator in Settings >
 # Library > Emulators, else its [launch] runner in systems/<id>.ini): lumen-play runs the
-# game with $LUMEN_HOME/engines/lpsx-<engine>.so instead of RetroArch, with no fallback to
-# it; its pause screen is Lumen's (lumen --dialog play, from lumen-buttons).
-# Its states are its own format, so they live in <states>/native.
+# game with $LUMEN_HOME/engines/lpsx-<engine>.so instead of RetroArch; its pause screen is
+# Lumen's (lumen --dialog play, from lumen-buttons). A game it cannot run (lumen-play exits
+# 3: no engine, or 5: the engine refused it, e.g. a chip or mapper it lacks; or an archive
+# such as .zip, which lumen-play does not open) starts in the request's RetroArch core
+# instead, when the request names one (core= a path, not "native").
+# Its states are its own format, so they live in <states>/native. Its save RAM is
+# RetroArch's: the same <saves>/<content name>.srm, the same raw bytes (lumen_native_saves).
 # Homebrew apps (launch request kind=app): content is a native program, started from its
 # folder with the frontend's video driver; its pid is in /tmp/lumen-app.pid (RESET / OPEN
 # quit it, lumen-buttons).
@@ -353,8 +357,43 @@ lumen_resume_mark() {
   slog "save and exit: ${rm_con} (slot ${LUMEN_RESUME_SLOT})"
 }
 
-# lumen_run_native T0REF: the game in lumen-play with the system's engine. No fallback: a
-# game it cannot run goes back to the dashboard, with the reason in logs/lumen-play.log.
+# lumen_native_saves: before Lumen's emulator runs a game, the save RAM RetroArch wrote for
+# it. Both use <saves>/<content name>.srm in the same raw format (lpsx-nes writes fceumm's
+# 8 KB of battery RAM, lpsx-snes snes9x's 1 KB << the header's size byte), so no conversion:
+# the file is used as it is, and a copy is kept once in <saves>/retroarch-backup/ (never
+# overwritten or removed). A save RetroArch sorted into a core folder (<saves>/<core
+# name>/, sort_savefiles_enable) is copied up to <saves>/, where both read it; the original
+# stays. Fails (the game then runs in RetroArch) when the backup cannot be written.
+lumen_native_saves() {
+  [ -n "${L_SAVES}" ] && [ -d "${L_SAVES}" ] || return 0
+  ns_base=${L_CONTENT##*/}; ns_base=${ns_base%.*}
+  ns_srm="${L_SAVES}/${ns_base}.srm"
+  ns_bak="${L_SAVES}/retroarch-backup"
+  if [ ! -f "${ns_srm}" ]; then
+    for ns_f in "${L_SAVES}"/*/"${ns_base}.srm"; do
+      [ -f "${ns_f}" ] || continue
+      case "${ns_f}" in "${ns_bak}"/*) continue ;; esac
+      cp "${ns_f}" "${ns_srm}.tmp" && mv -f "${ns_srm}.tmp" "${ns_srm}" &&
+        slog "native: save RAM ${ns_f} copied to ${ns_srm} (the original stays)"
+      break
+    done
+  fi
+  [ -f "${ns_srm}" ] || return 0
+  [ -f "${ns_bak}/${ns_base}.srm" ] && return 0
+  if mkdir -p "${ns_bak}" && cp "${ns_srm}" "${ns_bak}/${ns_base}.srm.tmp" &&
+     mv -f "${ns_bak}/${ns_base}.srm.tmp" "${ns_bak}/${ns_base}.srm"; then
+    sync
+    slog "native: RetroArch's save RAM kept in ${ns_bak}/${ns_base}.srm"
+    return 0
+  fi
+  rm -f "${ns_bak}/${ns_base}.srm.tmp"
+  slog "native: cannot keep a copy of ${ns_srm} in ${ns_bak}"
+  return 1
+}
+
+# lumen_run_native: the game in lumen-play with the system's engine; returns lumen-play's
+# exit code (3: no engine, 5: the engine refused the game; the reason is in
+# logs/lumen-play.log). Sets L_STATES to the native states folder.
 lumen_run_native() {
   lp_bin="${LUMEN_HOME}/lumen-play"
   lp_eng="${L_ENGINE:-${L_SYSTEM}}"
@@ -374,8 +413,9 @@ lumen_run_native() {
     "${L_CONTENT}" > "${LOG}/lumen-play.log" 2>&1
   lp_rc=$?
   slog "lumen-play exit=${lp_rc}"
-  [ "${lp_rc}" = 0 ] || slog "native: the game did not run, see logs/lumen-play.log"
+  [ "${lp_rc}" = 0 ] || slog "native: lumen-play failed, see logs/lumen-play.log"
   rm -f /tmp/lumen-play.pid /tmp/lumen-play-bin
+  return "${lp_rc}"
 }
 
 # lumen_run_app: a native homebrew program (kind=app), from its own folder. FAT32 sticks
@@ -474,12 +514,32 @@ while true; do
   [ "${L_RESUME}" = 1 ] && LUMEN_RA_ENTRYSLOT=${LUMEN_RESUME_SLOT}
   export LUMEN_RA_ENTRYSLOT
   if [ "${L_RUNNER}" = native ]; then
-    rm -f /tmp/lumen-save-exit; : > /tmp/lumen-t0
-    t0=$(date +%s)
-    lumen_run_native
-    lumen_resume_mark /tmp/lumen-t0
-    lumen_playlog "$t0"
-    continue
+    # nat_why: why RetroArch runs the game instead (empty: lumen-play ran it)
+    nat_why=""
+    case "${L_CONTENT##*.}" in [Zz][Ii][Pp]|7[Zz]) nat_why="lumen-play does not open .${L_CONTENT##*.} archives" ;; esac
+    [ -z "${nat_why}" ] && { lumen_native_saves || nat_why="its save RAM could not be backed up"; }
+    if [ -z "${nat_why}" ]; then
+      nat_states=${L_STATES}
+      rm -f /tmp/lumen-save-exit; : > /tmp/lumen-t0
+      t0=$(date +%s)
+      lumen_run_native
+      case "$?" in
+        3) nat_why="no engine lpsx-${L_ENGINE:-${L_SYSTEM}}.so" ;;
+        5) nat_why="Lumen's emulator cannot run it yet" ;;
+        126|127) nat_why="lumen-play cannot be started" ;;
+      esac
+      if [ -z "${nat_why}" ]; then
+        lumen_resume_mark /tmp/lumen-t0
+        lumen_playlog "$t0"
+        continue
+      fi
+      L_STATES=${nat_states}   # RetroArch's own states folder again
+    fi
+    if [ "${L_CORE}" = native ] || [ ! -f "${L_CORE}" ]; then
+      slog "native: ${nat_why}, and no RetroArch core to run it"
+      continue
+    fi
+    slog "native: ${nat_why}: RetroArch (${L_CORE##*/}) runs the game"
   fi
   lumen_build_ra_extra
   # the game's cover for RetroArch's quick menu (Ozone's Lumen PSX theme reads it)

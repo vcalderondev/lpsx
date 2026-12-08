@@ -97,8 +97,8 @@ gfx.note_native = « Amélioré » augmente la résolution ou lisse l'image, « 
 gfx.none = Aucun système ne propose de graphismes améliorés
 section.emulators = Émulateurs
 emu.retroarch = RetroArch
-emu.lumen = Lumen (bêta)
-emu.note = L'émulateur de Lumen est en bêta, avec l'écran de pause et la frise de Lumen. S'applique dès le prochain jeu.
+emu.lumen = Lumen
+emu.note = L'émulateur de Lumen, avec l'écran de pause et la frise de Lumen. Un jeu qu'il ne lance pas encore s'ouvre dans RetroArch. S'applique dès le prochain jeu.
 emu.none = Aucun système ne propose encore l'émulateur de Lumen
 
 # bibliothèque

@@ -67,12 +67,19 @@ jobs:
           . lumen/native.lock
           git -c advice.detachedHead=false clone -q --depth 1 -b "$LUMEN_PLAY" "https://x-access-token:$GH_TOKEN@github.com/vcalderondev/lumen-play.git" core/lumen-play
           git -c advice.detachedHead=false clone -q --depth 1 -b "$LPSX_NES" "https://x-access-token:$GH_TOKEN@github.com/vcalderondev/lpsx-nes.git" emulation/lpsx-nes
+          git -c advice.detachedHead=false clone -q --depth 1 -b "$LPSX_SNES" "https://x-access-token:$GH_TOKEN@github.com/vcalderondev/lpsx-snes.git" emulation/lpsx-snes
+          git -c advice.detachedHead=false clone -q --depth 1 -b "$LPSX_GBA" "https://x-access-token:$GH_TOKEN@github.com/vcalderondev/lpsx-gba.git" emulation/lpsx-gba
+          git -c advice.detachedHead=false clone -q --depth 1 -b "$LPSX_MD" "https://x-access-token:$GH_TOKEN@github.com/vcalderondev/lpsx-md.git" emulation/lpsx-md
           $PSC_TOOLCHAIN/psc sh core/lumen-play/build-psc.sh
           $PSC_TOOLCHAIN/psc sh emulation/lpsx-nes/build-psc.sh
+          # each with the console profile committed in its pgo/ (profile-guided optimization)
+          $PSC_TOOLCHAIN/psc sh emulation/lpsx-snes/build-psc.sh
+          $PSC_TOOLCHAIN/psc sh emulation/lpsx-gba/build-psc.sh
+          $PSC_TOOLCHAIN/psc sh emulation/lpsx-md/build-psc.sh
           sudo chown -R "$(id -u)" core emulation
       - name: Package
         run: |
-          export LUMEN_PLAY_BIN="$GITHUB_WORKSPACE/core/lumen-play/out/psc/lumen-play" LUMEN_ENGINES="$GITHUB_WORKSPACE/emulation/lpsx-nes/out/psc"
+          export LUMEN_PLAY_BIN="$GITHUB_WORKSPACE/core/lumen-play/out/psc/lumen-play" LUMEN_ENGINES="$GITHUB_WORKSPACE/emulation/lpsx-*/out/psc"
           z=$(lumen/scripts/package.sh "$TAG" "$RUNNER_TEMP/platform" "$RUNNER_TEMP/dist" "$RUNNER_TEMP/boot")
           (cd "$RUNNER_TEMP/dist" && sha256sum *.zip *.manifest > SHA256SUMS)
           { cat "$RUNNER_TEMP/notes.md"; echo
