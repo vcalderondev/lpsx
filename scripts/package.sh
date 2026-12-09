@@ -125,7 +125,7 @@ Versions of every component: lpsx/VERSION. Macs leave hidden ._* files on FAT32
 sticks; they are harmless (dot_clean -m /Volumes/SONY removes them).
 EOF
 mkdir -p "$ST/games"; cat > "$ST/games/README.txt" <<'EOF'
-Put your games in the folder of their system (psx, snes, nes, megadrive, gba, n64, arcade);
+Put your games in the folder of their system (psx, snes, nes, megadrive, mastersystem, gamegear, gba, n64, arcade);
 lpsx/systems/<system>.ini lists the file types each one accepts.
 EOF
 # lpsx/MANIFEST: every folder and file of the package with its SHA-256 and size. The web
