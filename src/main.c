@@ -5070,15 +5070,19 @@ int main(int argc, char **argv)
       }
       if (g_cost_on)
       {
-         static int cf; static double ct;
+         static int cf; static double ct, c_prev, c_worst;   /* c_worst: the second's heaviest frame (transitions) */
+         const double c_tot = g_cost_px_opaque + g_cost_px_blend;
          cf++;
+         if (c_tot - c_prev > c_worst) c_worst = c_tot - c_prev;
+         c_prev = c_tot;
          if (t - ct >= 1.0)
          {
             if (ct > 0 && cf)
-               logf_("cost: %.2f Mpx/frame (opaque %.2f, blended %.2f, heavy shaders %.2f), %.0f draws/frame",
+               logf_("cost: %.2f Mpx/frame (opaque %.2f, blended %.2f, heavy shaders %.2f), %.0f draws/frame, worst %.2f Mpx",
                      (g_cost_px_opaque + g_cost_px_blend) / cf / 1e6, g_cost_px_opaque / cf / 1e6,
-                     g_cost_px_blend / cf / 1e6, g_cost_px_heavy / cf / 1e6, g_cost_draws / cf);
+                     g_cost_px_blend / cf / 1e6, g_cost_px_heavy / cf / 1e6, g_cost_draws / cf, c_worst / 1e6);
             g_cost_px_opaque = g_cost_px_blend = g_cost_px_heavy = g_cost_draws = 0; cf = 0; ct = t;
+            c_prev = c_worst = 0;
          }
       }
       if (t - fps_t >= 5.0)
