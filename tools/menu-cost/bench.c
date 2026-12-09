@@ -3,7 +3,9 @@
  * Modes: base (init only), cover (PNG decode + format + colour average, the cover worker),
  * bg (JPEG decode + format + scrim + the render thread's copy, the background worker),
  * hero / chip (TTF_RenderUTF8_Blended at the dashboard's sizes at 1080p: 68 and 17 logical
- * px x 1.5). Run it with count 1 and count N: the difference / (N - 1) is one operation. */
+ * px x 1.5), title / value (a game's details: its title, 48 px, and a figure, 34 px),
+ * para (the details' description: Blended_Wrapped, 17 px, 656 px wide).
+ * Run it with count 1 and count N: the difference / (N - 1) is one operation. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,7 +51,9 @@ int main(int argc, char **argv)
    IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG);
    TTF_Init();
    if (!strcmp(mode, "hero")) f = TTF_OpenFont(argv[4], 102);
-   if (!strcmp(mode, "chip")) f = TTF_OpenFont(argv[4], 26);
+   if (!strcmp(mode, "chip") || !strcmp(mode, "para")) f = TTF_OpenFont(argv[4], 26);
+   if (!strcmp(mode, "title")) f = TTF_OpenFont(argv[4], 72);
+   if (!strcmp(mode, "value")) f = TTF_OpenFont(argv[4], 51);
    for (i = 0; i < n; i++)
    {
       if (!strcmp(mode, "cover"))
@@ -68,7 +72,13 @@ int main(int argc, char **argv)
          d = SDL_ConvertSurface(c, c->format, 0);
          SDL_FreeSurface(c); SDL_FreeSurface(d);
       }
-      else if (!strcmp(mode, "hero") || !strcmp(mode, "chip"))
+      else if (!strcmp(mode, "para"))
+      {
+         SDL_Color w = { 255, 255, 255, 255 };
+         SDL_Surface *s = TTF_RenderUTF8_Blended_Wrapped(f, file, w, 984);
+         if (s) { sink += s->w; SDL_FreeSurface(s); }
+      }
+      else if (!strcmp(mode, "hero") || !strcmp(mode, "chip") || !strcmp(mode, "title") || !strcmp(mode, "value"))
       {
          SDL_Color w = { 255, 255, 255, 255 };
          SDL_Surface *s = TTF_RenderUTF8_Blended(f, file, w);

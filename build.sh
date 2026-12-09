@@ -9,7 +9,7 @@ rm -f out/lpsx
 $CC $PSC_FLAGS -O2 -std=gnu11 -Wall -Wno-unused-function -Wno-format-truncation \
    -Ithird_party/include -Ithird_party -I/opt/psc/sysroot/usr/include/SDL2 -D_REENTRANT -DLPSX_ALSA \
    src/main.c src/i18n.c src/settings.c src/panel.c src/profiles.c src/launch.c src/attract.c \
-   src/music.c src/status.c src/stats.c src/welcome.c src/collections.c src/gamemenu.c src/theme.c src/render.c src/playdialog.c src/crt.c src/filepicker.c src/transfer.c src/audit.c src/net.c src/conn.c src/kern.c src/image.c src/ui.c src/update.c src/padwait.c src/module.c src/mod_net.c -o out/lpsx \
+   src/music.c src/status.c src/stats.c src/welcome.c src/collections.c src/gamemenu.c src/details.c src/theme.c src/render.c src/playdialog.c src/crt.c src/filepicker.c src/transfer.c src/audit.c src/net.c src/conn.c src/kern.c src/image.c src/ui.c src/update.c src/padwait.c src/module.c src/mod_net.c -o out/lpsx \
    -lSDL2 -lSDL2_image -lSDL2_ttf -lGLESv2 -lasound -lz -lm -lpthread 2>&1 | grep -v "dynsym local symbol" || true
 [ -f out/lpsx ] || { echo "build failed"; exit 1; }
 $STRIP out/lpsx
