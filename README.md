@@ -34,13 +34,16 @@ made by [Víctor Calderón](https://vcalderon.dev/)
   emulator keeps its own (LPSX's in `<states>/native/`). In such a game, OPEN or PS brings LPSX's own
   pause screen: the game as a tile, a timeline of the last minutes to go back to (one
   picture a second), continue, save a state, reset, save and exit, quit
-- small: a single <!-- lpsx-size -->~469 KB<!-- /lpsx-size --> binary; only covers near
+- small: a single <!-- lpsx-size -->~485 KB<!-- /lpsx-size --> binary; only covers near
   the selection stay in memory
 - translated UI: English (default), Spanish, Portuguese, French, German, Italian
 - game menu on Start: favourites (shown as their own row) and folders (a tile at the start of
   each system's row, a 2 x 2 grid of its covers: Cross opens it, Circle goes back), and "Save and exit"
   on OPEN with a "continue where you left off?" question on the next Play
 - profiles with their own memory cards and save states, and per-profile play statistics
+- game details on Down: the box, the game's logo (or its title), hours played, sessions and
+  the last time, the description, genre, players, region, size, the emulator that runs it
+  and whether it has a save (what lpsx-web's metadata finder wrote next to the game)
 - settings panel laid out like a console's: profile, display (720p / 1080p, CRT filter,
   theme, per-system graphics presets, screensaver and game demos), sound (audio output:
   HDMI, USB or Bluetooth; menu music, interface sounds), network (Wi-Fi, USB Ethernet),
@@ -166,7 +169,9 @@ USB layout:
 /lpsx/systems/psxstock.games metadata of the console's built-in games (layout = stock)
 /games/<id>/...               one library per system (native ports: /games/<id>-native/), e.g.
 /games/psx/<n>/Game.ini, <disc>.cue, <disc>.png, disc.png, background.jpg
+                              (+ logo.png, description.txt: the game's details)
 /games/snes/<name>.sfc, <name>.png, <name>-cart.png, <name>-background.jpg
+                              (+ <name>.ini, <name>-logo.png, <name>-description.txt)
 ```
 
 At power-on the console's USB loader must hand control to `/lpsx/boot.sh`
@@ -297,6 +302,7 @@ Screensaver page starts the scene at once.
 | D-pad left/right (hold to scroll) | browse |
 | L1 / R1 | previous / next page of games |
 | L2 / R2 | previous / next system |
+| D-pad down, on a game | its details (Up or Circle closes them, Cross plays, Start opens the game menu) |
 | D-pad up / down | move the focus: games, system tabs (left / right change the system), profile (Cross opens its settings) |
 | Cross | play |
 | Triangle, or Select tapped alone | open the settings panel |
@@ -365,6 +371,7 @@ src/profiles.c, src/stats.c   profiles (separate memory cards and save states), 
 src/launch.c                  launch request v2 writer
 src/attract.c                 screensaver / attract scene, demo picker
 src/gamemenu.c                game menu and resume question
+src/details.c                 game details (Down on a game): logo, description, play time, facts
 src/collections.c             favourites, folders, resume marks
 src/welcome.c                 first-run presentation and language page
 src/music.c                   menu and per-game background music (stb_vorbis)

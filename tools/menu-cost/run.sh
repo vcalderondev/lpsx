@@ -35,5 +35,8 @@ one 6 cover "$COVER" "" "cover (PNG decode, cover worker)"
 one 4 bg "$BG" "" "background (JPEG + scrim, bg worker)"
 one 6 hero "Pokémon Edición Esmeralda" "$FONT" "title at 1080p (main thread)"
 one 6 chip "2 jugadores" "$FONT" "chip at 1080p (main thread)"
+one 6 title "Pokémon Edición Esmeralda" "$FONT" "details: title (main thread)"
+one 6 value "12 h 45 min" "$FONT" "details: a figure (main thread)"
+one 4 para "Neon Drift is an arcade racer set in a city that never sleeps. Tear through rain-slick highways at midnight, chain drifts through glowing tunnels and outrun a rival crew across twelve circuits. Tune six cars, unlock a hidden night league and race a friend in..." "$FONT" "details: description (main thread)"
 a=$(insns "$L/out/menu-cost/sfx" 0); b=$(insns "$L/out/menu-cost/sfx" 1)
 awk -v a="$a" -v b="$b" 'BEGIN { m = (b - a) / 1e6; printf "%-34s %7.2f M instructions  ~%6.1f ms\n", "interface sounds (audio thread)", m, m * 0.8 }'

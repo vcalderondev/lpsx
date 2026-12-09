@@ -12,6 +12,9 @@
 # Every finished normal (non-demo) session appends one line to the play log
 # $LPSX_HOME/profiles/<profile>/playlog.tsv, read by the frontend (src/stats.h):
 #   <start epoch>\t<seconds>\t<system id>\t<content path>
+# While a session runs, <profile>/session.open holds it and the time it was last seen
+# alive, rewritten every minute (tmp + rename): a session cut by a power-off or a crash is
+# added to the play log at the next start, up to its last minute (lpsx_session_recover).
 #
 # Optional $LPSX_HOME/lpsx.conf (sourced) can set:
 #   RETROARCH            path to the retroarch binary (default: retroarch in PATH)
@@ -331,6 +334,44 @@ lpsx_playlog() {
     slog "play log write failed"
 }
 
+# lpsx_session_open T0: the session that started at T0 is running. A heartbeat rewrites
+# session.open every minute (start, system, content, now), never half-written; closed by
+# lpsx_session_close, which removes it (lpsx_playlog writes the finished session)
+SO_PID=""
+lpsx_session_open() {
+  case "$1" in ''|*[!0-9]*) return 0 ;; esac
+  so_dir="${LPSX_HOME}/profiles/${L_PROFILE}"
+  mkdir -p "$so_dir" || return 0
+  so_head=$(printf '%s\t%s\t%s' "$1" "$(printf '%s' "$L_SYSTEM" | tr -d '\t\r\n')" "$(printf '%s' "$L_CONTENT" | tr -d '\t\r\n')")
+  ( while :; do
+      printf '%s\t%s\n' "$so_head" "$(date +%s)" > "${so_dir}/session.open.tmp" &&
+        mv -f "${so_dir}/session.open.tmp" "${so_dir}/session.open"
+      sleep 60
+    done ) &
+  SO_PID=$!
+}
+lpsx_session_close() {
+  [ -n "${SO_PID}" ] && { kill "${SO_PID}" 2>/dev/null; wait "${SO_PID}" 2>/dev/null; }
+  SO_PID=""
+  rm -f "${LPSX_HOME}/profiles/${L_PROFILE}/session.open" "${LPSX_HOME}/profiles/${L_PROFILE}/session.open.tmp"
+}
+
+# lpsx_session_recover: sessions left open by a power-off or a crash, into their play log
+lpsx_session_recover() {
+  tab=$(printf '\t')
+  for so_f in "${LPSX_HOME}"/profiles/*/session.open; do
+    [ -f "$so_f" ] || continue
+    IFS="$tab" read -r r_t0 r_sys r_con r_last < "$so_f"
+    rm -f "$so_f" "${so_f}.tmp"
+    case "${r_t0}" in ''|*[!0-9]*) continue ;; esac
+    case "${r_last}" in ''|*[!0-9]*) continue ;; esac
+    r_secs=$(( r_last - r_t0 ))
+    [ "$r_secs" -ge 10 ] && [ "$r_secs" -le 2592000 ] || continue
+    printf '%s\t%s\t%s\t%s\n' "$r_t0" "$r_secs" "$r_sys" "$r_con" >> "${so_f%/*}/playlog.tsv" &&
+      slog "play log: ${r_con} recovered (${r_secs} s, the session did not end normally)"
+  done
+}
+
 run_retroarch() {  # core content logfile
   "${RETROARCH}" --appendconfig "${LPSX_RA_EXTRA}" ${LPSX_RA_ENTRYSLOT:+--entryslot "${LPSX_RA_ENTRYSLOT}"} \
     ${LPSX_RA_SHADER:+--set-shader "${LPSX_RA_SHADER}"} -L "$1" "$2" > "$3" 2>&1
@@ -460,6 +501,7 @@ usb_readahead() {
 usb_readahead
 # profiles deleted in the frontend whose background removal did not finish
 rm -rf "${LPSX_HOME}"/profiles/.trash-* 2>/dev/null
+lpsx_session_recover
 
 ARGS=""
 # POWER (power.sh suspend) closes the game and the frontend and stops the compositor;
@@ -508,7 +550,9 @@ while true; do
   lpsx_profile_dirs
   if [ "${L_KIND}" = app ]; then
     t0=$(date +%s)
+    lpsx_session_open "$t0"
     lpsx_run_app
+    lpsx_session_close
     lpsx_playlog "$t0"
     continue
   fi
@@ -524,8 +568,11 @@ while true; do
       nat_states=${L_STATES}
       rm -f /tmp/lpsx-save-exit; : > /tmp/lpsx-t0
       t0=$(date +%s)
+      lpsx_session_open "$t0"
       lpsx_run_native
-      case "$?" in
+      nat_rc=$?
+      lpsx_session_close
+      case "${nat_rc}" in
         3) nat_why="no engine lpsx-${L_ENGINE:-${L_SYSTEM}}.so" ;;
         5) nat_why="LPSX's emulator cannot run it yet" ;;
         126|127) nat_why="lpsx-play cannot be started" ;;
@@ -554,8 +601,10 @@ while true; do
   slog "content: $(wc -c < "${L_CONTENT}" 2>/dev/null || echo '?') bytes"
   t0=$(date +%s)
   lpsx_discs
+  lpsx_session_open "$t0"
   run_retroarch "${L_CORE}" "${RA_CONTENT}" "${LOG}/retroarch.log"
   slog "retroarch exit=$?"
+  lpsx_session_close
   lpsx_resume_mark /tmp/lpsx-t0
   lpsx_playlog "$t0"
 done

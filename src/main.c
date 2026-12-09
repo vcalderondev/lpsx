@@ -48,6 +48,7 @@
 #include "version.h"
 #include "collections.h"
 #include "gamemenu.h"
+#include "details.h"
 #include "filepicker.h"
 #include "transfer.h"
 #include "audit.h"
@@ -2036,6 +2037,10 @@ static const hint_t g_hints[HINTS_COUNT][SET_HINTS] = {
    [HINTS_GAMEMENU] = {   /* lpsx-2 mockup "Game menu": Accept and Close, inside the sheet */
       { { "cross" },    "btn.cross",        "hint.select" },
       { { "circle" },   "btn.circle",       "hint.close" } },
+   [HINTS_DETAILS] = {   /* a game's details (details.c) */
+      { { "cross" },    "btn.cross",        "hint.play" },
+      { { "start" },    "btn.start",        "hint.options" },
+      { { "circle" },   "btn.circle",       "hint.back" } },
    [HINTS_GAMEMENU_FOLDERS] = {
       { { "dpad" },     "btn.dpad",         "hint.move" },
       { { "cross" },    "btn.cross",        "hint.toggle" },
@@ -3426,6 +3431,12 @@ static void dash_draw(const platform_t *pl, int sel_plat, int n, int sel, float 
       }      (void)ua_; ua = ua_all; white[3] = ua;
    }
 
+   {  /* the game's details (details.c): the tabs, the shelf and the hero block step aside,
+       * and are not drawn at all once it is open (its frame costs what the Home's does) */
+      const float da = clampf(details_amount() * 3.0f, 0.0f, 1.0f);   /* gone in the first third */
+      if (da > 0.0f) { ua *= 1.0f - da; white[3] = ua; if (ua <= 0.003f) return; }
+   }
+
 
    /* system tabs: L2 [names] R2. Text only; the selected one is at full strength with the
     * light's bar under it (no pills: eight shapes and eight shadows fewer per frame) */
@@ -4222,6 +4233,7 @@ int main(int argc, char **argv)
    g_font_name  = open_font(fonts_med, 21);
    g_font_medium = g_font_name ? g_font_name : g_font_sub;
    g_font_caps  = open_font(fonts_med, 15);
+   details_set_font(open_font(fonts_semi, 48));   /* a game's title in its details, when it has no logo */
    boot_mark("fx+fonts");
    splash_tick(0.2f);
    if (dialog)   /* in-game dialog: no library, no music */
@@ -4346,7 +4358,7 @@ int main(int argc, char **argv)
          home_plat = sel_plat; home_sel = sel; sel_t = t;
          info_y.x = 18.0f; info_a.x = 0.0f;
       }
-      if (g_coll_built != coll_generation() && play_t < 0 && !gamemenu_open_now() && !panel_active())
+      if (g_coll_built != coll_generation() && play_t < 0 && !gamemenu_open_now() && !details_active() && !panel_active())
       {
          coll_rows_rebuild(&sel_plat, &sel);
          sel_t = t; info_y.x = 18.0f; info_a.x = 0.0f; bg_shown[0] = 0;
@@ -4378,7 +4390,7 @@ int main(int argc, char **argv)
       {  /* PS / Home: one Back every 8 frames until nothing is open (a keyboard, a question,
           * a sub-page each take one) */
          static int gap;
-         if (!panel_active() && !gamemenu_active() && !filepicker_active() && !transfer_active() && !audit_active() && !conn_active() && !kern_active()) g_home_pump = 0;
+         if (!panel_active() && !gamemenu_active() && !details_active() && !filepicker_active() && !transfer_active() && !audit_active() && !conn_active() && !kern_active()) g_home_pump = 0;
          else if (gap > 0) gap--;
          else { in_pressed[IN_BACK] = 1; g_home_pump--; gap = 8; }
       }
@@ -4422,7 +4434,7 @@ int main(int argc, char **argv)
       {  /* focus: games <-> system tabs <-> profile with Up / Down. Away from the games,
           * Left / Right change the system (tabs), Cross goes back to the games (tabs) or
           * opens the profile settings (profile), Circle returns to the games */
-         const int free_ = !panel_active() && !filepicker_active() && !transfer_active() && !audit_active() && !conn_active() && !kern_active() && !gamemenu_active() && !welcome_active() &&
+         const int free_ = !panel_active() && !filepicker_active() && !transfer_active() && !audit_active() && !conn_active() && !kern_active() && !gamemenu_active() && !details_active() && !welcome_active() &&
                            !att_swallow && play_t < 0;
          open_profile = 0;
          if (attract_active() || play_t >= 0 || !g_nplat) g_focus = FOCUS_GAMES;
@@ -4431,6 +4443,11 @@ int main(int argc, char **argv)
          {
             if (in_pressed[IN_UP] && g_focus < FOCUS_PROFILE) { g_focus++; music_sfx(SFX_FOCUS); }
             else if (in_pressed[IN_DOWN] && g_focus > FOCUS_GAMES) { g_focus--; music_sfx(SFX_FOCUS); }
+            else if (in_pressed[IN_DOWN] && n && !g_games[pl->first + sel].folder)
+            {  /* Down on a game: its details (details.h); a folder tile has none */
+               details_open(pl->first + sel);
+               move = page = play = want_menu = 0; held_dir = 0;
+            }
             else if (g_focus != FOCUS_GAMES)
             {
                if (in_pressed[IN_BACK]) { g_focus = FOCUS_GAMES; music_sfx(SFX_BACK); }
@@ -4464,7 +4481,7 @@ int main(int argc, char **argv)
           * the free Home it only listens for Square while its offer is up */
          ui_nav_t tn = fnav;
          const int tr_open = transfer_open_now();
-         const int home = !tr_open && !fp_open && !panel_active() && !gamemenu_active() && !welcome_active() &&
+         const int home = !tr_open && !fp_open && !panel_active() && !gamemenu_active() && !details_active() && !welcome_active() &&
                           !attract_active() && !att_swallow && play_t < 0 && g_focus == FOCUS_GAMES;
          if (att_swallow || fp_open || (!tr_open && !home)) memset(&tn, 0, sizeof(tn));
          transfer_update(&tn, t, dt, home);
@@ -4526,7 +4543,7 @@ int main(int argc, char **argv)
       }
       {  /* settings panel: owns the input while open or closing (6.3) */
          ui_nav_t nav = fnav;
-         int was_open = panel_active(), gm = gamemenu_active();
+         int was_open = panel_active(), gm = gamemenu_active() || details_active();
          if (!was_open || att_swallow || fp_open) memset(&nav, 0, sizeof(nav));
          if (!was_open && !gm && !fp_open && in_pressed[IN_OPTIONS] && play_t < 0 && !att_swallow) panel_open();
          if (g_want_settings)   /* Select tapped: opens the panel; while open it acts like Triangle */
@@ -4548,6 +4565,19 @@ int main(int argc, char **argv)
          if (open_now || gamemenu_active()) { move = plat_move = page = play = want_menu = 0; held_dir = 0; }
          r = gamemenu_take();
          if (r == GM_PLAY || r == GM_PLAY_RESUME) { play = 1; g_play_resume = r == GM_PLAY_RESUME; g_play_asked = g_play_resume; }   /* "Play" in the menu still asks */
+      }
+      {  /* game details (Down on a game): own the input while open; Cross plays (asking
+          * first after a Save and exit, below), Start opens the game menu over the Home */
+         ui_nav_t dn = fnav;
+         const int open_now = details_open_now();
+         int r;
+         if (open_now && attract_active()) details_close();   /* the screensaver takes over */
+         if (!open_now || panel_active() || att_swallow || fp_open) memset(&dn, 0, sizeof(dn));
+         details_update(&dn, t, dt);
+         if (open_now || details_active()) { move = plat_move = page = play = want_menu = 0; held_dir = 0; }
+         r = details_take();
+         if (r == DT_PLAY) play = 1;
+         else if (r == DT_MENU) want_menu = 1;
       }
       if (play_t >= 0) { move = plat_move = page = play = want_menu = 0; }
       if (att_swallow) { move = plat_move = page = play = want_menu = 0; held_dir = 0; held_next = t + 0.32; }
@@ -4807,6 +4837,7 @@ int main(int argc, char **argv)
             {
                if (pa0 > 0.003f) { fold = 1; fold_a = ui_scrim_settings() * pa0; }
                else if (ga0 > 0.003f) { fold = 2; fold_a = ui_scrim_alpha() * ga0; }
+               else if (details_amount() > 0.003f) { fold = 2; fold_a = ui_scrim_alpha() * DETAILS_SCRIM * details_amount(); }
             }
             if (fold) dim_fold(fold_c, fold_a); else dim_none();
          }
@@ -4871,10 +4902,12 @@ int main(int argc, char **argv)
                           kern_open_now() ? kern_hint_set() :
                           panel_active() ? panel_hint_set() :
                           gamemenu_open_now() ? (gamemenu_folders_open() ? HINTS_GAMEMENU_FOLDERS : HINTS_GAMEMENU) :
+                          details_open_now() ? HINTS_DETAILS :
                           (attract_active() ? HINTS_ATTRACT : g_focus == FOCUS_TABS ? HINTS_DASH_TABS :
                            g_focus == FOCUS_PROFILE ? HINTS_DASH_PROFILE :
                            n && g_games[pl->first + sel].folder ? HINTS_CAROUSEL_FOLDER : HINTS_CAROUSEL);
-               const float ha = (1 - fade) * (1 - att.amount) * launch_ui * (1 - padwait_amount());   /* the "no controller" card has its own bar */
+               const float ha = (1 - fade) * (1 - att.amount) * launch_ui * (1 - padwait_amount()) *   /* the "no controller" card has its own bar */
+                                (1 - clampf(details_amount() * 3.0f, 0.0f, 1.0f));   /* and so do the details, below: they hand over */
                if (want != h_cur) { h_prev = h_cur; h_cur = want; h_mix = 0.0f; }
                h_mix = clampf(h_mix + dt / 0.15f, 0.0f, 1.0f);
                /* the game menu is a sheet on the right edge (gamemenu.c, 468 px): its help
@@ -4889,6 +4922,13 @@ int main(int argc, char **argv)
 #undef HINT_GM
             }
             if (fold == 2) { dim_none(); ui_scrim_skip(1); }   /* its scrim is in the frame already */
+            if (details_active())
+            {  /* the game's details, under the game menu (Start opens it from them) */
+               if (fold != 2) ui_scrim(DETAILS_SCRIM * details_amount());   /* not folded (scrim_fold=0): the quad */
+               details_draw(t);
+               glUseProgram(g_prog_2d);
+               hints_draw(HINTS_DETAILS, 672, clampf((details_amount() - 0.4f) / 0.6f, 0.0f, 1.0f) * (1 - gamemenu_amount()) * (1 - fade) * launch_ui);
+            }
             gamemenu_draw(t);
             ui_scrim_skip(0);
             if (gamemenu_active())
@@ -5070,15 +5110,19 @@ int main(int argc, char **argv)
       }
       if (g_cost_on)
       {
-         static int cf; static double ct;
+         static int cf; static double ct, c_prev, c_worst;   /* c_worst: the second's heaviest frame (transitions) */
+         const double c_tot = g_cost_px_opaque + g_cost_px_blend;
          cf++;
+         if (c_tot - c_prev > c_worst) c_worst = c_tot - c_prev;
+         c_prev = c_tot;
          if (t - ct >= 1.0)
          {
             if (ct > 0 && cf)
-               logf_("cost: %.2f Mpx/frame (opaque %.2f, blended %.2f, heavy shaders %.2f), %.0f draws/frame",
+               logf_("cost: %.2f Mpx/frame (opaque %.2f, blended %.2f, heavy shaders %.2f), %.0f draws/frame, worst %.2f Mpx",
                      (g_cost_px_opaque + g_cost_px_blend) / cf / 1e6, g_cost_px_opaque / cf / 1e6,
-                     g_cost_px_blend / cf / 1e6, g_cost_px_heavy / cf / 1e6, g_cost_draws / cf);
+                     g_cost_px_blend / cf / 1e6, g_cost_px_heavy / cf / 1e6, g_cost_draws / cf, c_worst / 1e6);
             g_cost_px_opaque = g_cost_px_blend = g_cost_px_heavy = g_cost_draws = 0; cf = 0; ct = t;
+            c_prev = c_worst = 0;
          }
       }
       if (t - fps_t >= 5.0)

@@ -5,6 +5,26 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-09
+
+Down on a game in the Home opens its details: box, logo, time played, description and facts.
+
+### Added
+- Game details: Down on a game opens a view of it: its box (decoded sharp for the view), its
+  logo when it has one (`logo.png`, `<rom>-logo.png`) or its title, the active profile's time
+  played, sessions and last played date, the description (`description.txt`,
+  `<rom>-description.txt`), and the facts that are known: genre and developer (`Genre=`,
+  `Developer=` of the game's ini, also `<rom>.ini` next to a ROM), players, region (from the
+  name's tags or the disc's serial), size, the emulator that runs it (LPSX's or RetroArch's
+  core) and its save. Up or Circle closes it, Cross plays, Start opens the game menu. The
+  files are read by a worker thread, never on a frame; the Home's shelf is not drawn while
+  it is open, so it costs less than the Home (`LPSX_COST`: 3.30 Mpx and 49 draws a frame
+  against 3.38 and 108; the worst frame of its opening 4.84 Mpx).
+- A game session cut by a power-off or a crash still counts: while it runs, a heartbeat
+  rewrites `profiles/<profile>/session.open` every minute (tmp + rename), and the next start
+  adds it to the play log up to its last minute.
+- `LPSX_COST=1`: the cost line also gives the second's heaviest frame (`worst`).
+
 ## [0.32.0] - 2026-12-09
 
 LPSX's own emulators close the features they still lacked: the Super Nintendo runs every
