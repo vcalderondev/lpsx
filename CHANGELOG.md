@@ -5,6 +5,33 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-09
+
+LPSX's own emulators close the features they still lacked: the Super Nintendo runs every
+coprocessor game but the Super Game Boy's, the NES loads every board fceumm knows, the Game
+Boy Advance refuses no game of a 1026-game folder, and the Mega Drive emulator also runs the
+Master System, the Game Gear and the SG-1000, which get their own systems in LPSX.
+Platform: lpsx-play v0.3.0; lpsx-nes v0.4.0; lpsx-snes v0.4.0; lpsx-gba v0.2.1; lpsx-md
+v0.3.0 (`native.lock`).
+
+### Added
+- Master System and Game Gear systems (`systems/mastersystem.ini`, `systems/gamegear.ini`;
+  games in `games/mastersystem` and `games/gamegear`; SG-1000 cartridges, `.sg`, go in the
+  Master System's folder). lpsx-md runs them by default, with the FM Sound Unit, every
+  cartridge mapper of Genesis Plus GX and the Light Phaser aimed with the analog stick; Genesis Plus GX in
+  RetroArch is the other emulator.
+
+### Changed
+- lpsx-snes v0.4.0: Cx4 (Mega Man X2 and X3), ST018 and BS-X (with its BIOS in the system
+  folder). Super Game Boy cartridges start in snes9x.
+- lpsx-nes v0.4.0: every board fceumm has (543 mapper numbers), the Famicom Disk System
+  (with `disksys.rom` in the system folder), the EPSM, VT01-VT03 and the speech chips.
+- lpsx-gba v0.2.1: Steel Empire runs (a cartridge read empties the prefetch buffer), so no
+  game of the test folder is refused any more; the BIOS's MIDI sequencer.
+- lpsx-md v0.3.0: the SVP (Virtua Racing), the mouse and the light guns from the stick, the
+  VDP's Mode 4, and a DMA fix. 32X games (over the console's time budget) and Sega CD discs
+  start in Genesis Plus GX.
+
 ## [0.31.0] - 2026-12-09
 
 LPSX is the product's name everywhere now; a stick or console from before the rename moves
