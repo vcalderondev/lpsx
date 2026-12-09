@@ -1,7 +1,7 @@
 # lpsx-play and LPSX's own emulators that go into every LPSX release: tags of their
 # (private) repositories, built by release.yml with the PSC toolchain.
-LPSX_PLAY=v0.2.0
-LPSX_NES=v0.2.0
-LPSX_SNES=v0.2.1
-LPSX_GBA=v0.1.0
-LPSX_MD=v0.1.0
+LPSX_PLAY=v0.3.0
+LPSX_NES=v0.3.0
+LPSX_SNES=v0.3.0
+LPSX_GBA=v0.2.0
+LPSX_MD=v0.2.0

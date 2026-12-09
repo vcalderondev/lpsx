@@ -5,7 +5,53 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-09
+
+LPSX is the product's name everywhere now; a stick or console from before the rename moves
+over by itself. LPSX's own emulators get a compatibility pass against the RetroArch cores
+they replace: the Super Nintendo runs Super FX games (Star Fox, Yoshi's Island, Doom) and
+the NEC DSP games (Super Mario Kart, Pilotwings), with hi-res, interlace and a faithful
+sound chip; the NES gains the common mappers, PAL and the Zapper; the Mega Drive saves in EA,
+Acclaim and Codemasters games and reads the multitaps. A game they still cannot run starts
+in RetroArch's core on its own, as before.
+Platform: lpsx-play v0.3.0; lpsx-nes v0.3.0; lpsx-snes v0.3.0; lpsx-md v0.2.0; lpsx-gba
+v0.2.0 (`native.lock`).
+
 ### Changed
+- lpsx-snes v0.3.0:
+  - True hi-res modes 5 and 6, pseudo hi-res and interlace.
+  - Offset-per-tile (Tetris Attack, Chrono Trigger, Contra III).
+  - PAL timing, effects inside a line, and the multiply/divide and auto-joypad delays.
+  - ExHiROM and ROMs over 4 MB, the multitap, the mouse and the Super Scope.
+  - A cycle-faithful S-DSP.
+  - Super FX, the NEC DSP-1 to DSP-4, ST010/ST011 and Sufami Turbo (firmware and BIOS from
+    the system folder when present).
+  - Games with a Cx4, ST018, BS-X or Super Game Boy still start in snes9x.
+- lpsx-nes v0.3.0:
+  - Most commercial mappers (MMC2, MMC4, MMC5, FME-7, VRC2/4/6/7, Namco 163, Codemasters,
+    Namco 108 and more), with their expansion audio.
+  - MMC3 interrupts clocked by A12 and the MMC1 write rules.
+  - Every unofficial opcode, the CPU's dummy reads and writes, the DMC's CPU stall and read
+    conflict.
+  - NES 2.0 RAM sizes and trainers.
+  - PAL and Dendy timing.
+  - The Four Score, the Famicom 4-player adapter and the Zapper.
+  - Famicom Disk System images are refused with a reason and start in fceumm.
+- lpsx-md v0.2.0:
+  - The EA, Acclaim and Codemasters EEPROM saves.
+  - The Team Player and EA 4-Way multitaps.
+  - The VDP's DMA-busy status and the YM2612's busy flag.
+- lpsx-play v0.3.0:
+  - The analog sticks and L2/R2/L3/R3 reach the cores that read them.
+  - Timeline and rewind keep compressed state deltas.
+  - GL for cores.
+- lpsx-gba v0.2.0:
+  - Every game of a 1026-game folder checked against gpSP: 1019 run as on gpSP and none
+    crashes, hangs or stops on a black screen.
+  - Fixes for Sonic Advance 1 and 2, Big Mutha Truckers, Polarium, Riviera, Onimusha
+    Tactics and homebrew saves.
+  - DMA start-up delay, the prefetch buffer and the sprite unit's per-line limit.
+  - WarioWare: Twisted! (gyro sensor) and Steel Empire start in gpSP.
 - The product is **LPSX** everywhere: the repository (`vcalderondev/lpsx`), the stick's home
   folder (`lpsx/`, the console's `/media/lpsx`), the programs (`lpsx`, `lpsx-buttons`,
   `lpsx-play`), the release (`lpsx-<ver>.zip` and `.manifest`), the CRT shaders
