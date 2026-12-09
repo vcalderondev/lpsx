@@ -1,5 +1,5 @@
 /* LPSX version, shown on the About page of the settings panel. */
 #ifndef LPSX_VERSION_H
 #define LPSX_VERSION_H
-#define LPSX_VERSION "0.30.0"
+#define LPSX_VERSION "0.31.0"
 #endif
