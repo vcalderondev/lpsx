@@ -5,6 +5,23 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-10
+
+lpsx-snes runs the Super Game Boy with a Game Boy core of its own, and its Super FX is
+faster. Platform: lpsx-play v0.3.0; lpsx-nes v0.4.0; lpsx-snes v0.5.0; lpsx-gba v0.2.2;
+lpsx-md v0.3.0 (`native.lock`).
+
+### Changed
+- lpsx-snes v0.5.0:
+  - The Super Game Boy no longer starts in snes9x. Its cartridge runs in lpsx-snes with a
+    DMG core of LPSX's own, using the SGB BIOS (`SGB1.sfc`) from the system folder.
+  - The Super FX's worst case costs 7% less: its flags and prefixes are kept out of SFR.
+  - PGO retrained on the console's games, the Super FX's worst cases included.
+- lpsx-gba v0.2.2:
+  - The save chip's ID string is found with memchr.
+  - Mario & Luigi's palettes are confirmed: gpSP's darker ones come from its Game Boy
+    Player mode, not from a difference in lpsx-gba.
+
 ## [0.33.0] - 2026-12-09
 
 Down on a game in the Home opens its details: box, logo, time played, description and facts.

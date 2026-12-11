@@ -2,6 +2,6 @@
 # (private) repositories, built by release.yml with the PSC toolchain.
 LPSX_PLAY=v0.3.0
 LPSX_NES=v0.4.0
-LPSX_SNES=v0.4.0
-LPSX_GBA=v0.2.1
+LPSX_SNES=v0.5.0
+LPSX_GBA=v0.2.2
 LPSX_MD=v0.3.0
