@@ -242,9 +242,11 @@ in the layout of a homebrew app (below):
 LPSX's PlayStation engine (`lpsx-psx.so`, an alpha, picked in Settings > Library > Emulators)
 plays a disc in one of two modes. When the system's ports folder has
 `<DISC-ID>/lpsx-psx-port.so` (the game's code translated by psx-recompiler and built for
-lpsx-play, from the lpsx-psx repository), the engine runs it: **recompiler mode**. Every
-other `.cue` runs in its **emulator mode**, psx-recompiler's interpreter, slow and with many
-games not working yet. `<DISC-ID>` is the ID in the disc's `SYSTEM.CNF` (`SCUS-94424`):
+lpsx-play, from the lpsx-psx repository), the engine runs it: **recompiler mode**. A disc on
+the engine's verified list (correct and at full speed, lpsx-psx `src/compat.c`) runs in its
+**emulator mode**, psx-recompiler's interpreter; no disc is on it yet. Every other disc,
+and a game on several discs (no disc change yet), starts in RetroArch's core as before.
+`<DISC-ID>` is the ID in the disc's `SYSTEM.CNF` (`SCUS-94424`):
 
 ```
 /media/games/psx-native/SCUS-94424/lpsx-psx-port.so

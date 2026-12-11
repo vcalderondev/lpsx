@@ -41,8 +41,9 @@
 # such as .zip, which lpsx-play does not open) starts in the request's RetroArch core
 # instead, when the request names one (core= a path, not "native").
 # The PlayStation engine (lpsx-psx.so, an alpha) runs a game's recompiled port when
-# $LPX_PSX_PORTS/<DISC-ID>/lpsx-psx-port.so exists and every other .cue in its emulator; a
-# .chd or .pbp goes to RetroArch without trying it.
+# $LPX_PSX_PORTS/<DISC-ID>/lpsx-psx-port.so exists, and a disc its emulator is verified for
+# in that emulator; it refuses every other disc (exit 5: RetroArch's core runs it); a .chd
+# or .pbp goes to RetroArch without trying it.
 # Its states are its own format, so they live in <states>/native. Its save RAM is
 # RetroArch's: the same <saves>/<content name>.srm, the same raw bytes (lpsx_native_saves).
 # With the CRT filter on (any level) it draws its own scanlines: --option video_scanlines=on.
