@@ -33,6 +33,7 @@ core = pcsx_rearmed_libretro.so ; <home>/cores/<core>
                                 ; run by lpsx-play. With a core as well, the system has two
                                 ; emulators: Settings > Library > Emulators picks one
                                 ; (emulator.<id> = retroarch | lpsx in settings.ini)
+; engine_status = alpha         ; Settings shows LPSX's emulator as "LPSX (alpha)" (psx)
 ; runner = retroarch            ; the emulator without a setting: retroarch (default) or native.
                                 ; runner = native with a core (nes, snes, gba, megadrive): LPSX's emulator by
                                 ; default, and a game it refuses (a chip, a mapper, a .zip)
@@ -235,6 +236,27 @@ in the layout of a homebrew app (below):
 - Its launch is its own (see "The launch"): the system's machine, energized.
 - The same game can be on the stick twice, emulated (`games/psx/`) and as a port: they are
   two entries; the chip tells them apart.
+
+### PlayStation ports for LPSX's engine
+
+LPSX's PlayStation engine (`lpsx-psx.so`, an alpha, picked in Settings > Library > Emulators)
+plays a disc in one of two modes. When the system's ports folder has
+`<DISC-ID>/lpsx-psx-port.so` (the game's code translated by psx-recompiler and built for
+lpsx-play, from the lpsx-psx repository), the engine runs it: **recompiler mode**. A disc on
+the engine's verified list (correct and at full speed, lpsx-psx `src/compat.c`) runs in its
+**emulator mode**, psx-recompiler's interpreter; no disc is on it yet. Every other disc,
+and a game on several discs (no disc change yet), starts in RetroArch's core as before.
+`<DISC-ID>` is the ID in the disc's `SYSTEM.CNF` (`SCUS-94424`):
+
+```
+/media/games/psx-native/SCUS-94424/lpsx-psx-port.so
+```
+
+Such a folder is not an entry of its own (the disc in `games/psx/` is, and has the pause
+screen, states, rewind and timeline of lpsx-play) and needs no `app.ini`; the library check
+does not report it. A folder can hold both an app-style port (`app.ini`) and the engine's
+port. `run.sh` passes the folder to lpsx-play as `LPX_PSX_PORTS`. A `.chd` or `.pbp` goes
+straight to RetroArch's core; the memory card is RetroArch's `.srm` as it is.
 
 ## Homebrew apps: `layout = apps`
 

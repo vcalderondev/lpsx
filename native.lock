@@ -5,3 +5,6 @@ LPSX_NES=v0.4.0
 LPSX_SNES=v0.4.0
 LPSX_GBA=v0.2.1
 LPSX_MD=v0.3.0
+# lpsx-psx also needs psx-recompiler, at the commit in its runtime.lock (release.yml clones
+# both). Empty: no PlayStation engine, and package.sh refuses systems/psx.ini's engine = psx.
+LPSX_PSX=v0.1.0

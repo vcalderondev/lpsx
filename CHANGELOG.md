@@ -5,6 +5,19 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
 
 ## [Unreleased]
 
+### Added
+- The PlayStation in LPSX's own engine, an alpha option (Settings > Library > Emulators:
+  "LPSX (alpha)"; RetroArch's pcsx_rearmed stays the default): lpsx-psx v0.1.0 with
+  psx-recompiler's runtime. A game with a recompiled port in
+  `/media/games/psx-native/<DISC-ID>/lpsx-psx-port.so` runs its translated code, with
+  lpsx-play's pause screen, states, rewind and timeline; a disc on the engine's verified
+  list runs in its emulator. Every other disc (a `.chd` or `.pbp`, a game on several discs,
+  a disc the engine does not know) starts in pcsx_rearmed, never in a crash, a black screen
+  or a hang. The memory card is pcsx_rearmed's `.srm`, as it is. Pads: L2/R2, and the
+  DualShock's sticks and L3/R3 for games that turn the Analog light on.
+- The library check does not report a ports folder that holds only the engine's port
+  (`lpsx-<engine>-port.so`, no `app.ini`).
+
 ## [0.33.0] - 2026-12-09
 
 Down on a game in the Home opens its details: box, logo, time played, description and facts.

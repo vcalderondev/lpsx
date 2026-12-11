@@ -22,7 +22,8 @@
 #   lpsx/                      frontend, scripts, data, assets
 #   lpsx/retroarch/            RetroArch 1.22 + LPSX's config, menu assets + joypad profiles
 #   lpsx/cores/                libretro cores
-#   lpsx/lpsx-play, lpsx/engines/   native runner and LPSX's own emulators (lpsx-<id>.so)
+#   lpsx/lpsx-play, lpsx/engines/   native runner and LPSX's own emulators (lpsx-<id>.so,
+#                               psx-emulator.so for lpsx-psx.so)
 #   lpsx/compositor/           the PSC compositor packages (Wayland 1.26 + Weston)
 #   lpsx/logs/                 empty, for the boot payload and LPSX
 #   d8781dae-.../{diag,LDIAG.BIN}   LPSX's own boot payload: Sony's usb_watch runs it
@@ -50,7 +51,9 @@ cp out/lpsx out/lpsx-buttons scripts/run.sh scripts/boot.sh scripts/power.sh scr
 chmod 755 "$L/lpsx" "$L/lpsx-buttons"
 cp "$LP_BIN" "$L/lpsx-play"; chmod 755 "$L/lpsx-play"
 mkdir -p "$L/engines"
-for f in ${LPSX_ENGINES:-../../emulation/lpsx-*/out/psc}/lpsx-*.so; do [ -f "$f" ] && cp "$f" "$L/engines/"; done
+# an engine may come with helper libraries it loads itself (*-emulator.so: lpsx-psx.so's
+# emulator mode); the recompiled ports (out/psc/ports/) are per game and never packaged
+for f in ${LPSX_ENGINES:-../../emulation/lpsx-*/out/psc}/lpsx-*.so ${LPSX_ENGINES:-../../emulation/lpsx-*/out/psc}/*-emulator.so; do [ -f "$f" ] && cp "$f" "$L/engines/"; done
 # every system that can run natively (runner = native, or an engine beside its core) needs its engine
 for ini in dist/systems/*.ini; do
   grep -q '^runner *= *native\|^engine *=' "$ini" || continue
