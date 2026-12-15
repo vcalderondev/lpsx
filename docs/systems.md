@@ -8,6 +8,13 @@ declaration refers to (logos, sounds) live in `<home>/assets/systems/<id>/`
 still read as a fallback; see assets/README.md). Data files of a declaration (the
 `metadata` of `layout = stock`) stay next to it in `<home>/systems/`.
 
+Every ini file LPSX reads (a declaration, `settings.ini`, `Game.ini`, `app.ini`,
+`<rom>.ini`, `theme.ini`, `launch.ini`, `profile.ini`, `modules/state.ini`) may also be
+named `<name>.ini.lpsx`, which is read first. Chrome on Windows does not let lpsx.dev
+create files named `*.ini`, so the Library Manager writes them under that name
+(`src/inifile.h`). LPSX keeps writing `<name>.ini` and removes the `.ini.lpsx` next to
+what it saves, and so does an update.
+
 ## Format
 
 ```ini

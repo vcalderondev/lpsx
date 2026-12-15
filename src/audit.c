@@ -16,6 +16,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include "inifile.h"
 #include "lpsx.h"
 #include "audit.h"
 #include "i18n.h"
@@ -130,6 +131,15 @@ static int list_find(const char *name, int ci)
    for (i = 0; i < w_nlist; i++) if (!strcmp(w_list[i], name)) return i;
    for (i = 0; ci && i < w_nlist; i++) if (!strcasecmp(w_list[i], name)) return i;
    return -1;
+}
+
+/* an ini file of the folder listed: <name>.lpsx (the web writes it so) before <name> */
+static int list_find_ini(const char *name, int ci)
+{
+   char alt[NAME_LEN];
+   int i;
+   snprintf(alt, sizeof(alt), "%s" INI_ALT_SUFFIX, name);
+   return (i = list_find(alt, ci)) >= 0 ? i : list_find(name, ci);
 }
 
 static long long file_size(const char *dir, const char *name)
@@ -346,7 +356,7 @@ static void audit_psc(const asys_t *sy, const char *dir)
       s_games++;
       if (list_dir(gdir) <= 0) { issue(K_EMPTYDIR, sy, e->d_name, NULL, gdir); continue; }
       w_nref = 0;
-      if ((i = list_find("Game.ini", 1)) < 0) { leftovers(sy, e->d_name, gdir); issue(K_NOINI, sy, e->d_name, "Game.ini", gdir); continue; }
+      if ((i = list_find_ini("Game.ini", 1)) < 0) { leftovers(sy, e->d_name, gdir); issue(K_NOINI, sy, e->d_name, "Game.ini", gdir); continue; }
       read_text(gdir, w_list[i], ini, sizeof(ini));
       ini_val(ini, "Title", title, sizeof(title));
       if (!title[0]) snprintf(title, sizeof(title), "%s", e->d_name);
@@ -421,7 +431,7 @@ static void audit_apps(const asys_t *sy, const char *dir)
       snprintf(gdir, sizeof(gdir), "%s/%s", dir, e->d_name);
       s_games++;
       if (list_dir(gdir) <= 0) { issue(K_EMPTYDIR, sy, e->d_name, NULL, gdir); continue; }
-      if ((i = list_find("app.ini", 0)) < 0) { issue(K_APPINI, sy, e->d_name, "app.ini", gdir); continue; }
+      if ((i = list_find_ini("app.ini", 0)) < 0) { issue(K_APPINI, sy, e->d_name, "app.ini", gdir); continue; }
       read_text(gdir, w_list[i], ini, sizeof(ini));
       ini_val(ini, "Title", title, sizeof(title));
       if (!title[0]) snprintf(title, sizeof(title), "%s", e->d_name);
@@ -461,9 +471,9 @@ static int systems_load(void)
    while ((e = readdir(d)) && n < MAX_PLATFORMS)
    {
       asys_t *sy = &w_sys[n];
-      size_t l = strlen(e->d_name);
+      char stem[32];
       FILE *f;
-      if (l < 5 || strcmp(e->d_name + l - 4, ".ini") || e->d_name[0] == '.') continue;
+      if (!ini_dir_entry(dir, e->d_name, stem, sizeof(stem))) continue;   /* <id>.ini or <id>.ini.lpsx */
       snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
       if (!(f = fopen(path, "r"))) continue;
       memset(sy, 0, sizeof(*sy));
@@ -490,7 +500,7 @@ static int systems_load(void)
          else if (!strcmp(sec, "launch") && !strcmp(k, "engine")) snprintf(sy->engine, sizeof(sy->engine), "%s", v);
       }
       fclose(f);
-      if (!sy->id[0]) snprintf(sy->id, sizeof(sy->id), "%.*s", (int)(l - 4 < 31 ? l - 4 : 31), e->d_name);
+      if (!sy->id[0]) snprintf(sy->id, sizeof(sy->id), "%s", stem);
       snprintf(id, sizeof(id), "%s", sy->id);   /* a copy: source and destination share the struct */
       if (!sy->name[0]) snprintf(sy->name, sizeof(sy->name), "%s", id);
       if (!sy->layout[0]) snprintf(sy->layout, sizeof(sy->layout), "files");

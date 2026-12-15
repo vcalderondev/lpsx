@@ -67,8 +67,11 @@ apply() {
              mv -f "${s}" "${t}" || { log "could not write ${p}"; fails=$((fails + 1)); }
            elif [ ! -f "${t}" ]; then
              log "missing staged file ${p}"; fails=$((fails + 1))
-           fi ;;
-      x) rm -f "${t}" ;;
+           fi
+           # <name>.ini.lpsx (written by lpsx.dev) is read before <name>.ini: the new file wins
+           case "${op}:${p}" in w:*.ini) [ -f "${t}" ] && rm -f "${t}.lpsx" ;; esac ;;
+      x) rm -f "${t}"
+         case "${p}" in *.ini) rm -f "${t}.lpsx" ;; esac ;;
       r) rmdir "${t}" 2>/dev/null ;;
     esac
   done < "${U}/PLAN"

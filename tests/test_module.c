@@ -147,6 +147,21 @@ int main(void)
    CHECK(module_state(bi) == MOD_BLOCKED && !strcmp(module_blocker(bi), "wifi") && !strcmp(module_why(bi), "mods.blocked"));
    CHECK(starts[1] == 1);
 
+   /* state.ini.lpsx (written by lpsx.dev) is read before state.ini; a save writes
+    * state.ini and removes the .lpsx */
+   {
+      char p[300], q[310]; FILE *f;
+      snprintf(p, sizeof(p), "%s/modules/state.ini", s_home);
+      snprintf(q, sizeof(q), "%s.lpsx", p);
+      f = fopen(q, "w"); fprintf(f, "wifi=1\nbluetooth=0\nethernet=0\n"); fclose(f);
+      modules_init(s_home);
+      CHECK(module_switch(wi) == 1 && module_switch(bi) == 0);
+      CHECK(module_set(bi, 1) == 0);   /* wifi, which it requires, is on already */
+      CHECK(access(q, F_OK) != 0 && access(p, F_OK) == 0);
+      modules_init(s_home);
+      CHECK(module_switch(bi) == 1);
+   }
+
    if (fails) { fprintf(stderr, "%d check(s) failed\n", fails); return 1; }
    printf("module test: all checks passed\n");
    return 0;

@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include "inifile.h"
 #include "lpsx.h"
 #include "theme.h"
 #include "settings.h"
@@ -88,7 +89,7 @@ static void read_preview(theme_entry_t *e)
    memcpy(e->card, k_default[TC_CARD], sizeof(e->card));
    memcpy(e->lit, k_default[TC_ACCENT], sizeof(e->lit));
    snprintf(path, sizeof(path), "%s/themes/%s/theme.ini", s_home, e->id);
-   if (!(f = fopen(path, "r"))) return;
+   if (!(f = ini_fopen(path, "r"))) return;
    while (fgets(line, sizeof(line), f))
    {
       char *k = strip(line), *eq, *v;
@@ -106,7 +107,7 @@ static void read_ini(const char *id, char *name, size_t nn, int apply)
    char path[400], line[256];
    FILE *f;
    snprintf(path, sizeof(path), "%s/themes/%s/theme.ini", s_home, id);
-   if (!(f = fopen(path, "r"))) return;
+   if (!(f = ini_fopen(path, "r"))) return;
    while (fgets(line, sizeof(line), f))
    {
       char *k = strip(line), *eq, *v;
@@ -156,7 +157,7 @@ void theme_init(const char *home)
          struct stat st;
          if (de->d_name[0] == '.' || !valid_id(de->d_name) || !strcmp(de->d_name, "default")) continue;
          snprintf(ini, sizeof(ini), "%s/%s/theme.ini", dir, de->d_name);
-         if (stat(ini, &st) != 0) continue;
+         if (stat(ini_read_path(ini, sizeof(ini), ini), &st) != 0) continue;
          snprintf(s_list[s_n].id, sizeof(s_list[0].id), "%s", de->d_name);
          snprintf(s_list[s_n].name, sizeof(s_list[0].name), "%s", de->d_name);
          read_ini(de->d_name, s_list[s_n].name, sizeof(s_list[0].name), 0);

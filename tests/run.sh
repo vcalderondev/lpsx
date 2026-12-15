@@ -10,5 +10,7 @@ OUT="${TMPDIR:-/tmp}/lpsx-tests.$$"
 mkdir -p "$OUT"
 trap 'rm -rf "$OUT"' EXIT
 $CC -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Ithird_party/include -Ithird_party $SDL \
-   tests/test_module.c src/module.c -o "$OUT/test_module"
+   tests/test_module.c src/module.c src/inifile.c -o "$OUT/test_module"
 "$OUT/test_module"
+$CC -std=gnu11 -Wall -Wextra -Wno-unused-parameter tests/test_inifile.c src/inifile.c -o "$OUT/test_inifile"
+"$OUT/test_inifile"

@@ -5,6 +5,28 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-15
+
+Sticks set up or updated from lpsx.dev on Windows work: LPSX reads ini files named
+`<name>.ini.lpsx` (#30).
+
+### Added
+- Every ini file LPSX reads can also be named `<name>.ini.lpsx`, read before `<name>.ini`:
+  `settings.ini`, the system declarations (`systems/<id>.ini`), `Game.ini`, `app.ini`,
+  `<rom>.ini`, `theme.ini`, `launch.ini`, `profile.ini` and `modules/state.ini`, in the
+  frontend, the library check, the USB transfer, the buttons daemon and the start-up and
+  launch scripts. Chrome on Windows refuses to create files named `*.ini`, so lpsx.dev's
+  Library Manager writes them under that name. Sticks with plain `.ini` files work as
+  before.
+
+### Changed
+- A save (settings, profiles, modules) still writes `<name>.ini` and removes the
+  `<name>.ini.lpsx` next to it, which would otherwise be read in its place. The software
+  update does the same: a release file it installs as `<name>.ini` replaces a
+  `<name>.ini.lpsx`, a user file (`settings.ini`) present under either name is kept, and a
+  file the release dropped goes under both names.
+- The game details no longer count a `<rom>.ini.lpsx` in a game's size.
+
 ## [0.34.0] - 2026-12-10
 
 lpsx-snes runs the Super Game Boy with a Game Boy core of its own, and its Super FX is

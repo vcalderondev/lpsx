@@ -13,6 +13,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "lpsx.h"
+#include "inifile.h"
 #include "profiles.h"
 #include "settings.h"
 #include "i18n.h"
@@ -58,7 +59,7 @@ static int ini_read(const char *id, profile_t *p)
    char path[400], line[160];
    FILE *f;
    snprintf(path, sizeof(path), "%s/%s/profile.ini", s_dir, id);
-   if (!(f = fopen(path, "r"))) return -1;
+   if (!(f = ini_fopen(path, "r"))) return -1;
    while (fgets(line, sizeof(line), f))
    {
       char *k = line, *eq, *v;
@@ -96,6 +97,7 @@ static int ini_write(const profile_t *p)
    if (fclose(f) != 0) ok = 0;
    if (ok) ok = rename(tmp, path) == 0;
    if (!ok) { logf_("profiles: write %s failed: %s", path, strerror(errno)); unlink(tmp); return -3; }
+   ini_drop_alt(path);
    settings_fsync_dir(dir);
    return 0;
 }
@@ -272,7 +274,7 @@ static int clean_name(const char *in, char *out, size_t n)
 static void create_rollback(const char *dir)
 {
    char sub[360];
-   snprintf(sub, sizeof(sub), "%s/profile.ini", dir); unlink(sub);
+   snprintf(sub, sizeof(sub), "%s/profile.ini", dir); unlink(sub); ini_drop_alt(sub);
    snprintf(sub, sizeof(sub), "%s/profile.ini.tmp", dir); unlink(sub);
    snprintf(sub, sizeof(sub), "%s/saves", dir); rmdir(sub);
    snprintf(sub, sizeof(sub), "%s/states", dir); rmdir(sub);

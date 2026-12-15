@@ -6,6 +6,7 @@
 #include <math.h>
 #include <dirent.h>
 #include <sys/stat.h>
+#include "inifile.h"
 #include "lpsx.h"
 #include "details.h"
 #include "collections.h"
@@ -119,7 +120,7 @@ static int has_ext(const char *name, const char *const *exts)
 }
 
 /* what is not the game itself in its folder: art, metadata, music */
-static const char *const k_side_ext[] = { "png", "jpg", "jpeg", "webp", "ini", "txt", "md", "ogg", "wav", "lic", "srm", "state", NULL };
+static const char *const k_side_ext[] = { "png", "jpg", "jpeg", "webp", "ini", "lpsx", "txt", "md", "ogg", "wav", "lic", "srm", "state", NULL };   /* lpsx: <name>.ini.lpsx */
 /* a list of tracks or discs: the size is that of the files it names */
 static const char *const k_list_ext[] = { "cue", "m3u", "gdi", "ccd", "toc", NULL };
 
@@ -259,7 +260,7 @@ static void job_run(job_t *j)
       {
          char *s;
          snprintf(path, sizeof path, "%s/app.ini", dir);
-         if (file_size(path) >= 0 || !(s = strrchr(dir, '/'))) break;
+         if (file_size(ini_read_path(path, sizeof path, path)) >= 0 || !(s = strrchr(dir, '/'))) break;
          *s = 0;
       }
    }
@@ -267,7 +268,7 @@ static void job_run(job_t *j)
    /* the game's ini: what lpsx-web writes there that the scan does not read */
    if (files) snprintf(path, sizeof path, "%s/%s.ini", dir, stem);
    else snprintf(path, sizeof path, "%s/%s", dir, j->app ? "app.ini" : "Game.ini");
-   if (read_file(path, buf, sizeof buf) > 0)
+   if (read_file(ini_read_path(path, sizeof path, path), buf, sizeof buf) > 0)
    {
       char reg[64];
       ini_val(buf, "Developer", j->developer, sizeof j->developer);

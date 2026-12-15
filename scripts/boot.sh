@@ -211,7 +211,9 @@ weston_custom() {  # log file, extra weston args...: start Weston with /tmp/lpsx
     > "${wlog}" 2>&1 &
   LPSX_WESTON=$!
 }
-setting() { sed -n "s/^$1=//p" "${LPSX_HOME}/settings.ini" 2>/dev/null | tr -d '\r' | tail -1; }
+# an ini file as LPSX reads it: <name>.ini.lpsx (written by lpsx.dev) before <name>.ini
+ini_file() { if [ -f "$1.lpsx" ]; then echo "$1.lpsx"; else echo "$1"; fi; }
+setting() { sed -n "s/^$1=//p" "$(ini_file "${LPSX_HOME}/settings.ini")" 2>/dev/null | tr -d '\r' | tail -1; }
 DISPLAY_MODE=$(setting display)
 COMPOSITOR=$(setting compositor)
 [ -f /etc/xdg/weston/weston.ini ] || { DISPLAY_MODE=720p; COMPOSITOR=""; }

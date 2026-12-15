@@ -55,6 +55,7 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#include "inifile.h"
 
 /* The log is on the USB stick (exFAT through FUSE), where a file's size is only
  * committed on close/fsync: every line is flushed, fsync runs at most once per second
@@ -512,7 +513,7 @@ static void led_read_setting(void)
    FILE *f;
    snprintf(path, sizeof(path), "%s/settings.ini", g_home);
    g_led_pulse_on = 1;
-   if (!(f = fopen(path, "r"))) return;
+   if (!(f = ini_fopen(path, "r"))) return;
    while (fgets(line, sizeof(line), f))
       if (!strncmp(line, "led=", 4)) g_led_pulse_on = strncmp(line + 4, "solid", 5) != 0;
    fclose(f);

@@ -8,6 +8,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "lpsx.h"
+#include "inifile.h"
 #include "settings.h"
 
 typedef struct { char key[48]; char val[96]; } pair_t;
@@ -69,8 +70,11 @@ int settings_load(const char *home)
    int i, rc = 0;
    s_n = 0; s_dirty = 0;
    snprintf(s_path, sizeof(s_path), "%s/settings.ini", home);
-   if ((f = fopen(s_path, "r")))
+   if ((f = ini_fopen(s_path, "r")))
    {
+      char rp[320];
+      /* read from settings.ini.lpsx (the web wrote it): the next save writes settings.ini */
+      if (strcmp(ini_read_path(rp, sizeof(rp), s_path), s_path)) s_dirty = 1;
       while (fgets(line, sizeof(line), f))
       {
          char *k = line, *eq;
@@ -85,7 +89,7 @@ int settings_load(const char *home)
          put(k, v);
       }
       fclose(f);
-      logf_("settings: %d keys from %s", s_n, s_path);
+      logf_("settings: %d keys from %s", s_n, ini_read_path(line, sizeof(line), s_path));
    }
    else
    {
@@ -161,6 +165,7 @@ int settings_save(void)
    if (ok) ok = fsync(fileno(f)) == 0;
    if (fclose(f) != 0) ok = 0;
    if (ok) ok = rename(tmp, s_path) == 0;
+   if (ok) ini_drop_alt(s_path);
    if (!ok)
    {
       logf_("settings: save failed (%s), keeping the old file", strerror(errno));

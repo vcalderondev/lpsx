@@ -210,7 +210,7 @@ static const flat_decl_t *flat_decl(const char *key)
    memset(f, 0, sizeof(*f));
    snprintf(f->key, sizeof(f->key), "%s", key);
    snprintf(path, sizeof(path), "%s/assets/launch/%s/launch.ini", g_home, key);
-   if ((fp = fopen(path, "r")))
+   if ((fp = ini_fopen(path, "r")))
    {
       f->found = 1;
       f->medium = FM_NONE; f->door = 0; f->has_clip_y = f->has_screen = 0; f->art_layer = -1; f->shadow = 300; f->fx = 0;

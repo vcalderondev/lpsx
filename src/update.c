@@ -21,6 +21,7 @@
 #include <unistd.h>
 #include <zlib.h>
 #include "lpsx.h"
+#include "inifile.h"
 #include "settings.h"
 #include "update.h"
 #include "version.h"
@@ -516,6 +517,8 @@ static int preserved(const char *p)
    for (i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) if (!strncmp(p, dirs[i], strlen(dirs[i]))) return 1;
    return !strncmp(p, "lpsx/debug/", 11) && l > 4 && !strcmp(p + l - 4, ".log");
 }
+/* <name>.ini, which the web may have written as <name>.ini.lpsx (inifile.h) */
+static int is_ini(const char *p) { size_t l = strlen(p); return l > 4 && !strcmp(p + l - 4, ".ini"); }
 static int is_config(const char *p) { return !strcmp(p, "lpsx/lpsx.conf") || !strcmp(p, "lpsx/retroarch/retroarch.cfg"); }
 static int is_boot(const char *p) { return !strncmp(p, BOOT_DIR "/", sizeof(BOOT_DIR)); }
 static int in_scope(const char *p) { return !strncmp(p, "lpsx/", 5) || is_boot(p); }
@@ -726,6 +729,15 @@ static int prepare_worker(void *unused)
       if (e->dir || !in_scope(e->path) || !strcmp(e->path, "lpsx/MANIFEST")) continue;
       stick_path(local, sizeof(local), e->path);
       has = stat(local, &st) == 0 && S_ISREG(st.st_mode);
+      if (is_ini(e->path))
+      {  /* a <name>.ini.lpsx shadows <name>.ini: the user's (preserved) counts as there; a
+          * release file is written as <name>.ini, and update.sh removes the .lpsx */
+         char alt[600];
+         struct stat sa;
+         const int has_alt = stat(ini_read_path(alt, sizeof(alt), local), &sa) == 0 && strcmp(alt, local);
+         if (preserved(e->path)) { if (has || has_alt) continue; }
+         else if (has_alt) act = A_WRITE;
+      }
       if (preserved(e->path)) { if (has) continue; act = A_WRITE; }
       o = have_old ? man_find(&om, e->path) : NULL;
       if (act < 0 && !has) act = A_WRITE;
@@ -755,6 +767,7 @@ static int prepare_worker(void *unused)
          if (!o->dir)
          {
             stick_path(local, sizeof(local), o->path);
+            if (is_ini(o->path)) ini_read_path(local, sizeof(local), local);   /* what LPSX reads */
             if (sha_file(local, hex, NULL) != 0 || strcmp(hex, o->sha)) continue;   /* gone, or the user's now */
          }
          drop[ndrop++] = o->path;

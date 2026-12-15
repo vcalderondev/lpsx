@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include "lpsx.h"
 #include "i18n.h"
+#include "inifile.h"
 #include "module.h"
 #include "settings.h"
 
@@ -55,7 +56,7 @@ int module_index(const char *id)
 static void state_load(void)
 {
    char line[128];
-   FILE *f = fopen(s_state_path, "r");
+   FILE *f = ini_fopen(s_state_path, "r");
    if (!f) return;
    while (fgets(line, sizeof(line), f))
    {
@@ -86,6 +87,7 @@ static void state_save(void)
    fsync(fileno(f));
    fclose(f);
    if (rename(tmp, s_state_path)) { logf_("modules: cannot save %s: %s", s_state_path, strerror(errno)); return; }
+   ini_drop_alt(s_state_path);
    settings_fsync_dir(dir);
 }
 

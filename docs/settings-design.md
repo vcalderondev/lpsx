@@ -143,6 +143,8 @@ used through `draw_round_rect()`. No other mode changes.
 File: `<home>/settings.ini` (`g_home`, i.e. `/media/lpsx/settings.ini` on the console).
 Format: one `key=value` per line, `#` comments, no sections, UTF-8, whitespace around
 `=` trimmed. Unknown keys are preserved on save (the store keeps every pair it read).
+A `settings.ini.lpsx` (written by lpsx.dev, see docs/systems.md) is read in place of
+`settings.ini`; the next save writes `settings.ini` and removes it.
 
 | key | values | default | used by |
 |---|---|---|---|

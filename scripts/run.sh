@@ -64,6 +64,9 @@ slog() { echo "$*" >> "${LOG}/session.log"; }
 # and RetroArch then gets no input from it until it reconnects.
 export SDL_JOYSTICK_ENHANCED_REPORTS=0
 
+# an ini file as LPSX reads it: <name>.ini.lpsx (written by lpsx.dev) before <name>.ini
+ini_file() { if [ -f "$1.lpsx" ]; then echo "$1.lpsx"; else echo "$1"; fi; }
+
 # lpsx_parse_launch FILE: sets L_CORE L_CONTENT L_SYSTEM L_TITLE L_PROFILE L_MODE
 # L_DEMO_SECONDS L_GRAPHICS L_OPT_CORE_NAME L_CRT L_COVER; writes the opt.* pairs to /tmp/lpsx-opt.kv
 # and the ra.* pairs to /tmp/lpsx-ra.kv ("key=value" lines). Fails without core/content.
@@ -205,7 +208,7 @@ lpsx_audio_dev() {
   LPSX_AUDIO_DEV=""; LPSX_AUDIO_BT=""
   unset ALSA_CONFIG_PATH
   if [ -n "${LPSX_LD_BASE}" ]; then export LD_LIBRARY_PATH="${LPSX_LD_BASE}"; else unset LD_LIBRARY_PATH; fi
-  ao=$(sed -n 's/^[[:space:]]*audio_out[[:space:]]*=[[:space:]]*\([A-Za-z0-9_]*\).*/\1/p' "${LPSX_HOME}/settings.ini" 2>/dev/null | tail -1)
+  ao=$(sed -n 's/^[[:space:]]*audio_out[[:space:]]*=[[:space:]]*\([A-Za-z0-9_]*\).*/\1/p' "$(ini_file "${LPSX_HOME}/settings.ini")" 2>/dev/null | tail -1)
   case "${ao}" in
     ""|auto) return 0 ;;
     bt_*) mac=$(echo "${ao#bt_}" | sed 's/../&:/g; s/:$//')
@@ -304,7 +307,7 @@ lpsx_discs() {
     *.cue|*.CUE)
       dir=${L_CONTENT%/*}; base=${L_CONTENT##*/}; base=${base%.*}
       list=/tmp/lpsx-m3u/${base}.m3u; mkdir -p /tmp/lpsx-m3u; : > "${list}"
-      discs=$(sed -n 's/^Discs=//p' "${dir}/Game.ini" 2>/dev/null | tr -d '\r' | tr ',' ' ')
+      discs=$(sed -n 's/^Discs=//p' "$(ini_file "${dir}/Game.ini")" 2>/dev/null | tr -d '\r' | tr ',' ' ')
       for d in ${discs}; do [ -f "${dir}/${d}.cue" ] && echo "${dir}/${d}.cue" >> "${list}"; done
       # no Discs= (or its ids are not the file names): every .cue in the folder, sorted
       [ "$(grep -c . "${list}")" -gt 1 ] || ls "${dir}"/*.cue "${dir}"/*.CUE 2>/dev/null | sort > "${list}"

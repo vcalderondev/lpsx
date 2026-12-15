@@ -60,6 +60,7 @@
 #include "padwait.h"
 #include "ui.h"
 #include "theme.h"
+#include "inifile.h"
 #include "crt.h"
 #include "playdialog.h"
 
@@ -588,8 +589,8 @@ static void load_systems(void)
    {
       while ((de = readdir(d)) && g_nplat < MAX_PLATFORMS)
       {
-         size_t l = strlen(de->d_name); FILE *f; char *buf; long sz;
-         if (de->d_name[0] == '.' || l < 5 || strcasecmp(de->d_name + l - 4, ".ini")) continue;
+         FILE *f; char *buf; long sz;
+         if (!ini_dir_entry(dir, de->d_name, NULL, 0)) continue;   /* <id>.ini or <id>.ini.lpsx */
          snprintf(path, sizeof(path), "%s/%s", dir, de->d_name);
          if (!(f = fopen(path, "rb"))) continue;
          fseek(f, 0, SEEK_END); sz = ftell(f); fseek(f, 0, SEEK_SET);
@@ -746,7 +747,7 @@ static void scan_psc(int pi, const char *dir)
       if (de->d_name[0] == '.') continue;
       splash_pulse();
       snprintf(path, sizeof(path), "%s/%s/Game.ini", dir, de->d_name);
-      if (!(f = fopen(path, "rb"))) continue;
+      if (!(f = ini_fopen(path, "rb"))) continue;
       snprintf(gdir, sizeof(gdir), "%s/%s", dir, de->d_name);
       dirlist_free(&dl);
       dirlist_read(&dl, gdir);   /* the game's folder, listed once for every file below */
@@ -839,7 +840,7 @@ static void scan_apps(int pi, const char *dir, int port)
       FILE *f; size_t n; game_t *g;
       if (de->d_name[0] == '.') continue;
       snprintf(path, sizeof(path), "%s/%s/app.ini", dir, de->d_name);
-      if (!(f = fopen(path, "rb"))) continue;
+      if (!(f = ini_fopen(path, "rb"))) continue;
       buf[0] = '\n';
       n = fread(buf + 1, 1, sizeof(buf) - 2, f); fclose(f);
       buf[n + 1] = 0;

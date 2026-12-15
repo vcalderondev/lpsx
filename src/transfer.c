@@ -32,6 +32,7 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/wait.h>
+#include "inifile.h"
 #include "lpsx.h"
 #include "transfer.h"
 #include "i18n.h"
@@ -987,10 +988,10 @@ static void systems_load(void)
    while ((e = readdir(d)) && s_nsys < MAX_PLATFORMS)
    {
       char id[32] = "", name[48] = "", paths[300] = "", layout[16] = "";
-      size_t l = strlen(e->d_name);
       int order = 1000;
+      char stem[32];
       FILE *f;
-      if (l < 5 || strcmp(e->d_name + l - 4, ".ini") || e->d_name[0] == '.') continue;
+      if (!ini_dir_entry(dir, e->d_name, stem, sizeof(stem))) continue;   /* <id>.ini or <id>.ini.lpsx */
       snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
       if (!(f = fopen(path, "r"))) continue;
       sec[0] = 0;
@@ -1019,7 +1020,7 @@ static void systems_load(void)
          }
       }
       fclose(f);
-      if (!id[0]) snprintf(id, sizeof(id), "%.*s", (int)(l - 4 < 31 ? l - 4 : 31), e->d_name);
+      if (!id[0]) snprintf(id, sizeof(id), "%s", stem);
       if (!strcmp(layout, "stock")) continue;   /* the console's own games: nothing is copied there */
       if (!paths[0]) snprintf(paths, sizeof(paths), "%s/games/%s", g_root, id);
       if (strncmp(paths, g_root, rl) || paths[rl] != '/') continue;   /* not on the stick */
