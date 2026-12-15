@@ -20,7 +20,8 @@
 static const char *const k_ids[CRT_LEVELS] = { "off", "scanlines", "soft", "strong" };
 
 /* per level: scanline depth, mask depth, curvature, halation, vignette, scanline period
- * at 720p and 1080p (device px per virtual line: whole numbers, so no moire at the centre) */
+ * at 720p and 1080p (device px per virtual line: whole numbers, so no moire at the centre;
+ * a lower output such as 1024x768 uses the 720p period) */
 static const struct { float scan, mask, curv, halo, vig; int per720, per1080; } k_lv[CRT_LEVELS] = {
    { 0, 0, 0, 0, 0, 0, 0 },
    { 0.40f, 0, 0, 0, 0, 3, 4 },   /* scanlines: drawn by its own light pass (FS_LINE) */

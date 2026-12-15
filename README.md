@@ -44,7 +44,8 @@ made by [Víctor Calderón](https://vcalderon.dev/)
 - game details on Down: the box, the game's logo (or its title), hours played, sessions and
   the last time, the description, genre, players, region, size, the emulator that runs it
   and whether it has a save (what lpsx-web's metadata finder wrote next to the game)
-- settings panel laid out like a console's: profile, display (720p / 1080p, CRT filter,
+- settings panel laid out like a console's: profile, display (720p / 1080p / 1024x768 4:3,
+  CRT filter,
   theme, per-system graphics presets, screensaver and game demos), sound (audio output:
   HDMI, USB or Bluetooth; menu music, interface sounds), network (Wi-Fi, USB Ethernet),
   Bluetooth (controllers, keyboards, headphones...), library and system (language, system
@@ -194,7 +195,8 @@ the Spanish key set and keeps its placeholders.
 `language`, `profile`, `screensaver_minutes` (0 = off), `demo_enabled`, `demo_seconds`,
 `attract_demo_delay`, `graphics.<system id>` (`original` / `enhanced` / `native`),
 `emulator.<system id>` (`retroarch` / `lpsx`; default: the system's `[launch] runner`),
-`show_stock_games` (`0`/`1`), `music`, `music_volume`, `ui_sounds`, `display`, `theme`,
+`show_stock_games` (`0`/`1`), `music`, `music_volume`, `ui_sounds`, `display`
+(`720p` / `1080p` / `1024x768`), `theme`,
 `crt` (`off` / `soft` / `strong`), `crt_shader` (`fast`, the default, / `quality`),
 `crt_pass` (`pixel`, the default, / `mesh`), `wifi`, `bluetooth`, `net_time`, `audio_out`
 (`auto`, an ALSA card id or `bt_<address>`), `update_auto` (`0`/`1`), `update_last`, `sdl`
@@ -241,6 +243,18 @@ the other shipped systems smooth the picture with RetroArch's bilinear filter. T
 choice is applied at every launch: `run.sh` merges the core options into RetroArch's
 per-core `.opt` file (keeping a `.lpsx-bak` copy of the original) and passes the
 RetroArch overrides in the extra config.
+
+## Display
+
+Settings → Display picks the output resolution (`display=` in `settings.ini`): 720p
+(1280x720) and 1080p (1920x1080), both 16:9, or 1024x768 for 4:3 monitors and CRTs.
+`scripts/boot.sh` applies it at the next boot as an explicit HDMI modeline (CEA-861 for
+1080p, VESA DMT for 1024x768), because the console's HDMI input reads no EDID; if the
+mode cannot be set, LPSX falls back to 720p. The dashboard keeps its 1280x720 layout in
+a centred 16:9 area of the output, so on a 4:3 screen it is letterboxed (black bars
+above and below) instead of stretched; games keep their own aspect ratio in the full
+output. Settings → Display shows the mode in use, and the CRT filter works at every
+mode.
 
 ## CRT filter
 
@@ -326,7 +340,7 @@ off ones a switch. The foot of the card holds the rest of the focused row's desc
 the page's note.
 
 **Profile** (switch, create, rename, colour, avatar, delete), **Display** (output after a
-restart, CRT filter live, the theme as a swatch per theme with "Apply the theme" (restart)
+restart: 720p, 1080p or 1024x768 (4:3); CRT filter live, the theme as a swatch per theme with "Apply the theme" (restart)
 when another one is chosen; sub-pages **Graphics**: per-system presets, empty
 until a system declares them, and **Screensaver**: start after Never/1–30 min, game demos
 on/off, length of each demo, preview), **Sound** (menu music, its volume, interface

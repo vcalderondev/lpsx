@@ -1,8 +1,10 @@
 /* LPSX render kit (render.c): the 2D drawing every LPSX screen is made of, shared by the
  * dashboard (main.c and its modules) and by lpsx-play's in-game screens.
  *
- * The layout is a 1280x720 logical space (W x H); g_ui_scale maps it to the drawable
- * (g_dw x g_dh device px). The host program provides logf_(), now_s() and g_home. */
+ * The layout is a 1280x720 logical space (W x H); g_ui_scale maps it to the drawable's
+ * 16:9 area (g_vx, g_vy, g_vw, g_vh in device px inside g_dw x g_dh; on a 4:3 output the
+ * layout is letterboxed, never stretched). The host program provides logf_(), now_s()
+ * and g_home. */
 #ifndef LPSX_RENDER_H
 #define LPSX_RENDER_H
 #include <SDL2/SDL.h>
@@ -20,9 +22,12 @@ double now_s(void);
 /* ---- output */
 extern float g_ui_scale;      /* device px per logical px (1280x720 layout) */
 extern int   g_dw, g_dh;      /* drawable size in device px */
+extern int   g_vx, g_vy, g_vw, g_vh;   /* the layout's viewport in the drawable: 16:9, centred */
 extern mat4  g_ortho;         /* logical px -> clip space: m4_ortho(0, W, H, 0) */
 extern float g_rk;            /* the theme's corner rounding (theme_radius()) */
 extern unsigned g_frame_id;   /* frames presented: the host increments it after each swap */
+void   render_viewport(void);            /* glViewport on the layout's area */
+void   render_clear(GLbitfield mask, const float rgba[4]);   /* black around it, rgba in it */
 
 /* ---- programs (render_setup() makes them; the dashboard draws some effects itself) */
 extern GLuint g_prog_2d, g_prog_tex, g_vbo_quad, g_vao_quad, g_white;

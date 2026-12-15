@@ -244,10 +244,12 @@ lpsx_build_ra_extra() {
   export LPSX_RA_SHADER
   [ -n "$L_SAVES" ] && echo "savefile_directory = \"${L_SAVES}\"" >> "${LPSX_RA_EXTRA}"
   [ -n "$L_STATES" ] && echo "savestate_directory = \"${L_STATES}\"" >> "${LPSX_RA_EXTRA}"
-  if [ "${LPSX_DISPLAY}" = 1080p ]; then   # boot.sh started Weston at 1920x1080
-    echo 'video_fullscreen_x = "1920"' >> "${LPSX_RA_EXTRA}"
-    echo 'video_fullscreen_y = "1080"' >> "${LPSX_RA_EXTRA}"
-  fi
+  case "${LPSX_DISPLAY}" in   # boot.sh started Weston at that output mode
+    1080p) echo 'video_fullscreen_x = "1920"' >> "${LPSX_RA_EXTRA}"
+           echo 'video_fullscreen_y = "1080"' >> "${LPSX_RA_EXTRA}" ;;
+    1024x768) echo 'video_fullscreen_x = "1024"' >> "${LPSX_RA_EXTRA}"
+              echo 'video_fullscreen_y = "768"' >> "${LPSX_RA_EXTRA}" ;;
+  esac
   if [ -f /tmp/lpsx-ra.kv ]; then
     while IFS= read -r kvl || [ -n "$kvl" ]; do
       [ -n "$kvl" ] && echo "${kvl%%=*} = \"${kvl#*=}\"" >> "${LPSX_RA_EXTRA}"

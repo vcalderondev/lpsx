@@ -19,6 +19,7 @@
 
 float g_ui_scale = 1.0f;
 int   g_dw = W, g_dh = H;
+int   g_vx, g_vy, g_vw = W, g_vh = H;
 double g_pf_text_ms; int g_pf_text_n;
 
 static int file_exists(const char *p) { struct stat st; return stat(p, &st) == 0; }
@@ -393,12 +394,41 @@ GLuint text_tex_wrapped(TTF_Font *f, const char *s, int wrap_px, int *w, int *h)
    return t;
 }
 
+/* viewport and clear of the layout's 16:9 area inside the drawable (render.h) */
+void render_viewport(void) { glViewport(g_vx, g_vy, g_vw, g_vh); }
+void render_clear(GLbitfield mask, const float rgba[4])
+{  /* the bars around a letterboxed layout stay black, whatever colour the frame takes */
+   GLboolean sc = glIsEnabled(GL_SCISSOR_TEST);
+   GLint box[4];
+   glGetIntegerv(GL_SCISSOR_BOX, box);
+   glDisable(GL_SCISSOR_TEST);
+   if (g_vw == g_dw && g_vh == g_dh)
+   {  /* 16:9 output: the layout is the whole window, one clear as before */
+      glClearColor(rgba[0], rgba[1], rgba[2], rgba[3]);
+      glClear(mask);
+   }
+   else
+   {
+      glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+      glClear(GL_COLOR_BUFFER_BIT);
+      glEnable(GL_SCISSOR_TEST);
+      glScissor(g_vx, g_vy, g_vw, g_vh);
+      glClearColor(rgba[0], rgba[1], rgba[2], rgba[3]);
+      glClear(mask);
+   }
+   if (sc) { glEnable(GL_SCISSOR_TEST); glScissor(box[0], box[1], box[2], box[3]); }
+   else glDisable(GL_SCISSOR_TEST);
+}
 /* scissor rectangle in logical coordinates (top-left origin) */
 void gl_scissor(float x, float y, float w, float h)
 {
    int x0 = (int)floorf(x * g_ui_scale), y0 = (int)floorf((H - y - h) * g_ui_scale);
    int sw = (int)ceilf(w * g_ui_scale), sh = (int)ceilf(h * g_ui_scale);
-   glScissor(x0 < 0 ? 0 : x0, y0 < 0 ? 0 : y0, sw > 0 ? sw : 0, sh > 0 ? sh : 0);
+   if (x0 < 0) { sw += x0; x0 = 0; }
+   if (y0 < 0) { sh += y0; y0 = 0; }
+   if (x0 + sw > g_vw) sw = g_vw - x0;
+   if (y0 + sh > g_vh) sh = g_vh - y0;
+   glScissor(g_vx + x0, g_vy + y0, sw > 0 ? sw : 0, sh > 0 ? sh : 0);
 }
 /* cost meter (LPSX_COST=1): device pixels covered per frame, split by blending and by
  * shader weight, plus draw calls; logged once per second. A proxy for GPU load that a
@@ -959,4 +989,3 @@ float glyph_w(const char *name, float h)
    const icon_t *ic = icon_get(g_home, name);
    return ic && ic->tex && ic->h > 0 ? h * ic->w / (float)ic->h : 0.0f;
 }
-

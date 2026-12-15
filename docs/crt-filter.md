@@ -19,6 +19,8 @@ README, "CRT filter".
   where that is missing a multisampled renderbuffer is resolved with one blit. The
   target's depth and the window's old contents are invalidated, so neither costs memory
   bandwidth. The splash, the launch animation and the in-game dialog go through it too.
+  On a 4:3 output the dashboard's 1280x720 layout is letterboxed inside the output; the
+  pass still covers the whole output, so the black bars curve with the tube too.
   Cost (`LPSX_COST=1`, psc-sim): +0.92 Mpx/frame at 720p, +2.07 Mpx/frame at 1080p, one
   draw call; check it on the console with the `bench` file.
 - **Games**: `lpsx/shaders/crt-lpsx-{soft,strong}.glslp` (one-pass GLSL,
@@ -66,4 +68,3 @@ and edge. Each alternative left is 0.05-0.9 ms slower. llvmpipe is not the GE830
 console the removed FBO round trip (about 5.5 MB of memory traffic per frame) and the move
 from ~15 transcendental ops per pixel in highp to one sqrt in mostly FP16 should weigh at
 least as much; check it there with the `bench` file and RetroArch's frame-time counter.
-

@@ -388,8 +388,10 @@ int        g_nreal_games, g_nreal_plat;   /* the library proper; collections are
 
 char g_root[256]     = "/media";
 /* The UI is laid out in a 1280x720 logical space (W x H); the window may be larger
- * (display=1080p: 1920x1080). g_ui_scale = device px per logical px: fonts and text
- * textures are rasterised at device size, so text stays sharp at any output. */
+ * (display=1080p: 1920x1080) or 4:3 (display=1024x768), where the layout is letterboxed
+ * into the output's 16:9 area (g_vx/g_vy/g_vw/g_vh in render.c). g_ui_scale = device px
+ * per logical px: fonts and text textures are rasterised at device size, so text stays
+ * sharp at any output. */
 char g_home[256]     = "/media/lpsx";
 char g_core_dir[256] = "/media/lpsx/cores";
 static char g_state[256]    = "/media/lpsx/state.txt";
@@ -2485,7 +2487,7 @@ static void bg_gen_render(bgtex_t *b, double t)
    draw_2d(0, 0, 0, W, H, one, 7);
    glEnable(GL_BLEND);
    glBindFramebuffer(GL_FRAMEBUFFER, crt_target());   /* the window, or the CRT filter's target */
-   glViewport(0, 0, g_dw, g_dh);
+   render_viewport();
    glUniform4fv(u2_dim, 1, keep_dim);
 }
 
@@ -3178,7 +3180,7 @@ static void splash_frame(void)
    static int frames;
    SDL_PumpEvents();
    crt_begin(g_dw, g_dh);   /* the splash goes through the CRT filter too: no jump into the dashboard */
-   glViewport(0, 0, g_dw, g_dh);
+   render_viewport();
    glDisable(GL_DEPTH_TEST);
    glDisable(GL_SCISSOR_TEST);
    glClearColor(0, 0, 0, 1);
@@ -3964,9 +3966,11 @@ static int run_dialog(SDL_Window *win, const char *kind)
          spring_step(&pill, rowy[sel], 260, 26, dt);
 
          crt_begin(g_dw, g_dh);
-         glViewport(0, 0, g_dw, g_dh);
-         glClearColor(scrim[0], scrim[1], scrim[2], 1.0f);
-         glClear(GL_COLOR_BUFFER_BIT);
+         render_viewport();
+         {
+            const float clear_c[4] = { scrim[0], scrim[1], scrim[2], 1.0f };
+            render_clear(GL_COLOR_BUFFER_BIT, clear_c);
+         }
          glDisable(GL_DEPTH_TEST);
          glEnable(GL_BLEND);
          glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -4193,8 +4197,15 @@ int main(int argc, char **argv)
    SDL_ShowCursor(SDL_DISABLE);
    SDL_GL_GetDrawableSize(win, &g_dw, &g_dh);
    if (g_dw <= 0 || g_dh <= 0) { g_dw = W; g_dh = H; }
-   g_ui_scale = g_dh / (float)H;
-   logf_("output %dx%d, ui scale %.3f", g_dw, g_dh, g_ui_scale);
+   {  /* the layout is always 16:9: on a 4:3 output it is centred with black bars above and
+       * below, so nothing is stretched */
+      int vw = g_dw, vh = (int)floorf(g_dw * (float)H / W + 0.5f);
+      if (vh > g_dh) { vh = g_dh; vw = (int)floorf(g_dh * (float)W / H + 0.5f); }
+      if (vw > g_dw) vw = g_dw;
+      g_vx = (g_dw - vw) / 2; g_vy = (g_dh - vh) / 2; g_vw = vw; g_vh = vh;
+      g_ui_scale = g_vh / (float)H;
+   }
+   logf_("output %dx%d, view %dx%d at %d,%d, ui scale %.3f", g_dw, g_dh, g_vw, g_vh, g_vx, g_vy, g_ui_scale);
    logf_("GL %s | %s", glGetString(GL_VERSION), glGetString(GL_RENDERER));
    boot_mark("window+gl");
    gl_setup();
@@ -4823,7 +4834,7 @@ int main(int argc, char **argv)
          /* ---- render ---- */
          t_upd = now_s();
          crt_on = crt_begin(g_dw, g_dh);   /* CRT filter: the frame goes to its target */
-         glViewport(0, 0, g_dw, g_dh);
+         render_viewport();
          /* settings fully open: an opaque full-screen section. The clear takes its colour
           * (free on a tile-based GPU) instead of a full-screen quad drawn over the clear */
          panel_cleared = 0;   /* the settings sit on the art now (lpsx-design): nothing is cleared to a slab */
@@ -4841,12 +4852,20 @@ int main(int argc, char **argv)
             }
             if (fold) dim_fold(fold_c, fold_a); else dim_none();
          }
-         if (blackout) glClearColor(0, 0, 0, 1);
-         else if (padwait_amount() > 0.995f) glClearColor(fold_c[0], fold_c[1], fold_c[2], 1);   /* the "no controller" screen: the theme's backdrop, for free (padwait.c) */
-         else glClearColor(bg[0].x * (1 - fold_a) + fold_c[0] * fold_a, bg[1].x * (1 - fold_a) + fold_c[1] * fold_a,
-                           bg[2].x * (1 - fold_a) + fold_c[2] * fold_a, 1);
-         glClearDepthf(1.0f);
-         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+         {
+            float clear_c[4] = { 0, 0, 0, 1 };
+            if (blackout) clear_c[0] = clear_c[1] = clear_c[2] = 0;   /* the launch has faded to black */
+            else if (padwait_amount() > 0.995f)
+            { clear_c[0] = fold_c[0]; clear_c[1] = fold_c[1]; clear_c[2] = fold_c[2]; }   /* the "no controller" screen: the theme's backdrop, for free (padwait.c) */
+            else
+            {
+               clear_c[0] = bg[0].x * (1 - fold_a) + fold_c[0] * fold_a;
+               clear_c[1] = bg[1].x * (1 - fold_a) + fold_c[1] * fold_a;
+               clear_c[2] = bg[2].x * (1 - fold_a) + fold_c[2] * fold_a;
+            }
+            glClearDepthf(1.0f);
+            render_clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, clear_c);
+         }
          glEnable(GL_BLEND);
          glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 

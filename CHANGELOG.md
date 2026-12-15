@@ -5,6 +5,14 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
 
 ## [Unreleased]
 
+### Added
+- 4:3 output: Settings > Display offers 1024x768 alongside 720p and 1080p
+  (`display=1024x768` in `settings.ini`). `boot.sh` starts Weston with a VESA DMT
+  1024x768@60 modeline and falls back to 720p if the mode does not report current; the
+  dashboard (and its pause dialogs) keeps its 1280x720 layout in a centred 16:9 area,
+  letterboxed with black bars instead of stretched, and `run.sh` gives RetroArch the
+  matching fullscreen size.
+
 ## [0.34.0] - 2026-12-10
 
 lpsx-snes runs the Super Game Boy with a Game Boy core of its own, and its Super FX is

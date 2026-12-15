@@ -385,7 +385,7 @@ int play_dialog_run(SDL_Window *win, const play_dialog_hooks *hk)
          }
 
          crt_begin(g_dw, g_dh);
-         glViewport(0, 0, g_dw, g_dh);
+         render_viewport();
          glClearColor(0, 0, 0, 1);
          glClear(GL_COLOR_BUFFER_BIT);
          glDisable(GL_DEPTH_TEST);

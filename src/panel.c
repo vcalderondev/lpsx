@@ -172,11 +172,28 @@ static int comp_in_use(void)
    for (i = 0; c && i < 2; i++) if (!strcmp(c, k_comp_id[i])) return i;
    return 0;
 }
-static int out_1080(void) { return !strcmp(settings_get("display", "720p"), "1080p"); }
-static int out_in_use_1080(void) { const char *d = getenv("LPSX_DISPLAY"); return d ? !strcmp(d, "1080p") : g_ui_scale > 1.2f; }
+/* output modes (setting "display"): 720p and 1080p are 16:9, 1024x768 is 4:3, where the
+ * dashboard's 1280x720 layout is letterboxed instead of stretched (src/main.c) */
+#define OUT_MODES 3
+static const char *const k_out_id[OUT_MODES] = { "720p", "1080p", "1024x768" };
+static int out_sel(void)
+{
+   const char *v = settings_get("display", "720p");
+   int i;
+   for (i = 0; i < OUT_MODES; i++) if (!strcmp(v, k_out_id[i])) return i;
+   return 0;
+}
+static int out_in_use_sel(void)
+{
+   const char *d = getenv("LPSX_DISPLAY");
+   int i;
+   if (d) for (i = 0; i < OUT_MODES; i++) if (!strcmp(d, k_out_id[i])) return i;
+   if (g_dw > 0 && g_dh > 0 && (float)g_dw / g_dh < 1.6f) return 2;   /* no env (simulator): the drawable is 4:3 */
+   return g_ui_scale > 1.2f ? 1 : 0;
+}
 static int display_pending(void)
 {
-   return out_1080() != out_in_use_1080() || comp_setting() != comp_in_use();
+   return out_sel() != out_in_use_sel() || comp_setting() != comp_in_use();
 }
 static void restart_yes(void) { ui_request_reboot(); }
 static void update_yes(void) { ui_request_update(); }
@@ -666,9 +683,13 @@ static void page_build(void)
    }
    case P_DISPLAY:
    {
-      int hd = out_1080(), sc = settings_get_int("scanout", 1, 0, 1);
-      if ((r = row_add(R_CHOICE, ID_DSP_OUTPUT, tr("display.output"), hd ? "1080p" : "720p")))
-      { r->at_lo = !hd; r->at_hi = hd; r->group = "group.output"; r->seg[0] = "720p"; r->seg[1] = "1080p"; r->nseg = 2; r->seg_sel = hd; }
+      int oi = out_sel(), sc = settings_get_int("scanout", 1, 0, 1);
+      if ((r = row_add(R_CHOICE, ID_DSP_OUTPUT, tr("display.output"), k_out_id[oi])))
+      {
+         r->at_lo = oi <= 0; r->at_hi = oi >= OUT_MODES - 1; r->group = "group.output";
+         for (i = 0; i < OUT_MODES; i++) r->seg[i] = k_out_id[i];
+         r->nseg = OUT_MODES; r->seg_sel = oi;
+      }
       /* direct scanout exists only under LPSX's compositor; restart only with something to apply */
       if (comp_in_use() != 0 && (r = row_switch(ID_DSP_SCANOUT, tr("display.scanout"), sc)))
       { r->at_lo = !sc; r->at_hi = sc; }
@@ -1271,7 +1292,8 @@ static void row_change(const row_t *r, int dir)
       ui_sound_changed();
       break;
    case ID_DSP_OUTPUT:
-      settings_set("display", dir > 0 ? "1080p" : "720p");
+      i = out_sel() + dir;
+      if (i >= 0 && i < OUT_MODES) settings_set("display", k_out_id[i]);
       break;
    case ID_DSP_SCANOUT:
       settings_set_int("scanout", dir > 0);
@@ -1981,7 +2003,7 @@ void panel_draw(double t)
       }
       if (s_page == P_DISPLAY)
       {  /* what the console is showing right now (the settings below apply at restart) */
-         snprintf(buf, sizeof(buf), "%s: %s  \xC2\xB7  %s", tr("display.in_use"), out_in_use_1080() ? "1080p" : "720p", tr(k_comp_key[comp_in_use()]));
+         snprintf(buf, sizeof(buf), "%s: %s  \xC2\xB7  %s", tr("display.in_use"), k_out_id[out_in_use_sel()], tr(k_comp_key[comp_in_use()]));
          cap = buf;
       }
       s_head_cap = cap[0] != 0;

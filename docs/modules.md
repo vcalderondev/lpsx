@@ -9,7 +9,7 @@ package into RAM, and nothing it contributes shows up in the interface.
 Modules never draw. They **contribute** to fixed **extension points** (an icon in the status
 bar, an entry in the game menu, a row in Settings...) and LPSX draws those contributions
 with its own UI kit. A third-party module therefore looks like the rest of LPSX, follows the
-theme, and works at 720p and 1080p.
+theme, and works at every output mode (720p, 1080p and 1024x768).
 
 This document is the contract. API version: **1** (`LPSX_MODULE_API`).
 
