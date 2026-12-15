@@ -5,6 +5,10 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-15
+
+The dashboard supports 4:3 outputs: Settings > Display offers 1024x768.
+
 ### Added
 - 4:3 output: Settings > Display offers 1024x768 alongside 720p and 1080p
   (`display=1024x768` in `settings.ini`). `boot.sh` starts Weston with a VESA DMT
