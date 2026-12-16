@@ -154,7 +154,7 @@ cp "$L/MANIFEST" "${ZIP%.zip}.manifest"
 LEGACY="$(dirname "$ZIP")/lumen-psx-$VER.zip"
 rm -f "$LEGACY"
 mv "$ST/lpsx" "$ST/lumen"
-sed -e 's|^d lpsx$|d lumen|' +    -e 's|^d lpsx/|d lumen/|' +    -e 's|^\(f [^ ]* [^ ]* \)lpsx/|\1lumen/|' +    "$ST/lumen/MANIFEST" > "${LEGACY%.zip}.manifest"
+sed -e 's|^d lpsx$|d lumen|' -e 's|^d lpsx/|d lumen/|' -e 's|^\(f [^ ]* [^ ]* \)lpsx/|\1lumen/|' "$ST/lumen/MANIFEST" > "${LEGACY%.zip}.manifest"
 cp "${LEGACY%.zip}.manifest" "$ST/lumen/MANIFEST"
 (cd "$ST" && zip -qr -X "$LEGACY" .)
 rm -rf "$ST"
