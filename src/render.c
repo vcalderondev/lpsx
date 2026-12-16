@@ -329,44 +329,22 @@ GLuint surface_to_tex(SDL_Surface *s, int mip, float *avg)
    return t;
 }
 
-/* smallest device size >= n whose logical size (n / scale) is a whole number, so a
- * text texture drawn at its logical size maps 1:1 onto device pixels */
-static int dev_pad(int n)
+/* Keep raster dimensions exact so every text quad maps 1:1 to the device. */
+static GLuint text_upload(SDL_Surface *surf, float *w, float *h)
 {
-   int k;
-   if (g_ui_scale == 1.0f) return n;
-   for (k = n; k < n + 8; k++)
-   {
-      float l = k / g_ui_scale;
-      if (fabsf(l - floorf(l + 0.5f)) < 0.001f) return k;
-   }
-   return n;
-}
-
-/* upload rendered text: padded to dev_pad() sizes; w / h returned in logical px */
-static GLuint text_upload(SDL_Surface *surf, int *w, int *h)
-{
-   int dw = dev_pad(surf->w), dh = dev_pad(surf->h);
-   GLuint t;
-   if (dw != surf->w || dh != surf->h)
-   {
-      SDL_Surface *pad = SDL_CreateRGBSurface(0, dw, dh, 32, 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000);
-      if (pad)
-      {
-         SDL_FillRect(pad, NULL, SDL_MapRGBA(pad->format, 255, 255, 255, 0));
-         SDL_SetSurfaceBlendMode(surf, SDL_BLENDMODE_NONE);
-         SDL_BlitSurface(surf, NULL, pad, NULL);
-         t = surface_to_tex(pad, 0, NULL);
-         SDL_FreeSurface(pad);
-         *w = (int)floorf(dw / g_ui_scale + 0.5f); *h = (int)floorf(dh / g_ui_scale + 0.5f);
-         return t;
-      }
-   }
-   *w = (int)floorf(surf->w / g_ui_scale + 0.5f); *h = (int)floorf(surf->h / g_ui_scale + 0.5f);
+   *w = surf->w / g_ui_scale;
+   *h = surf->h / g_ui_scale;
    return surface_to_tex(surf, 0, NULL);
 }
 
-GLuint text_tex(TTF_Font *f, const char *s, int *w, int *h)
+static int text_row_has_ink(const SDL_Surface *surf, int y)
+{
+   const Uint32 *row = (const Uint32 *)((const Uint8 *)surf->pixels + y * surf->pitch);
+   for (int x = 0; x < surf->w; x++) if (row[x] & surf->format->Amask) return 1;
+   return 0;
+}
+
+static GLuint text_tex_ink(TTF_Font *f, const char *s, float *w, float *h, float *ink_y)
 {
    SDL_Color white = { 255, 255, 255, 255 };
    SDL_Surface *surf; GLuint t;
@@ -376,13 +354,25 @@ GLuint text_tex(TTF_Font *f, const char *s, int *w, int *h)
    surf = TTF_RenderUTF8_Blended(f, s, white);
    if (!surf) { *w = *h = 0; return 0; }
    t = text_upload(surf, w, h);
+   if (ink_y)
+   {
+      int top = 0, bottom = surf->h;
+      while (top < bottom && !text_row_has_ink(surf, top)) top++;
+      while (bottom > top && !text_row_has_ink(surf, bottom - 1)) bottom--;
+      *ink_y = top < bottom ? (top + bottom) * 0.5f / g_ui_scale : *h * 0.5f;
+   }
    SDL_FreeSurface(surf);
    g_pf_text_ms += (now_s() - q0) * 1000.0; g_pf_text_n++;
    return t;
 }
 
+GLuint text_tex(TTF_Font *f, const char *s, float *w, float *h)
+{
+   return text_tex_ink(f, s, w, h, NULL);
+}
+
 /* wrap_px in logical px */
-GLuint text_tex_wrapped(TTF_Font *f, const char *s, int wrap_px, int *w, int *h)
+GLuint text_tex_wrapped(TTF_Font *f, const char *s, int wrap_px, float *w, float *h)
 {
    SDL_Color white = { 255, 255, 255, 255 };
    SDL_Surface *surf; GLuint t;
@@ -422,13 +412,12 @@ void render_clear(GLbitfield mask, const float rgba[4])
 /* scissor rectangle in logical coordinates (top-left origin) */
 void gl_scissor(float x, float y, float w, float h)
 {
-   int x0 = (int)floorf(x * g_ui_scale), y0 = (int)floorf((H - y - h) * g_ui_scale);
-   int sw = (int)ceilf(w * g_ui_scale), sh = (int)ceilf(h * g_ui_scale);
-   if (x0 < 0) { sw += x0; x0 = 0; }
-   if (y0 < 0) { sh += y0; y0 = 0; }
-   if (x0 + sw > g_vw) sw = g_vw - x0;
-   if (y0 + sh > g_vh) sh = g_vh - y0;
-   glScissor(g_vx + x0, g_vy + y0, sw > 0 ? sw : 0, sh > 0 ? sh : 0);
+   const float sx = g_vw / (float)W;
+   const int x0 = (int)clampf(floorf(x * sx), 0, g_vw);
+   const int x1 = (int)clampf(ceilf((x + w) * sx), x0, g_vw);
+   const int y0 = (int)clampf(floorf((H - y - h) * g_ui_scale), 0, g_vh);
+   const int y1 = (int)clampf(ceilf((H - y) * g_ui_scale), y0, g_vh);
+   glScissor(g_vx + x0, g_vy + y0, x1 - x0, y1 - y0);
 }
 /* cost meter (LPSX_COST=1): device pixels covered per frame, split by blending and by
  * shader weight, plus draw calls; logged once per second. A proxy for GPU load that a
@@ -860,7 +849,7 @@ void label_set(label_t *l, TTF_Font *f, const char *s)
    if (!strcmp(l->key, s) && (l->tex || !*s)) return;
    if (l->tex) glDeleteTextures(1, &l->tex);
    snprintf(l->key, sizeof(l->key), "%s", s);
-   l->tex = text_tex(f, s, &l->w, &l->h);
+   l->tex = text_tex_ink(f, s, &l->w, &l->h, &l->ink_y);
 }
 
 void label_free(label_t *l)

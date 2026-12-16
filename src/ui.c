@@ -122,13 +122,13 @@ void ui_kicker(label_t *l, const char *text, float x, float y, float a)
    up[i] = 0;
    label_set(l, g_font_caps ? g_font_caps : g_font_small, up);
    theme_color(TC_DIM, c); c[3] = a;
-   if (l->tex && a > 0.003f) draw_2d(l->tex, floorf(x), floorf(y), l->w, l->h, c, 0);
+   if (l->tex && a > 0.003f) draw_2d(l->tex, x, y, l->w, l->h, c, 0);
 }
 
 /* ------------------------------------------------------------------------ */
 /* Controls (ui.h) */
 static void put(const label_t *l, float x, float y, const float c[4])
-{ if (l->tex && c[3] > 0.003f) draw_2d(l->tex, floorf(x), floorf(y), l->w, l->h, c, 0); }
+{ if (l->tex && c[3] > 0.003f) draw_2d(l->tex, x, y, l->w, l->h, c, 0); }
 
 /* the dark well a segmented control and a stepper sit in */
 static void well(float x, float y, float w, float h, float a)
@@ -173,36 +173,38 @@ float ui_segmented(ui_seg_t *s, float xr, float cy, const char *const *opts, int
    {
       const float w = s->l[k].w + 28;
       if (k == sel) ui_shape(sx, sy + 3, w, UI_CTL_H - 6, ri, 0.0f, on);
-      put(&s->l[k], sx + 14, cy - s->l[k].h * 0.5f, k == sel ? ont : dim);
+      put(&s->l[k], sx + 14, cy - s->l[k].ink_y, k == sel ? ont : dim);
       sx += w;
    }
    return total;
 }
 
-float ui_stepper(label_t *l, float xr, float cy, const char *value, float max_w, int at_lo, int at_hi, const float *dot, float a)
+float ui_stepper(label_t *l, float xr, float cy, const char *value, float max_w, float min_value_w,
+                 int at_lo, int at_hi, const float *dot, float a)
 {  /* < value > in a well; an arrow dims at its end of the range */
    static label_t lt, gt;
    const float sy = cy - UI_CTL_H * 0.5f, padx = 12, gap = 10, dd = 16;
-   float txt[4], dim[4], w, x;
+   float txt[4], dim[4], w, x, value_w;
    char buf[160];
    TTF_Font *f = g_font_caps ? g_font_caps : g_font_small;
    label_set(&lt, f, "\xE2\x80\xB9"); label_set(&gt, f, "\xE2\x80\xBA");
    w = 2 * padx + lt.w + gt.w + 2 * gap + (dot ? dd + 8 : 0);
    if (max_w - w < 40) max_w = w + 40;
    label_set(l, f, ui_fit(f, value, max_w - w, buf, sizeof(buf)));
-   w += l->w;
+   value_w = fmaxf(l->w, fminf(min_value_w, max_w - w));
+   w += value_w;
    theme_color(TC_TEXT, txt); txt[3] = a;
    theme_color(TC_DIM, dim);
    well(xr - w, sy, w, UI_CTL_H, a);
    x = xr - w + padx;
-   dim[3] = a * (at_lo ? 0.30f : 1.0f); put(&lt, x, cy - lt.h * 0.5f, dim); x += lt.w + gap;
+   dim[3] = a * (at_lo ? 0.30f : 1.0f); put(&lt, x, cy - lt.ink_y, dim); x += lt.w + gap;
    if (dot)
    {
       const float dc[4] = { dot[0], dot[1], dot[2], a };
       ui_shape(x, cy - dd * 0.5f, dd, dd, dd * 0.5f, 0.0f, dc); x += dd + 8;
    }
-   put(l, x, cy - l->h * 0.5f, txt); x += l->w + gap;
-   dim[3] = a * (at_hi ? 0.30f : 1.0f); put(&gt, x, cy - gt.h * 0.5f, dim);
+   put(l, x + (value_w - l->w) * 0.5f, cy - l->ink_y, txt); x += value_w + gap;
+   dim[3] = a * (at_hi ? 0.30f : 1.0f); put(&gt, x, cy - gt.ink_y, dim);
    return w;
 }
 

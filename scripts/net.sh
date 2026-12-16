@@ -15,8 +15,8 @@
 #                                  (icon: BlueZ's class, input-gaming, input-keyboard, audio-headset...)
 #   net.sh bt pair <mac>           pair, trust, connect (controllers: no PIN)
 #   net.sh bt remove <mac>
-#   net.sh bt audio <mac>          exit 0 when that audio device is connected (connects it if
-#                                  it is only paired); run.sh asks before routing sound to it
+#   net.sh bt audio <mac>          exit 0 when BlueALSA exposes an A2DP playback PCM
+#                                  (tries to connect paired devices first)
 #   net.sh time                    set the clock over NTP (no RTC battery on the console)
 #   net.sh http <url> <out> [<from>-<to>]   HTTPS download to a file (software update,
 #                                  src/update.c): curl from RAM, redirects followed, a byte
@@ -484,6 +484,9 @@ bt_on() {
     done
   fi
   bt_audio_on
+  if [ -x "${BT}/bin/bluealsad" ]; then
+    bt_audio_restore >> "${LPSX_HOME}/logs/bluealsad.log" 2>&1 </dev/null &
+  fi
   log "bt on"; echo on
 }
 # Bluetooth audio (psc-bt.tar.gz with bluez-alsa): bluealsa offers A2DP to headsets and
@@ -493,16 +496,43 @@ bt_on() {
 bt_audio_on() {
   [ -x "${BT}/bin/bluealsad" ] || return 0   # a package without audio
   sed "s|@LIB@|${BT}/lib|g" "${BT}/lib/psc-bt/asound-bluealsa.conf" > "${BT}/asound-bluealsa.conf"
-  mkdir -p /usr/var/lib/bluealsa 2>/dev/null   # bluealsad keeps each headset's volume there (RAM overlay)
+  mkdir -p /run/lpsx-bt/lib/bluealsa 2>/dev/null   # bluealsad keeps each headset's volume there (RAM)
   pidof bluealsad >/dev/null || { btenv "${BT}/bin/bluealsad" -p a2dp-source >> "${LPSX_HOME}/logs/bluealsad.log" 2>&1 & }
   log "bt audio on"
 }
-bt_audio() {  # mac: connected (or connected now) and an audio device
+bt_has_pcm() {
+  addr=$(printf '%s' "$1" | tr ':' '_')
+  dbus-send --system --print-reply --reply-timeout=1000 --dest=org.bluealsa /org/bluealsa \
+    org.freedesktop.DBus.ObjectManager.GetManagedObjects 2>/dev/null |
+    grep -qi "object path \"/org/bluealsa/[^/]*/dev_${addr}/a2dpsrc/sink\""
+}
+bt_audio_restore() {
+  selected=$(sed -n 's/^[[:space:]]*audio_out[[:space:]]*=[[:space:]]*\([A-Za-z0-9_]*\).*/\1/p' "${LPSX_HOME}/settings.ini" 2>/dev/null | tail -1)
+  printf '%s\n' "$selected" | grep -qE '^bt_[0-9A-Fa-f]{12}$' || return 0
+  address=$(printf '%s' "${selected#bt_}" | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+  for delay in 1 3 6; do
+    sleep "$delay"
+    pidof bluealsad >/dev/null || return 1
+    bt_audio "$address" && { log "bt audio: restored $address"; return 0; }
+  done
+  log "bt audio: could not restore $address"
+}
+bt_audio() {
   echo "$1" | grep -qE '^([0-9A-F]{2}:){5}[0-9A-F]{2}$' || return 1
   pidof bluealsad >/dev/null || return 1
-  bt_ctl info "$1" | grep -q "Connected: yes" && return 0
+  # A2DP is what carries the sound: bluetoothctl "Connected" is only the HCI link, which
+  # a headset keeps up even while its audio is on another host or over LE. In that case no
+  # A2DP transport exists, the bluealsa PCM never appears and the output would stay silent.
+  bt_has_pcm "$1" && return 0
   bt_ctl info "$1" | grep -q "Paired: yes" || return 1
-  bt_ctl --timeout 6 connect "$1" >/dev/null; bt_ctl info "$1" | grep -q "Connected: yes"
+  bt_ctl --timeout 6 connect "$1" 0000110b-0000-1000-8000-00805f9b34fb >/dev/null  # remote A2DP Sink
+  i=0
+  while [ "$i" -lt 10 ]; do
+    bt_has_pcm "$1" && return 0
+    sleep 0.2
+    i=$((i + 1))
+  done
+  return 1
 }
 bt_off() { killall bluealsad 2>/dev/null; rm -f "${BT}/asound-bluealsa.conf"; bt_ctl power off >/dev/null; bt_save; killall bluetoothd 2>/dev/null; log "bt off"; echo off; }
 bt_status() {

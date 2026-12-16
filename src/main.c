@@ -387,9 +387,8 @@ int        g_nplat;
 int        g_nreal_games, g_nreal_plat;   /* the library proper; collections are appended after */
 
 char g_root[256]     = "/media";
-/* The UI is laid out in a 1280x720 logical space (W x H); the window may be larger
- * (display=1080p: 1920x1080) or 4:3 (display=1024x768), where the layout is letterboxed
- * into the output's 16:9 area (g_vx/g_vy/g_vw/g_vh in render.c). g_ui_scale = device px
+/* The UI is laid out in a 1280x720 logical space (W x H) and fitted to the
+ * output's 16:9 area (g_vx/g_vy/g_vw/g_vh in render.c). g_ui_scale = device px
  * per logical px: fonts and text textures are rasterised at device size, so text stays
  * sharp at any output. */
 char g_home[256]     = "/media/lpsx";
@@ -1342,8 +1341,8 @@ static void draw_text(const label_t *l, float x, float y, const float c[4])
 {
    const float sh[4] = { 0, 0, 0, 0.45f * c[3] };
    if (!l->tex) return;
-   draw_2d(l->tex, floorf(x) + 1, floorf(y) + 2, l->w, l->h, sh, 0);
-   draw_2d(l->tex, floorf(x), floorf(y), l->w, l->h, c, 0);
+   draw_2d(l->tex, x + 1, y + 2, l->w, l->h, sh, 0);
+   draw_2d(l->tex, x, y, l->w, l->h, c, 0);
 }
 
 #include "flat.inc"
@@ -2136,7 +2135,7 @@ static const hint_t g_hints[HINTS_COUNT][SET_HINTS] = {
       { { "circle" },   "btn.circle",       "hint.back" },
       { { "triangle" }, "btn.triangle",     "hint.dont_show" } },
 };
-typedef struct { const icon_t *icon[3]; int have_icons; GLuint fb, txt; int fbw, fbh, tw, th; } hint_gl_t;
+typedef struct { const icon_t *icon[3]; int have_icons; GLuint fb, txt; float fbw, fbh, tw, th; } hint_gl_t;
 static hint_gl_t g_hint_gl[HINTS_COUNT][SET_HINTS];
 static float     g_hint_cx = W * 0.5f;   /* horizontal centre of the help bar */
 static float     g_hint_w = 0.0f;        /* width it may take; 0: centred in [0, 2 * g_hint_cx] */
@@ -2208,9 +2207,15 @@ void ui_cards_changed(void)
    coll_load(g_home, profiles_active()->id);   /* and its favourites, folders and resume marks */
 }
 
-/* Display page: leave with exit code 12; run.sh / boot.sh restart the console so the
- * new output and compositor are set up from scratch */
-static int g_want_reboot;
+/* Exit code 12 is a console restart. Resolution changes only restart the display session. */
+static int g_want_reboot, g_want_display;
+void ui_request_display(const char *mode)
+{
+   FILE *f = fopen("/tmp/lpsx-display-request", "w");
+   if (!f) { logf_("display: could not open mode request"); return; }
+   int wrote = fprintf(f, "%s\n", mode ? mode : "") > 0;
+   if (fclose(f) == 0 && wrote) g_want_display = 1;
+}
 static int g_play_resume, g_play_asked;   /* Play came from the game menu / resume question */
 void ui_request_reboot(void) { g_want_reboot = 1; logf_("restart requested (display settings)"); }
 /* Settings > System > Software update: exit 13, boot.sh installs the staged update and restarts */
@@ -2295,7 +2300,7 @@ static void hints_draw(int set, float y, float alpha_in)
          }
          x += gap_txt;
       }
-      if (h->txt) draw_2d(h->txt, x, floorf(y - h->th * 0.5f), h->tw, h->th, tc, 0);
+      if (h->txt) draw_2d(h->txt, x, y - h->th * 0.5f, h->tw, h->th, tc, 0);
       x += h->tw + gap_hint;
    }
 }
@@ -3515,7 +3520,7 @@ static void dash_draw(const platform_t *pl, int sel_plat, int n, int sel, float 
          }
          if (p->show_name && p->label)
          {
-            draw_2d(p->label, floorf(cx), floorf(TAB_Y + (ph - p->label_h) * 0.5f), p->label_w, p->label_h, c, 0);
+            draw_2d(p->label, cx, TAB_Y + (ph - p->label_h) * 0.5f, p->label_w, p->label_h, c, 0);
             cx += p->label_w;
          }
          if (on_ && tab_n > 0)
@@ -4322,7 +4327,8 @@ int main(int argc, char **argv)
    boot_mark("panel");
    transfer_init();
    boot_mark("transfer");
-   welcome_init();
+   const char *display_trial = getenv("LPSX_DISPLAY_TRIAL");
+   if (!display_trial || !strcmp(display_trial, settings_get("display", "720p"))) welcome_init();
    attract_init(start_attract, g_home);
    boot_mark("welcome");
    if (audio_th)
@@ -4394,7 +4400,11 @@ int main(int argc, char **argv)
       memset(in_pressed, 0, sizeof(in_pressed));
       while (SDL_PollEvent(&e))
       {
-         if (e.type == SDL_QUIT) running = 0;
+         if (e.type == SDL_QUIT)
+         {
+            if (getenv("LPSX_COMPOSITOR")) exit_code = 15;
+            running = 0;
+         }
          else in_event(&e);
       }
       if (g_home_pump > 0)
@@ -4408,6 +4418,7 @@ int main(int argc, char **argv)
       if (g_ntin && !test_input(g_rec_on ? g_rec_frames / g_rec_fps : t - t0)) running = 0;   /* recording: from its first frame */
       if (g_want_reboot) { exit_code = 12; running = 0; }
       if (g_want_update) { exit_code = 13; running = 0; }
+      if (g_want_display) { exit_code = 14; running = 0; }
       if (g_want_restart) { exit_code = 0; running = 0; }
       {  /* screensaver / attract scene: any input wakes it and is swallowed (10.2) */
          int was = attract_active();

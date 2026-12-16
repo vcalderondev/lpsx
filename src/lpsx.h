@@ -57,7 +57,8 @@ typedef struct {
    int folder_of;              /* a folder's own row (opened from its tile): the row it came from + 1, 0 = not */
    int back_sel;               /* ... and the tile it came from there */
    GLuint label, logo_tex;
-   int label_w, label_h, logo_w, logo_h;
+   float label_w, label_h;
+   int logo_w, logo_h;
 } platform_t;
 
 extern game_t     g_games[MAX_GAMES];

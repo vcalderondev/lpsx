@@ -44,11 +44,11 @@ extern TTF_Font *g_font_caps, *g_font_medium;   /* kickers (Medium 15), buttons 
 TTF_Font *open_font(const char **paths, int size);   /* first path that opens; size in logical px */
 
 /* ---- textures and text */
-typedef struct { GLuint tex; int w, h; char key[200]; } label_t;
+typedef struct { GLuint tex; float w, h, ink_y; char key[200]; } label_t;
 GLuint surface_to_tex(SDL_Surface *s, int mip, float *avg);   /* mip: 0 none, 1 trilinear, 2 nearest level */
 GLuint tex_from_surface(SDL_Surface *s);   /* mipmapped RGBA texture; the surface stays the caller's */
-GLuint text_tex(TTF_Font *f, const char *s, int *w, int *h);
-GLuint text_tex_wrapped(TTF_Font *f, const char *s, int wrap_px, int *w, int *h);   /* honours '\n' */
+GLuint text_tex(TTF_Font *f, const char *s, float *w, float *h);
+GLuint text_tex_wrapped(TTF_Font *f, const char *s, int wrap_px, float *w, float *h);   /* honours '\n' */
 void   label_set(label_t *l, TTF_Font *f, const char *s);   /* re-renders only when s changes */
 void   label_free(label_t *l);
 

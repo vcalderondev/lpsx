@@ -704,8 +704,10 @@ void net_init(void)
    SDL_DetachThread(th);
    s_started = 1;
    push(J_CAPS, NULL, NULL);
-   if (w_st.wifi_on && w_allow[NET_ALLOW_WIFI]) push(J_WIFI_ON, NULL, NULL);
+   /* Give Bluetooth a chance to initialize before Wi-Fi probes a combo adapter.
+    * The RTL8821CU has reported HCI timeouts when Wi-Fi starts first. */
    if (w_st.bt_on && w_allow[NET_ALLOW_BT]) push(J_BT_ON, NULL, NULL);
+   if (w_st.wifi_on && w_allow[NET_ALLOW_WIFI]) push(J_WIFI_ON, NULL, NULL);
    /* a USB Ethernet adapter needs nothing: DHCP when there is one */
    if (w_allow[NET_ALLOW_ETH]) push(J_ETH_ON, NULL, NULL);
    s_ui = w_st;

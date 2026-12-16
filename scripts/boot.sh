@@ -134,20 +134,39 @@ splash_on() {  # display mode: 1080p picks the 1080p splash pictures, any other 
   sh /tmp/lpsx-splash.sh "$1" > /tmp/lpsx-splash.out 2>&1 &
 }
 
-# Output resolution: Sony's weston.ini forces HDMI 1280x720. With display=1080p
-# (1920x1080, 16:9) or display=1024x768 (4:3) in settings.ini, Weston is restarted with
-# a copy of that config set to that mode (/tmp, nothing on the eMMC changes). The
-# console's HDMI driver reads no EDID (the connector has no mode list), so a plain
-# "1920x1080" is ignored and Weston keeps its built-in 720p: each mode is given as an
-# explicit modeline (CEA-861 1080p60 at 148.5 MHz, VESA DMT 1024x768@60 at 65 MHz).
-# If Weston does not come up, or does not report the mode as the current one, back to
-# the stock 720p. The dashboard draws its 1280x720 layout in a centred 16:9 area of the
-# output, so on the 4:3 mode it is letterboxed instead of stretched.
+# The console's HDMI driver exposes no EDID mode list. Give Weston an explicit
+# modeline for every non-stock HDMI mode.
 MODE_1080P="148.50 1920 2008 2052 2200 1080 1084 1089 1125 +hsync +vsync"
-MODE_720P="74.25 1280 1390 1430 1650 720 725 730 750 +hsync +vsync"   # CEA-861 720p60
-MODE_1024X768="65.00 1024 1048 1184 1344 768 771 777 806 -hsync -vsync"   # VESA DMT 1024x768@60
-disp_mode_line() { case "$1" in 1080p) echo "${MODE_1080P}" ;; 1024x768) echo "${MODE_1024X768}" ;; *) echo "" ;; esac; }
-disp_mode_size() { case "$1" in 1080p) echo "1920x1080" ;; 1024x768) echo "1024x768" ;; *) echo "1280x720" ;; esac; }
+MODE_720P="74.25 1280 1390 1430 1650 720 725 730 750 +hsync +vsync"
+MODE_1024X768="65.00 1024 1048 1184 1344 768 771 777 806 -hsync -vsync"
+MODE_640X480="25.175 640 656 752 800 480 490 492 525 -hsync -vsync"
+MODE_720X480="27.00 720 736 798 858 480 489 495 525 -hsync -vsync"
+MODE_800X600="40.00 800 840 968 1056 600 601 605 628 +hsync +vsync"
+MODE_1280X960="108.00 1280 1376 1488 1800 960 961 964 1000 +hsync +vsync"
+disp_mode_line() {
+  case "$1" in
+    720p) echo "${MODE_720P}" ;;
+    1080p) echo "${MODE_1080P}" ;;
+    1024x768) echo "${MODE_1024X768}" ;;
+    640x480) echo "${MODE_640X480}" ;;
+    720x480) echo "${MODE_720X480}" ;;
+    800x600) echo "${MODE_800X600}" ;;
+    1280x960) echo "${MODE_1280X960}" ;;
+    *) return 1 ;;
+  esac
+}
+disp_mode_size() {
+  case "$1" in 720p) echo 1280x720 ;; 1080p) echo 1920x1080 ;; *) echo "$1" ;; esac
+}
+display_config() {
+  modeline=$(disp_mode_line "$1") || return 1
+  sed "/^name=HDMI-A-1/{n;s/^mode=.*/mode=${modeline}/;}" /etc/xdg/weston/weston.ini > /tmp/lpsx-weston.ini || return 1
+  # Weston 16 needs a forced connector because the HDMI driver supplies no EDID.
+  # Stock Weston ignores these extra settings.
+  sed -i -e '/^panel-location=none/a panel-position=none' \
+         -e '/^name=HDMI-A-1/a force-on=true' \
+         -e '/^\[core\]/a pageflip-timeout=1500' /tmp/lpsx-weston.ini
+}
 LPSX_WESTON=""
 # Compositor: the PSC compositor built from source by psc-platform, psc-weston-16
 # (Wayland 1.26 + Weston 16.0.2). Not a user choice; Sony's Weston 1.11 is only the
@@ -181,7 +200,10 @@ pw_tar() {  # version -> package path
 pw_stop_weston() {
   killall -s TERM weston 2>/dev/null
   i=0; while [ $i -lt 30 ] && pidof weston >/dev/null 2>&1; do sleep 0.1; i=$((i + 1)); done
-  killall -s KILL weston 2>/dev/null; sleep 0.5
+  if pidof weston >/dev/null 2>&1; then
+    killall -s KILL weston 2>/dev/null
+    sleep 0.5
+  fi
 }
 psc_weston_off() {
   [ -n "${PW_ON}" ] || return 0
@@ -220,26 +242,10 @@ setting() { sed -n "s/^$1=//p" "${LPSX_HOME}/settings.ini" 2>/dev/null | tr -d '
 DISPLAY_MODE=$(setting display)
 COMPOSITOR=$(setting compositor)
 [ -f /etc/xdg/weston/weston.ini ] || { DISPLAY_MODE=720p; COMPOSITOR=""; }
-case "${DISPLAY_MODE}" in 1080p|1024x768) ;; *) DISPLAY_MODE=720p ;; esac
-MODE_LINE=$(disp_mode_line "${DISPLAY_MODE}")
+disp_mode_line "${DISPLAY_MODE}" >/dev/null || DISPLAY_MODE=720p
 MODE_SIZE=$(disp_mode_size "${DISPLAY_MODE}")
-if [ -n "${MODE_LINE}" ]; then
-  sed "/^name=HDMI-A-1/{n;s/^mode=.*/mode=${MODE_LINE}/;}" /etc/xdg/weston/weston.ini > /tmp/lpsx-weston.ini
-else
-  cp /etc/xdg/weston/weston.ini /tmp/lpsx-weston.ini 2>/dev/null
-fi
+display_config "${DISPLAY_MODE}"
 STARTED=""
-# Weston 16 settings for the PSC: the shell key that hides the panel was renamed;
-# the HDMI connector reports "disconnected" with no EDID at boot and no mode list, so the
-# output is forced on and every mode is a full modeline (a plain "1280x720" finds nothing
-# to match and Weston exits). pageflip-timeout: a lost page flip makes Weston exit
-# instead of freezing. (Sony's 1.11 ignores these keys.)
-[ -n "${MODE_LINE}" ] ||
-  sed -i "/^name=HDMI-A-1/{n;s/^mode=.*/mode=${MODE_720P}/;}" /tmp/lpsx-weston.ini
-sed -i -e '/^panel-location=none/a panel-position=none' \
-       -e '/^name=HDMI-A-1/a force-on=true' \
-       -e '/^\[core\]/a pageflip-timeout=1500' /tmp/lpsx-weston.ini
-
 # start one PSC compositor version from its package; 0 = up with a mode set
 try_psc_weston() {  # version package
   v=$1
@@ -277,12 +283,8 @@ try_psc_weston() {  # version package
   # no client buffer straight on a KMS plane (default on: 1080p at ~59 fps)
   if [ "$(setting scanout)" = 0 ]; then export WESTON_FORCE_RENDERER=1; echo "weston: renderer only (scanout=0)"; else unset WESTON_FORCE_RENDERER; fi
   for kms in atomic legacy; do
-    rm -f "${XDG_RUNTIME_DIR}/wayland-0" "${XDG_RUNTIME_DIR}/wayland-0.lock"
     if [ "${kms}" = legacy ]; then export WESTON_DISABLE_ATOMIC=1; else unset WESTON_DISABLE_ATOMIC; fi
-    # --socket: Weston 16 picks wayland-1 by default; clients (SDL, RetroArch) look for wayland-0
-    LIBSEAT_BACKEND=builtin /usr/bin/weston --backend=drm --shell=desktop --idle-time=0 \
-      --socket=wayland-0 --config=/tmp/lpsx-weston.ini --debug > "${LOG}/weston-psc.log" 2>&1 &
-    LPSX_WESTON=$!
+    psc_start_weston
     if psc_weston_ready; then echo "weston ${v}: ${kms} KMS"; break; fi
     echo "weston ${v} (${kms} KMS) did not come up: $(tail -4 "${LOG}/weston-psc.log" 2>/dev/null)"
     cp -f "${LOG}/weston-psc.log" "${LOG}/weston-psc-${kms}.log" 2>/dev/null
@@ -293,8 +295,6 @@ try_psc_weston() {  # version package
   [ -n "${SDL_IN}" ] && { : > "${SDL_MARK}"; sync; }
   echo "psc compositor up (${LPSX_WESTON}): $(/usr/bin/weston --version 2>&1 | head -1)"
   grep -aiE 'video modes|, current|scanout|atomic|renderer:|enabled with head' "${LOG}/weston-psc.log" | head -8
-  grep -aqE "^ +${MODE_SIZE}@[0-9.]+.*, current" "${LOG}/weston-psc.log" ||
-    { echo "display ${DISPLAY_MODE}: not reported as current, back to 720p"; DISPLAY_MODE=720p; MODE_SIZE=1280x720; }
   # evidence: which plane each view lands on, sampled twice while the frontend runs
   ( sleep 14; [ -x /usr/bin/weston-debug ] || exit 0
     /usr/bin/weston-debug drm-backend > "${LOG}/weston-planes.log" 2>&1 & d=$!; sleep 2; kill $d 2>/dev/null
@@ -303,9 +303,25 @@ try_psc_weston() {  # version package
   PW_SAMPLER=$!
   return 0
 }
-psc_weston_ready() {  # socket up, process alive, an output mode set
-  weston_up 8 && sleep 1 && kill -0 "${LPSX_WESTON}" 2>/dev/null &&
-    grep -aqE '^ +[0-9]+x[0-9]+@[0-9.]+.*, current' "${LOG}/weston-psc.log"
+psc_start_weston() {
+  rm -f "${XDG_RUNTIME_DIR}/wayland-0" "${XDG_RUNTIME_DIR}/wayland-0.lock"
+  # SDL and RetroArch use wayland-0. Weston 16 selects wayland-1 by default.
+  LIBSEAT_BACKEND=builtin /usr/bin/weston --backend=drm --shell=desktop --idle-time=0 \
+    --socket=wayland-0 --config=/tmp/lpsx-weston.ini --debug > "${LOG}/weston-psc.log" 2>&1 &
+  LPSX_WESTON=$!
+}
+weston_mode_ready() {  # mode pattern, log, maximum seconds
+  checks=0
+  while [ "$checks" -lt $(($3 * 10)) ]; do
+    kill -0 "${LPSX_WESTON}" 2>/dev/null || return 1
+    if [ -S "${XDG_RUNTIME_DIR}/wayland-0" ] && grep -aqE "$1" "$2"; then return 0; fi
+    sleep 0.1
+    checks=$((checks + 1))
+  done
+  return 1
+}
+psc_weston_ready() {
+  weston_mode_ready "^ +${MODE_SIZE}@[0-9.]+.*, current" "${LOG}/weston-psc.log" 8
 }
 
 # strike FILE: one more attempt in a row that showed no picture, counted in FILE; 0 = the
@@ -364,7 +380,8 @@ echo "compositor ready: $(cut -d' ' -f1 /proc/uptime) s since power-on"
 case "${STARTED}" in psc) export LPSX_COMPOSITOR="weston${PW_VER}" ;; *) export LPSX_COMPOSITOR=stock ;; esac
 # how to start the compositor again after a suspend (power.sh: the PowerVR / display
 # driver cannot suspend under a running GL compositor, so it is stopped first)
-{ echo '#!/bin/sh'
+write_weston_start() {
+  { echo '#!/bin/sh'
   echo "export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR}"
   echo 'rm -f "${XDG_RUNTIME_DIR}/wayland-0" "${XDG_RUNTIME_DIR}/wayland-0.lock"'
   case "${STARTED}" in
@@ -378,7 +395,9 @@ case "${STARTED}" in psc) export LPSX_COMPOSITOR="weston${PW_VER}" ;; *) export 
     *) echo 'systemctl restart weston.service' ;;
   esac
   echo 'i=0; while [ $i -lt 100 ] && [ ! -S "${XDG_RUNTIME_DIR}/wayland-0" ]; do sleep 0.1; i=$((i + 1)); done; sleep 0.5'
-} > /tmp/lpsx-weston-start.sh
+  } > /tmp/lpsx-weston-start.sh
+}
+write_weston_start
 # Sony's power manager runs /usr/bin/resume_run after every resume: it starts Sony's
 # Weston and menu ("An error has occurred" over LPSX). For this session it runs LPSX's
 # resume instead (bind mount from RAM, nothing on the eMMC changes), and it waits up to
@@ -453,10 +472,74 @@ if [ -f "${PW_MARK}" ]; then
       [ -f /tmp/lpsx-presented ] && { rm -f "${PW_MARK}" "${SDL_MARK}" "${LPSX_HOME}"/compositor/.strikes-*; sync; echo "psc compositor: first frame presented${SDL_IN:+ (SDL3)}"; exit 0; }
       sleep 1; i=$((i + 1)); done ) &
 fi
-echo "starting the frontend: $(cut -d' ' -f1 /proc/uptime) s since power-on"
-LPSX_HOME="${LPSX_HOME}" sh "${SCRIPTS}/run.sh"
-SESSION_RC=$?
-echo "session ended: ${SESSION_RC}"
+# A preview reuses the running compositor backend and overlay. The setting is
+# only written by the frontend after the user confirms the new picture.
+display_switch() {
+  display_config "$1" || return 1
+  requested_size=$(disp_mode_size "$1")
+  echo "display: starting $1 at $(cut -d' ' -f1 /proc/uptime) s"
+  if [ "${STARTED}" = psc ]; then
+    pw_stop_weston
+    psc_start_weston
+    weston_mode_ready "^ +${requested_size}@[0-9.]+.*, current" "${LOG}/weston-psc.log" 8 || return 1
+  else
+    weston_custom "${LOG}/weston.log"
+    weston_mode_ready "mode ${requested_size}.*current" "${LOG}/weston.log" 7 || return 1
+    STARTED=stockcustom
+    write_weston_start
+  fi
+  DISPLAY_MODE=$1
+  export LPSX_DISPLAY="$1"
+  echo "display: $1 ready at $(cut -d' ' -f1 /proc/uptime) s"
+}
+display_restore() {
+  unset LPSX_DISPLAY_TRIAL
+  restore_mode=$1
+  while :; do
+    display_switch "$restore_mode" && return 0
+    if [ "$restore_mode" != 720p ]; then
+      display_switch 720p && return 0
+    fi
+    echo "display: output unavailable, retrying LPSX after HDMI reconnect"
+    sleep 2
+  done
+}
+
+unset LPSX_DISPLAY_TRIAL
+while :; do
+  echo "starting the frontend: $(cut -d' ' -f1 /proc/uptime) s since power-on"
+  LPSX_HOME="${LPSX_HOME}" sh "${SCRIPTS}/run.sh"
+  SESSION_RC=$?
+  echo "session ended: ${SESSION_RC}"
+  if [ "${SESSION_RC}" = 14 ]; then
+    requested=$(cat /tmp/lpsx-display-request 2>/dev/null)
+    rm -f /tmp/lpsx-display-request
+    if [ -n "$requested" ]; then
+      previous_display=${DISPLAY_MODE}
+      if display_switch "$requested"; then
+        export LPSX_DISPLAY_TRIAL="$requested"
+      else
+        echo "display: $requested unavailable, restoring ${previous_display}"
+        display_restore "${previous_display}"
+      fi
+    else
+      display_restore "${previous_display:-720p}"
+    fi
+  elif [ "${SESSION_RC}" = 15 ]; then
+    echo "display: frontend lost its window, restarting LPSX display"
+    sleep 1
+    if [ -n "${LPSX_DISPLAY_TRIAL}" ] && [ "$(setting display)" != "${LPSX_DISPLAY_TRIAL}" ]; then
+      display_restore "${previous_display:-720p}"
+    else
+      display_restore "${DISPLAY_MODE}"
+    fi
+  elif [ "${SESSION_RC}" = 0 ] && [ -n "${LPSX_DISPLAY_TRIAL}" ] &&
+       [ "$(setting display)" != "${LPSX_DISPLAY_TRIAL}" ]; then
+    display_restore "${previous_display:-720p}"
+  else
+    break
+  fi
+done
 sync
 if [ -f /tmp/lpsx-resume-failed ]; then
   # the stick did not come back after a suspend: nothing of LPSX can start (it lives on

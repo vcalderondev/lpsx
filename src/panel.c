@@ -80,7 +80,7 @@ static void wlabel_set(label_t *l, TTF_Font *f, const char *s, int wrap)
 
 static void draw_label(const label_t *l, float x, float y, const float c[4])
 {
-   if (l->tex && c[3] > 0.003f) draw_2d(l->tex, floorf(x), floorf(y), l->w, l->h, c, 0);
+   if (l->tex && c[3] > 0.003f) draw_2d(l->tex, x, y, l->w, l->h, c, 0);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -135,14 +135,14 @@ enum { ID_LANG = 100, ID_PROFILE_ACTIVE = 200, ID_PROFILE_CREATE, ID_PROFILE_REN
        ID_PROFILE_AVATAR, ID_PROFILE_AVATAR_REMOVE,
        ID_SS_AFTER = 300, ID_SS_DEMOS, ID_SS_LENGTH, ID_SS_PREVIEW, ID_GFX = 400,
        ID_SND_MUSIC = 600, ID_SND_VOLUME, ID_SND_UI, ID_LIB_STOCK = 500, ID_LIB_TRANSFER, ID_LIB_AUDIT,
-       ID_DSP_OUTPUT = 700, ID_DSP_COMP, ID_DSP_SCANOUT, ID_DSP_RESTART, ID_DSP_THEME, ID_DSP_THEME_APPLY, ID_DSP_CRT, ID_INFO = 900,
+       ID_DSP_OUTPUT = 700, ID_DSP_COMP, ID_DSP_SCANOUT, ID_DSP_RESTART, ID_DSP_THEME, ID_DSP_THEME_APPLY, ID_DSP_CRT, ID_DSP_APPLY, ID_INFO = 900,
        ID_NET_WIFI = 1000, ID_NET_WIFI_LIST, ID_NET_BT, ID_NET_BT_LIST, ID_NET_ETH, ID_NET_TIME, ID_NET_BT_ADD, ID_NET_IP,
        ID_KERNEL = 1100, ID_KERNEL_PATCH, ID_UPD_CHECK = 1200, ID_UPD_GET, ID_UPD_CANCEL, ID_UPD_INSTALL, ID_UPD_AUTO,
        ID_SYS_REBOOT = 1300, ID_AUDIO_OUT = 1400, ID_AUDIO_BT = 1500,
        ID_MOD_SWITCH = 1600, ID_MOD_STATE, ID_MOD_VERSION, ID_MOD_SOURCE, ID_MOD = 1700, ID_EMU = 1800 };
 
-/* ---- Display page: output resolution (and direct scanout), applied by boot.sh at the
- * next boot (settings display / scanout). The compositor is not a choice: boot.sh runs
+/* ---- Display page: preview output resolution and configure direct scanout.
+ * The compositor is not a choice: boot.sh runs
  * the newest PSC compositor installed in <home>/compositor/ (RetroArch 1.22 needs it)
  * and falls back to Sony's only if it does not start; "In use" shows which one runs. */
 static const char *const k_comp_id[] = { "stock", "weston16" };
@@ -172,28 +172,51 @@ static int comp_in_use(void)
    for (i = 0; c && i < 2; i++) if (!strcmp(c, k_comp_id[i])) return i;
    return 0;
 }
-/* output modes (setting "display"): 720p and 1080p are 16:9, 1024x768 is 4:3, where the
- * dashboard's 1280x720 layout is letterboxed instead of stretched (src/main.c) */
-#define OUT_MODES 3
-static const char *const k_out_id[OUT_MODES] = { "720p", "1080p", "1024x768" };
+/* Output modes ordered by increasing width, then decreasing height. */
+static const struct { const char *id, *label; int w, h; } k_out_modes[] = {
+   { "640x480", "640×480 4:3", 640, 480 },
+   { "720x480", "720×480", 720, 480 },
+   { "800x600", "800×600 4:3", 800, 600 },
+   { "1024x768", "1024×768 4:3", 1024, 768 },
+   { "1280x960", "1280×960 4:3", 1280, 960 },
+   { "720p", "1280×720", 1280, 720 },
+   { "1080p", "1920×1080", 1920, 1080 },
+};
+#define OUT_MODES ((int)(sizeof(k_out_modes) / sizeof(k_out_modes[0])))
+static int s_out_preview = -1;
+static double s_out_deadline;
+static int out_mode_index(const char *id)
+{
+   int i;
+   for (i = 0; id && i < OUT_MODES; i++) if (!strcmp(id, k_out_modes[i].id)) return i;
+   return -1;
+}
+static int saved_out_sel(void)
+{
+   int i = out_mode_index(settings_get("display", "720p"));
+   return i >= 0 ? i : out_mode_index("720p");
+}
 static int out_sel(void)
 {
-   const char *v = settings_get("display", "720p");
-   int i;
-   for (i = 0; i < OUT_MODES; i++) if (!strcmp(v, k_out_id[i])) return i;
-   return 0;
+   return s_out_preview >= 0 ? s_out_preview : saved_out_sel();
 }
 static int out_in_use_sel(void)
 {
-   const char *d = getenv("LPSX_DISPLAY");
-   int i;
-   if (d) for (i = 0; i < OUT_MODES; i++) if (!strcmp(d, k_out_id[i])) return i;
-   if (g_dw > 0 && g_dh > 0 && (float)g_dw / g_dh < 1.6f) return 2;   /* no env (simulator): the drawable is 4:3 */
-   return g_ui_scale > 1.2f ? 1 : 0;
+   int i = out_mode_index(getenv("LPSX_DISPLAY"));
+   if (i >= 0) return i;
+   for (i = 0; i < OUT_MODES; i++)
+      if (g_dw == k_out_modes[i].w && g_dh == k_out_modes[i].h) return i;
+   return out_mode_index(g_ui_scale > 1.2f ? "1080p" : "720p");
 }
-static int display_pending(void)
+static void keep_display(void)
 {
-   return out_sel() != out_in_use_sel() || comp_setting() != comp_in_use();
+   const char *previous = k_out_modes[saved_out_sel()].id;
+   settings_set("display", k_out_modes[out_in_use_sel()].id);
+   if (settings_save() != 0)
+   {
+      settings_set("display", previous);
+      ui_request_display(NULL);
+   }
 }
 static void restart_yes(void) { ui_request_reboot(); }
 static void update_yes(void) { ui_request_update(); }
@@ -422,8 +445,6 @@ static label_t s_rl[MAX_ROWS], s_rv[MAX_ROWS], s_rvf[MAX_ROWS];   /* label, valu
 static label_t s_rd[MAX_ROWS], s_rg[MAX_ROWS];  /* description, group header */
 /* the width the value side took on the last frame, by row (and the row's id, so a row of
  * another page is not taken for it): the description gets the rest of the row */
-static float   s_vw[MAX_ROWS];
-static int     s_vw_id[MAX_ROWS];
 static ui_seg_t s_seg[MAX_ROWS];
 /* The help line shows one text at a time: when the focus moves, the text on screen fades
  * out, and the new one fades in only once the focus has rested (HELP_REST_S) and the old
@@ -528,7 +549,7 @@ static const char *row_desc(int id)
       { ID_PROFILE_RENAME, "desc.profile_rename" }, { ID_PROFILE_COLOR, "desc.profile_color" },
       { ID_PROFILE_AVATAR, "desc.profile_avatar" }, { ID_PROFILE_AVATAR_REMOVE, "desc.profile_avatar_remove" },
       { ID_PROFILE_DELETE, "desc.profile_delete" },
-      { ID_DSP_OUTPUT, "desc.display_output" }, { ID_DSP_SCANOUT, "desc.display_scanout" },
+      { ID_DSP_SCANOUT, "desc.display_scanout" },
       { ID_DSP_RESTART, "desc.display_restart" }, { ID_DSP_CRT, "desc.display_crt" },
       { ID_DSP_THEME, "desc.display_theme" }, { ID_DSP_THEME_APPLY, "desc.display_theme_apply" },
       { ID_SS_AFTER, "desc.ss_after" }, { ID_SS_DEMOS, "desc.ss_demos" }, { ID_SS_LENGTH, "desc.ss_length" },
@@ -684,16 +705,15 @@ static void page_build(void)
    case P_DISPLAY:
    {
       int oi = out_sel(), sc = settings_get_int("scanout", 1, 0, 1);
-      if ((r = row_add(R_CHOICE, ID_DSP_OUTPUT, tr("display.output"), k_out_id[oi])))
+      if ((r = row_add(R_CHOICE, ID_DSP_OUTPUT, tr("display.output"), k_out_modes[oi].label)))
       {
          r->at_lo = oi <= 0; r->at_hi = oi >= OUT_MODES - 1; r->group = "group.output";
-         for (i = 0; i < OUT_MODES; i++) r->seg[i] = k_out_id[i];
-         r->nseg = OUT_MODES; r->seg_sel = oi;
       }
-      /* direct scanout exists only under LPSX's compositor; restart only with something to apply */
+      if (oi != out_in_use_sel() || oi != saved_out_sel()) row_add(R_ACTION, ID_DSP_APPLY, tr("display.apply"), NULL);
+      /* Direct scanout is a separate boot setting. */
       if (comp_in_use() != 0 && (r = row_switch(ID_DSP_SCANOUT, tr("display.scanout"), sc)))
       { r->at_lo = !sc; r->at_hi = sc; }
-      if (display_pending()) row_add(R_ACTION, ID_DSP_RESTART, tr("display.restart"), NULL);
+      if (comp_setting() != comp_in_use()) row_add(R_ACTION, ID_DSP_RESTART, tr("display.restart"), NULL);
       {  /* CRT filter: the dashboard changes at once, games from their next launch */
          static const char *const k_crt_key[CRT_LEVELS] = { "value.off", "display.crt_scanlines", "display.crt_soft", "display.crt_strong" };
          int cl = crt_level(), k;
@@ -1215,6 +1235,11 @@ static void row_action(const row_t *r)
    {
       confirm_open_ex(tr("display.theme_confirm"), NULL, "confirm.restart", theme_apply_yes);
    }
+   else if (r->id == ID_DSP_APPLY)
+   {
+      if (out_sel() == out_in_use_sel()) keep_display();
+      else ui_request_display(k_out_modes[out_sel()].id);
+   }
    else if (r->id == ID_DSP_RESTART)
    {
       confirm_open_ex(tr("display.restart_confirm"), NULL, "confirm.restart", restart_yes);
@@ -1293,7 +1318,7 @@ static void row_change(const row_t *r, int dir)
       break;
    case ID_DSP_OUTPUT:
       i = out_sel() + dir;
-      if (i >= 0 && i < OUT_MODES) settings_set("display", k_out_id[i]);
+      if (i >= 0 && i < OUT_MODES) s_out_preview = i;
       break;
    case ID_DSP_SCANOUT:
       settings_set_int("scanout", dir > 0);
@@ -1582,7 +1607,7 @@ static float mx(float x) { return x; }
 static float my(float y) { return y + s_mrise; }
 static void m_label(const label_t *l, float x, float y, const float c[4])
 {
-   if (l->tex && c[3] > 0.003f) draw_2d(l->tex, floorf(mx(x)), floorf(my(y)), l->w, l->h, c, 0);
+   if (l->tex && c[3] > 0.003f) draw_2d(l->tex, mx(x), my(y), l->w, l->h, c, 0);
 }
 
 static void osk_draw(double t, float a)
@@ -1793,6 +1818,19 @@ static void panel_sound(int open, int page, int sel, int card, int modal, int or
 
 void panel_update(const ui_nav_t *nav, double t, float dt)
 {
+   static int checked_display;
+   if (!checked_display)
+   {
+      const char *trial = getenv("LPSX_DISPLAY_TRIAL");
+      checked_display = 1;
+      if (trial && *trial && strcmp(trial, settings_get("display", "720p")))
+      {
+         s_open = s_osk_only = 1;
+         s_out_deadline = t + 15.0;
+         confirm_open_ex(tr("display.keep_question"), "display.keep_timeout", "display.keep", keep_display);
+         return;
+      }
+   }
    if (SDL_AtomicGet(&s_free_new)) { SDL_AtomicSet(&s_free_new, 0); if (s_open && s_page == P_ABOUT) page_build(); }
    if (s_open)
    {
@@ -1805,6 +1843,11 @@ void panel_update(const ui_nav_t *nav, double t, float dt)
       panel_sound(open, page, sel, card, modal, orow, ocol, csel);
    }
    else if (s_modal != M_NONE) s_modal = M_NONE;
+   if (s_out_deadline > 0.0 && (s_modal == M_NONE || t >= s_out_deadline))
+   {
+      s_out_deadline = 0.0;
+      if (strcmp(k_out_modes[out_in_use_sel()].id, settings_get("display", "720p"))) ui_request_display(NULL);
+   }
    if (s_open && s_osk_only && s_modal == M_NONE) { s_open = 0; s_osk_only = 0; }
 
    spring_step(&s_slide, s_open && !s_osk_only ? 0.0f : SLIDE_OFF, 170, 18, dt);
@@ -2002,8 +2045,8 @@ void panel_draw(double t)
          cap = buf;
       }
       if (s_page == P_DISPLAY)
-      {  /* what the console is showing right now (the settings below apply at restart) */
-         snprintf(buf, sizeof(buf), "%s: %s  \xC2\xB7  %s", tr("display.in_use"), k_out_id[out_in_use_sel()], tr(k_comp_key[comp_in_use()]));
+      {  /* the resolution and compositor currently in use */
+         snprintf(buf, sizeof(buf), "%s: %s  \xC2\xB7  %s", tr("display.in_use"), k_out_modes[out_in_use_sel()].label, tr(k_comp_key[comp_in_use()]));
          cap = buf;
       }
       s_head_cap = cap[0] != 0;
@@ -2054,21 +2097,20 @@ void panel_draw(double t)
    /* rows, clipped to their area (the ring needs 8 px around the pill) */
    top = cy + HEAD_H;
    glEnable(GL_SCISSOR_TEST);
-   gl_scissor(CARD_X + 2, top - 8, CARD_W - 4, bottom - top + 16);
+   gl_scissor(CARD_X + 2, top - 8, CARD_W - 4, bottom - top + 8);
    if (s_sel >= 0 && s_in_card) ui_focus(cx + 20, top + s_hl.x - s_scroll.x + 7, CARD_W - 40, ROW_H - 14, UI_CTL_R, ca);   /* pill + ring (7 px a side) = the row pitch: it never covers a neighbour */
    for (i = 0; i < s_nrows; i++)
    {
       const row_t *r = &s_rows[i];
       float y = top + row_top(i) - s_scroll.x, xr = cx + CARD_W - 20 - 16, la = ca * (r->dim ? 0.38f : 1.0f);
       const int focused = i == s_sel && s_in_card;
+      const float text_x = cx + 36.0f;
+      const float title_cap = (CARD_W - 72) * 0.62f;
       float lend, xr0, vw_ = 0, vis_b;
-      {  /* the label keeps at most 62 % of the row, cut with an ellipsis beyond */
-         char buf[160];
-         label_set(&s_rl[i], g_font_sub, ui_fit(g_font_sub, r->label, (CARD_W - 72) * 0.62f, buf, sizeof(buf)));
-      }
+      int title_px = 0;
       if (r->type != R_CHOICE) label_set(&s_rv[i], g_font_sub, r->value);   /* a control sets its own text */
-      if (y + ROW_H < top - 8 || y > bottom + 8) continue;
-      vis_b = clampf((bottom + 12.0f - (y + ROW_H - 12.0f)) / 6.0f, 0.0f, 1.0f);   /* the clip is at bottom + 8 */
+      if (y + ROW_H < top - 8 || y > bottom) continue;
+      vis_b = clampf((bottom - (y + ROW_H - 8.0f)) / 6.0f, 0.0f, 1.0f);
       {  /* a row leaving the list fades out: it is never shown cut in half at full strength. At
           * the foot the measure is its text (label and description end 12 px above the pitch):
           * gone by the time the clip would cut it */
@@ -2080,29 +2122,8 @@ void panel_draw(double t)
          const float gv = clampf((y - GRP_H - top + 16.0f) / 16.0f, 0.0f, 1.0f) * vis_b;
          ui_group(&s_rg[i], tr(r->group), cx + 20 + 16, y - GRP_H + 12, ca * gv);
       }
-      col(c, C_TXT, la);
-      if (r->desc)
-      {  /* the label and, under it, the first sentence of what the row does */
-         char first[200], cut[200];
-         float dw = (CARD_W - 72) * 0.62f;
-         if (s_vw_id[i] == r->id + 1)
-         {  /* all the row but its value and a gap: a switch or a chevron leaves it most of the row */
-            const float room = xr - (cx + 20 + 16) - s_vw[i] - 28.0f;
-            if (room > dw) dw = room;
-         }
-         desc_split(tr(r->desc), first, sizeof(first));
-         label_set(&s_rd[i], g_font_caps, ui_fit(g_font_caps, first, dw, cut, sizeof(cut)));
-         draw_label(&s_rl[i], cx + 20 + 16, y + 9, c);
-         col(f, C_DIM, la);
-         draw_label(&s_rd[i], cx + 20 + 16, y + ROW_H - 12 - s_rd[i].h, f);
-      }
-      else draw_label(&s_rl[i], cx + 20 + 16, y + (ROW_H - s_rl[i].h) * 0.5f, c);
-      lend = cx + 20 + 16 + s_rl[i].w + 28.0f;   /* nothing of the value left of here */
-      if (r->desc && cx + 20 + 16 + s_rd[i].w + 28.0f > lend)
-      {  /* nor over the description: the value keeps at least a third of the row, the rest is the text's */
-         const float third = xr - (CARD_W - 72) * 0.34f, de = cx + 20 + 16 + s_rd[i].w + 28.0f;
-         lend = de < third ? de : third;
-      }
+      TTF_SizeUTF8(g_font_sub, r->label, &title_px, NULL);
+      lend = text_x + fminf(title_cap, title_px / g_ui_scale) + 28.0f;
       /* the value side: one shared control per kind of value (ui.h "Controls") */
       xr0 = xr;
       if (r->type == R_CHOICE && r->sw >= 0) vw_ = ui_switch(xr, y + ROW_H * 0.5f, r->sw, la);
@@ -2160,7 +2181,9 @@ void panel_draw(double t)
       {
          float dot[4];
          if (r->swatch >= 0) profiles_color(r->swatch, dot);
-         vw_ = ui_stepper(&s_rv[i], xr, y + ROW_H * 0.5f, r->value, xr - lend, r->at_lo, r->at_hi, r->swatch >= 0 ? dot : NULL, la);
+         vw_ = ui_stepper(&s_rv[i], xr, y + ROW_H * 0.5f, r->value, xr - lend,
+                          r->id == ID_DSP_OUTPUT ? 120.0f : 0.0f,
+                          r->at_lo, r->at_hi, r->swatch >= 0 ? dot : NULL, la);
       }
       else
       {
@@ -2170,13 +2193,33 @@ void panel_draw(double t)
             float extra = r->swatch >= 0 ? 30.0f : r->avatar ? 42.0f : 0.0f, vw;
             col(c, C_TXT, la * 0.92f);
             if (r->type == R_ACTION && !r->enter) col(c, C_DIM, la);
-            vw = draw_value(i, r, xr, y, xr - lend - extra, focused, t, top - 8, bottom + 8, c);
+            vw = draw_value(i, r, xr, y, xr - lend - extra, focused, t, top - 8, bottom, c);
             if (r->swatch >= 0) draw_swatch(r->swatch, xr - vw - 12, y, la);
             if (r->avatar) ui_avatar_draw(xr - vw - 12 - 30, y + (ROW_H - 30) * 0.5f, 30, la);
-            vw_ = xr0 - xr + vw + (vw > 0 ? extra : 0);
+            vw_ = xr0 - xr + vw + extra;
          }
       }
-      s_vw[i] = vw_; s_vw_id[i] = r->id + 1;
+      /* Use the control's current width to keep both lines in the text column. */
+      {
+         char fit[200];
+         const float gap = 4.0f;
+         const float room = fmaxf(0.0f, xr0 - text_x - (vw_ > 0 ? vw_ + 20.0f : 0.0f));
+         const float title_room = fminf(room, title_cap);
+         label_set(&s_rl[i], g_font_sub, room >= 20.0f ? ui_fit(g_font_sub, r->label, title_room, fit, sizeof(fit)) : "");
+         col(c, C_TXT, la);
+         if (r->desc)
+         {
+            char first[200];
+            float ty;
+            desc_split(tr(r->desc), first, sizeof(first));
+            label_set(&s_rd[i], g_font_caps, room >= 20.0f ? ui_fit(g_font_caps, first, room, fit, sizeof(fit)) : "");
+            ty = y + (ROW_H - s_rl[i].h - s_rd[i].h - gap) * 0.5f;
+            draw_label(&s_rl[i], text_x, ty, c);
+            col(f, C_DIM, la);
+            draw_label(&s_rd[i], text_x, ty + s_rl[i].h + gap, f);
+         }
+         else draw_label(&s_rl[i], text_x, y + (ROW_H - s_rl[i].h) * 0.5f, c);
+      }
    }
    glDisable(GL_SCISSOR_TEST);
 

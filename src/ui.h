@@ -47,7 +47,8 @@ typedef struct { label_t l[4]; } ui_seg_t;
 float ui_switch(float xr, float cy, int on, float a);
 float ui_segmented(ui_seg_t *s, float xr, float cy, const char *const *opts, int n, int sel, float a);
 /* dot: the colour of a swatch shown before the value (a profile's colour), NULL none */
-float ui_stepper(label_t *l, float xr, float cy, const char *value, float max_w, int at_lo, int at_hi, const float *dot, float a);
+float ui_stepper(label_t *l, float xr, float cy, const char *value, float max_w, float min_value_w,
+                 int at_lo, int at_hi, const float *dot, float a);
 float ui_slider(label_t *l, float xr, float cy, float v, const char *text, float a);   /* v 0..1 */
 float ui_chevron(float xr, float cy, float a);
 float ui_mark(float xr, float cy, float a);

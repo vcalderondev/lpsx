@@ -5,6 +5,31 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-16
+
+LPSX can preview display modes without rebooting and reconnect to a selected
+Bluetooth audio device at startup.
+
+### Added
+- HDMI output modes at 640x480, 720x480, 800x600, and 1280x960. The resolution
+  selector shows pixel dimensions, labels the 4:3 modes, and sorts by increasing
+  width and then decreasing height. It previews changes
+  without rebooting the console and restores the previous mode on cancel or timeout.
+
+### Fixed
+- Resolution previews start the dashboard as soon as Weston reports the new
+  mode. If HDMI disconnects and closes the dashboard, LPSX retries its display
+  session instead of handing control to the Sony menu.
+- Settings row titles and descriptions stay separate and fit beside their
+  controls at 1024x768 and 720x480. Dashboard text uses pixel-aligned rendering,
+  and selector labels align with their arrows and profile color indicators.
+- Bluetooth audio now checks for an A2DP playback stream before routing game
+  audio and retries the selected paired device when Bluetooth starts. LPSX
+  passes the selection to native games and homebrew using the ALSA default.
+- Reduced the Bluetooth audio buffers in the dashboard and RetroArch. The
+  bundled BlueALSA stores device volume state in writable RAM.
+- Added a Bluetooth audio diagnostic script for use from the console shell.
+
 ## [0.35.0] - 2026-12-15
 
 The dashboard supports 4:3 outputs: Settings > Display offers 1024x768.

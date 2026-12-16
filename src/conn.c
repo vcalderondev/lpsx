@@ -66,7 +66,7 @@ static int dev_audio(const net_dev_t *d) { return !strcmp(dev_kind(d), "net.kind
 static void col4(float o[4], int tc, float a) { theme_color(tc, o); o[3] = a; }
 static void draw_label(const label_t *l, float x, float y, const float c[4])
 {
-   if (l->tex && c[3] > 0.003f) draw_2d(l->tex, floorf(x), floorf(y), l->w, l->h, c, 0);
+   if (l->tex && c[3] > 0.003f) draw_2d(l->tex, x, y, l->w, l->h, c, 0);
 }
 static void wrap_set(label_t *l, TTF_Font *f, const char *s, int wrap)
 {

@@ -34,7 +34,7 @@ made by [Víctor Calderón](https://vcalderon.dev/)
   emulator keeps its own (LPSX's in `<states>/native/`). In such a game, OPEN or PS brings LPSX's own
   pause screen: the game as a tile, a timeline of the last minutes to go back to (one
   picture a second), continue, save a state, reset, save and exit, quit
-- small: a single <!-- lpsx-size -->~485 KB<!-- /lpsx-size --> binary; only covers near
+- small: a single <!-- lpsx-size -->~489 KB<!-- /lpsx-size --> binary; only covers near
   the selection stay in memory
 - translated UI: English (default), Spanish, Portuguese, French, German, Italian
 - game menu on Start: favourites (shown as their own row) and folders (a tile at the start of
@@ -44,7 +44,7 @@ made by [Víctor Calderón](https://vcalderon.dev/)
 - game details on Down: the box, the game's logo (or its title), hours played, sessions and
   the last time, the description, genre, players, region, size, the emulator that runs it
   and whether it has a save (what lpsx-web's metadata finder wrote next to the game)
-- settings panel laid out like a console's: profile, display (720p / 1080p / 1024x768 4:3,
+- settings panel laid out like a console's: profile, display (output resolution,
   CRT filter,
   theme, per-system graphics presets, screensaver and game demos), sound (audio output:
   HDMI, USB or Bluetooth; menu music, interface sounds), network (Wi-Fi, USB Ethernet),
@@ -196,7 +196,7 @@ the Spanish key set and keeps its placeholders.
 `attract_demo_delay`, `graphics.<system id>` (`original` / `enhanced` / `native`),
 `emulator.<system id>` (`retroarch` / `lpsx`; default: the system's `[launch] runner`),
 `show_stock_games` (`0`/`1`), `music`, `music_volume`, `ui_sounds`, `display`
-(`720p` / `1080p` / `1024x768`), `theme`,
+(`720p` / `1080p` / `640x480` / `720x480` / `800x600` / `1024x768` / `1280x960`), `theme`,
 `crt` (`off` / `soft` / `strong`), `crt_shader` (`fast`, the default, / `quality`),
 `crt_pass` (`pixel`, the default, / `mesh`), `wifi`, `bluetooth`, `net_time`, `audio_out`
 (`auto`, an ALSA card id or `bt_<address>`), `update_auto` (`0`/`1`), `update_last`, `sdl`
@@ -246,15 +246,21 @@ RetroArch overrides in the extra config.
 
 ## Display
 
-Settings → Display picks the output resolution (`display=` in `settings.ini`): 720p
-(1280x720) and 1080p (1920x1080), both 16:9, or 1024x768 for 4:3 monitors and CRTs.
-`scripts/boot.sh` applies it at the next boot as an explicit HDMI modeline (CEA-861 for
-1080p, VESA DMT for 1024x768), because the console's HDMI input reads no EDID; if the
-mode cannot be set, LPSX falls back to 720p. The dashboard keeps its 1280x720 layout in
-a centred 16:9 area of the output, so on a 4:3 screen it is letterboxed (black bars
-above and below) instead of stretched; games keep their own aspect ratio in the full
-output. Settings → Display shows the mode in use, and the CRT filter works at every
-mode.
+In Settings → Display, use Left or Right on **Output resolution** to cycle through
+640×480, 720×480, 800×600, 1024×768, 1280×960, 1280×720, and 1920×1080.
+The selector labels 640×480, 800×600, 1024×768, and 1280×960 with **4:3**. Select
+**Apply resolution** to preview it. The screen goes blank briefly while Weston and
+the dashboard reopen. Select **Keep** within 15 seconds to save the choice to
+`display=` in `settings.ini`. Cancel or let the preview expire to restore the
+previous mode.
+
+If unplugging HDMI closes the dashboard, LPSX restarts its display session.
+Reconnect HDMI to return to the dashboard.
+
+The console's HDMI driver does not read EDID. LPSX supplies the CEA-861 timings
+for 720×480 and 1920×1080 and VESA DMT timings for the 4:3 modes. If a saved mode cannot be
+set on boot, LPSX falls back to 720p. The dashboard preserves its 1280x720
+logical layout and fits it inside the output. Games retain their own aspect ratios.
 
 ## CRT filter
 
@@ -339,13 +345,15 @@ what it does under its label; choices of two or three values are a segmented con
 off ones a switch. The foot of the card holds the rest of the focused row's description, or
 the page's note.
 
-**Profile** (switch, create, rename, colour, avatar, delete), **Display** (output after a
-restart: 720p, 1080p or 1024x768 (4:3); CRT filter live, the theme as a swatch per theme with "Apply the theme" (restart)
+**Profile** (switch, create, rename, colour, avatar, delete), **Display** (output resolution with a live preview; CRT filter live, the theme as a swatch per theme with "Apply the theme" (restart)
 when another one is chosen; sub-pages **Graphics**: per-system presets, empty
 until a system declares them, and **Screensaver**: start after Never/1–30 min, game demos
 on/off, length of each demo, preview), **Sound** (menu music, its volume, interface
 sounds; sub-page **Audio output**: HDMI, a USB audio card or paired Bluetooth headphones;
-the sound moves to the chosen output at once, and to a Bluetooth headset whenever it connects),
+the sound moves to a Bluetooth headset or speaker when its A2DP playback connection is
+ready. LPSX tries to reconnect the selected paired Bluetooth output when Bluetooth starts.
+The selection also applies to RetroArch and to native games and homebrew that open the
+default ALSA playback device),
 **Network** (Wi-Fi and its networks, USB Ethernet), **Bluetooth** (paired devices, add a
 device), **Library** (built-in games Hidden / Visible, rescanned live; library check; USB
 transfer; sub-page **Emulators**: LPSX or RetroArch for each system that has both (NES,
@@ -411,6 +419,7 @@ dist/                         data files installed next to the binary (lang, sys
                               shaders, themes, controller mappings)
 third_party/                  SDL_image 2.0.1 / SDL_ttf 2.0.14 headers (zlib licence), stb_vorbis
 tools/install.sh              USB installer
+tools/bt-diag.sh              collects Bluetooth audio state in logs/bt-diag.log on the console
 tools/check-lang.sh           checks the translation files against es.lang
 tools/make-ra-theme.py        draws the RetroArch menu theme's art (assets/retroarch/)
 tools/menu-cost/              the dashboard's CPU costs on the A35, estimated on the Mac (qemu-arm)

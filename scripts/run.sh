@@ -208,7 +208,7 @@ lpsx_audio_dev() {
   ao=$(sed -n 's/^[[:space:]]*audio_out[[:space:]]*=[[:space:]]*\([A-Za-z0-9_]*\).*/\1/p' "${LPSX_HOME}/settings.ini" 2>/dev/null | tail -1)
   case "${ao}" in
     ""|auto) return 0 ;;
-    bt_*) mac=$(echo "${ao#bt_}" | sed 's/../&:/g; s/:$//')
+    bt_*) mac=$(printf '%s' "${ao#bt_}" | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
           if [ -f /tmp/lpsx-bt/asound-bluealsa.conf ] && sh "${LPSX_HOME}/net.sh" bt audio "${mac}" >/dev/null 2>&1; then
             LPSX_AUDIO_DEV="bluealsa:DEV=${mac},PROFILE=a2dp"; LPSX_AUDIO_BT=1
             export ALSA_CONFIG_PATH="/usr/share/alsa/alsa.conf:/tmp/lpsx-bt/asound-bluealsa.conf"
@@ -223,8 +223,8 @@ lpsx_build_ra_extra() {
   : > "${LPSX_RA_EXTRA}"
   lpsx_audio_dev
   [ -n "${LPSX_AUDIO_DEV}" ] && echo "audio_device = \"${LPSX_AUDIO_DEV}\"" >> "${LPSX_RA_EXTRA}"
-  # A2DP buffers more than HDMI: a larger RetroArch buffer avoids crackles
-  [ -n "${LPSX_AUDIO_BT}" ] && echo 'audio_latency = "128"' >> "${LPSX_RA_EXTRA}"
+  # Leave some headroom for A2DP without adding a long queue ahead of the speaker.
+  [ -n "${LPSX_AUDIO_BT}" ] && echo 'audio_latency = "48"' >> "${LPSX_RA_EXTRA}"
   # PlayStation: ports 1 and 2 are DualShocks (PCSX-ReARMed device 517), so the sticks of a
   # DualSense / DualShock 4 / USB pad are analog in the games that read them. Like the real
   # pad it starts in digital mode: the console's own pad and digital-only games are as before.
@@ -244,12 +244,15 @@ lpsx_build_ra_extra() {
   export LPSX_RA_SHADER
   [ -n "$L_SAVES" ] && echo "savefile_directory = \"${L_SAVES}\"" >> "${LPSX_RA_EXTRA}"
   [ -n "$L_STATES" ] && echo "savestate_directory = \"${L_STATES}\"" >> "${LPSX_RA_EXTRA}"
-  case "${LPSX_DISPLAY}" in   # boot.sh started Weston at that output mode
-    1080p) echo 'video_fullscreen_x = "1920"' >> "${LPSX_RA_EXTRA}"
-           echo 'video_fullscreen_y = "1080"' >> "${LPSX_RA_EXTRA}" ;;
-    1024x768) echo 'video_fullscreen_x = "1024"' >> "${LPSX_RA_EXTRA}"
-              echo 'video_fullscreen_y = "768"' >> "${LPSX_RA_EXTRA}" ;;
+  case "${LPSX_DISPLAY}" in
+    1080p) target_size=1920x1080 ;;
+    640x480|720x480|800x600|1024x768|1280x960) target_size=${LPSX_DISPLAY} ;;
+    *) target_size="" ;;
   esac
+  if [ -n "${target_size}" ]; then
+    printf 'video_fullscreen_x = "%s"\nvideo_fullscreen_y = "%s"\n' \
+      "${target_size%x*}" "${target_size#*x}" >> "${LPSX_RA_EXTRA}"
+  fi
   if [ -f /tmp/lpsx-ra.kv ]; then
     while IFS= read -r kvl || [ -n "$kvl" ]; do
       [ -n "$kvl" ] && echo "${kvl%%=*} = \"${kvl#*=}\"" >> "${LPSX_RA_EXTRA}"
@@ -435,6 +438,26 @@ lpsx_native_saves() {
   return 1
 }
 
+# Native games and homebrew open the ALSA default device. Give each launched
+# process a private configuration with a conversion layer for its PCM format.
+lpsx_app_audio() {
+  lpsx_audio_dev
+  if [ -n "${LPSX_AUDIO_DEV}" ]; then export AUDIODEV="${LPSX_AUDIO_DEV}"; else unset AUDIODEV; fi
+  [ -n "${LPSX_AUDIO_BT}" ] || return 0
+  app_audio_conf=$(mktemp /tmp/lpsx-app-alsa.XXXXXX) || { lpsx_app_audio_reset; return; }
+  if ! printf 'pcm.!default {\n  type plug\n  slave.pcm "%s"\n}\n' "${LPSX_AUDIO_DEV}" > "$app_audio_conf"; then
+    lpsx_app_audio_reset
+    return
+  fi
+  export ALSA_CONFIG_PATH="${ALSA_CONFIG_PATH}:$app_audio_conf"
+  export AUDIODEV=default SDL_AUDIO_ALSA_DEFAULT_DEVICE=default
+  slog "audio: ALSA default -> ${LPSX_AUDIO_DEV}"
+}
+lpsx_app_audio_reset() {
+  [ -z "$app_audio_conf" ] || rm -f "$app_audio_conf"
+  unset app_audio_conf ALSA_CONFIG_PATH AUDIODEV SDL_AUDIO_ALSA_DEFAULT_DEVICE
+  if [ -n "${LPSX_LD_BASE}" ]; then export LD_LIBRARY_PATH="${LPSX_LD_BASE}"; else unset LD_LIBRARY_PATH; fi
+}
 # lpsx_run_native: the game in lpsx-play with the system's engine; returns lpsx-play's
 # exit code (3: no engine, 5: the engine refused the game; the reason is in
 # logs/lpsx-play.log). Sets L_STATES to the native states folder.
@@ -449,6 +472,7 @@ lpsx_run_native() {
   [ -x "${lp_bin}" ] || { cp -f "${lp_bin}" /tmp/lpsx-play-bin && chmod +x /tmp/lpsx-play-bin && lp_bin=/tmp/lpsx-play-bin; }
   slog "native: ${L_CONTENT} (engine ${lp_eng}, profile ${L_PROFILE}, states ${L_STATES}${LPSX_RA_ENTRYSLOT:+, resume slot ${LPSX_RA_ENTRYSLOT}})"
   rm -f /tmp/lpsx-play.pid
+  lpsx_app_audio
   SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-wayland}" "${lp_bin}" --fullscreen \
     --engines "${LPSX_HOME}/engines" --core "${lp_eng}" --title "${L_TITLE}" \
     ${L_SAVES:+--save-dir "${L_SAVES}"} --state-dir "${L_STATES}" \
@@ -457,6 +481,7 @@ lpsx_run_native() {
     ${L_CRT:+--option video_scanlines=on} \
     "${L_CONTENT}" > "${LOG}/lpsx-play.log" 2>&1
   lp_rc=$?
+  lpsx_app_audio_reset
   slog "lpsx-play exit=${lp_rc}"
   [ "${lp_rc}" = 0 ] || slog "native: lpsx-play failed, see logs/lpsx-play.log"
   rm -f /tmp/lpsx-play.pid /tmp/lpsx-play-bin
@@ -472,12 +497,14 @@ lpsx_run_app() {
     [ -x "$app_bin" ] || { cp -f "$app_bin" /tmp/lpsx-app-bin && chmod +x /tmp/lpsx-app-bin && app_bin=/tmp/lpsx-app-bin; }
   fi
   slog "app: ${L_CONTENT} (${L_TITLE:-?})"
+  lpsx_app_audio
   ( cd "$app_dir" && LPSX_APP_DIR="$app_dir" SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-wayland}" exec "$app_bin" ) \
     > "${LOG}/app.log" 2>&1 &
   app_pid=$!
   echo "$app_pid" > /tmp/lpsx-app.pid
   wait "$app_pid"
   slog "app exit=$?"
+  lpsx_app_audio_reset
   rm -f /tmp/lpsx-app.pid /tmp/lpsx-app-bin
 }
 [ -f "${LPSX_HOME}/lpsx.conf" ] && . "${LPSX_HOME}/lpsx.conf"
@@ -523,8 +550,8 @@ while true; do
   # ARGS is a single word or empty (--attract / --focus-demo)
   # keep the previous frontend log (benchmarks run before a game would be lost)
   [ -s "${LOG}/lpsx.log" ] && mv -f "${LOG}/lpsx.log" "${LOG}/lpsx-prev.log"
-  lpsx_audio_dev
-  [ -n "${LPSX_AUDIO_DEV}" ] && export AUDIODEV="${LPSX_AUDIO_DEV}" || unset AUDIODEV
+  # The dashboard opens its own ALSA sink. Do not wait for Bluetooth here.
+  lpsx_app_audio_reset
   SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-wayland}" "${LPSX_HOME}/lpsx" \
     --home "${LPSX_HOME}" --log "${LOG}/lpsx.log" ${ARGS}
   rc=$?
@@ -532,7 +559,16 @@ while true; do
   slog "lpsx exit=${rc}"
   # RESET in the dashboard (lpsx-buttons): start the frontend again
   if [ -f /tmp/lpsx-restart ]; then rm -f /tmp/lpsx-restart; slog "dashboard restarted (RESET)"; continue; fi
-  case "${rc}" in 10|11) ;; *) suspend_wait && continue; break ;; esac
+  case "${rc}" in
+    10|11) ;;
+    *)
+      suspend_wait && continue
+      if [ -n "${LPSX_COMPOSITOR}" ] && [ "${rc}" != 12 ] && [ "${rc}" != 13 ] && [ "${rc}" != 14 ] &&
+         { ! pidof weston >/dev/null || [ ! -S "${XDG_RUNTIME_DIR}/wayland-0" ]; }; then
+        rc=15
+      fi
+      break ;;
+  esac
   lpsx_parse_launch /tmp/lpsx-launch || { slog "launch request missing or invalid"; break; }
   # the exit code wins over the file
   if [ "${rc}" = "11" ]; then L_MODE=demo; else L_MODE=normal; fi
@@ -612,6 +648,7 @@ while true; do
 done
 
 kill "${SYNCER}" 2>/dev/null
+case "${rc}" in 14|15) exit "${rc}" ;; esac  # mode preview or lost Wayland display
 sync
 # 12: the frontend asked for a restart (Display settings); boot.sh restarts the console
 # 13: "Restart and update" (Settings > System): boot.sh installs the staged update first

@@ -7,6 +7,9 @@
  * allocates, frees or does I/O: retired voices go to a free list that the main
  * thread and the loader drain. Sources are resampled linearly to the device rate
  * and mixed to stereo (stb_vorbis downmixes, SDL_AudioCVT converts WAV). */
+#if defined(__linux__) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE             /* F_SETPIPE_SZ for the direct ALSA sink */
+#endif
 #define STB_VORBIS_NO_STDIO
 #define STB_VORBIS_NO_PUSHDATA_API
 #pragma GCC diagnostic push
@@ -695,10 +698,13 @@ int music_sink_main(const char *name, const char *conf, int rate)
    static short buf[SINK_FRAMES * 2];
    snd_pcm_t *pcm = NULL;
    int rc, errs = 0;
-   if (!strncmp(name, "bluealsa:", 9)) music_bt_libs();
+   int bluetooth = !strncmp(name, "bluealsa:", 9);
+   unsigned latency_us = bluetooth ? 48000 : 200000;
+   if (bluetooth) music_bt_libs();
    if (conf && *conf) setenv("ALSA_CONFIG_PATH", conf, 1);
    if ((rc = snd_pcm_open(&pcm, name, SND_PCM_STREAM_PLAYBACK, 0)) < 0 ||
-       (rc = snd_pcm_set_params(pcm, SND_PCM_FORMAT_S16, SND_PCM_ACCESS_RW_INTERLEAVED, 2, (unsigned)rate, 1, 200000)) < 0)
+       (rc = snd_pcm_set_params(pcm, SND_PCM_FORMAT_S16, SND_PCM_ACCESS_RW_INTERLEAVED,
+                                2, (unsigned)rate, 1, latency_us)) < 0)
    {
       fprintf(stderr, "audio-sink: %s: %s\n", name, snd_strerror(rc));
       return 1;
