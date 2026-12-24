@@ -163,7 +163,7 @@ resume)
     fi
   fi
   sh /tmp/lpsx-weston-start.sh
-  echo "$(date +%T) resume: compositor $([ -S /run/user/0/wayland-0 ] && echo up || echo NOT UP)" >> "$R"
+  echo "$(date +%T) resume: compositor $([ -S "${XDG_RUNTIME_DIR:-/run/user/0}/wayland-0" ] && echo up || echo NOT UP)" >> "$R"
   for p in $(pids_of "${WRITERS}"); do kill -CONT "$p" 2>/dev/null; done
   rm -f /tmp/lpsx-suspending; rmdir /tmp/lpsx-resuming
   ( { cat "$R"; echo "--- mounts"; grep -E ' /media |fuse' /proc/mounts; echo "--- power_manage"; tail -25 /tmp/power.log

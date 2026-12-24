@@ -564,7 +564,7 @@ static void open_in_game(void)
    if (cur < 1 || cur > discs) cur = 1;
    if (discs > 1) snprintf(kind, sizeof(kind), "discs:%d:%d", discs, cur); else snprintf(kind, sizeof(kind), "game");
    ra_cmd("PAUSE_TOGGLE");
-   snprintf(cmd, sizeof(cmd), "SDL_VIDEODRIVER=wayland XDG_RUNTIME_DIR=/run/user/0 %s/lpsx --home %s --dialog %s"
+   snprintf(cmd, sizeof(cmd), "SDL_VIDEODRIVER=wayland %s/lpsx --home %s --dialog %s"
             " --log %s/logs/dialog.log", g_home, g_home, kind, g_home);
    signal(SIGCHLD, SIG_DFL);
    rc = system(cmd);
@@ -618,7 +618,7 @@ static void open_in_play(void)
    ra_cmd("PAUSE_TOGGLE");
    usleep(100000);   /* a frame or two: the snapshot is written when the pause is taken */
    /* its log stays on the stick: what was chosen, and what lpsx-play answered */
-   snprintf(cmd, sizeof(cmd), "SDL_VIDEODRIVER=wayland XDG_RUNTIME_DIR=/run/user/0 %s/lpsx --home %s --dialog play"
+   snprintf(cmd, sizeof(cmd), "SDL_VIDEODRIVER=wayland %s/lpsx --home %s --dialog play"
             " --log %s/logs/dialog.log", g_home, g_home, g_home);
    signal(SIGCHLD, SIG_DFL);
    rc = system(cmd);
@@ -709,6 +709,8 @@ int main(int argc, char **argv)
    int i, fd, acked = 0, paused = 0, demo_seconds = -1, demo_pid = 0, wd_only = 0;
    long resume0 = -1;
    time_t paused_at = 0;
+
+   if (!getenv("XDG_RUNTIME_DIR")) setenv("XDG_RUNTIME_DIR", "/run/user/0", 1);
 
    for (i = 1; i < argc; i++)
    {

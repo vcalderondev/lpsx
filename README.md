@@ -209,8 +209,12 @@ It is written atomically (temporary file + rename) and only when something chang
 
 ## RetroArch in game
 
-The LPSX pause menu for RetroArch games appears in full on its first frame. For troubleshooting,
-`lpsx/logs/dialog.log` records the latest dialog session.
+With Weston 16, press OPEN or the controller's PS button during a RetroArch game
+to continue, change discs in a multi-disc game, save and exit, or exit without
+a resume point. LPSX uses the same Wayland session as the game. If the console
+falls back to stock Weston, RetroArch uses KMS directly and the LPSX pause menu
+is unavailable. Check `lpsx/logs/session.log` for the video backend and
+`lpsx/logs/dialog.log` for the latest dialog session.
 
 Start + Select in a game opens RetroArch's menu (quick menu: resume, save states, disc,
 core options, controls, quit). It is RetroArch's Ozone menu with the **LPSX** colour

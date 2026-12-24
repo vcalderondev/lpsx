@@ -211,6 +211,7 @@ psc_weston_off() {
   pw_stop_weston
   if umount -l /usr; then rm -rf /tmp/pw_upper /tmp/pw_work; echo "psc compositor overlay removed"
   else echo "psc compositor: umount /usr failed"; fi
+  export XDG_RUNTIME_DIR=/run/user/0
   PW_ON=""; LPSX_WESTON=""
   rm -f "${SDL_MARK}"; SDL_IN=""   # SDL3 lived in that overlay
 }
@@ -273,9 +274,13 @@ try_psc_weston() {  # version package
   fi
   echo "  $(date +%T) starting weston ${v}"
   PW_ON=1
-  # stock Weston's PAM session (weston-launch) owned /run/user/0; launched directly,
-  # nothing creates it, and Weston refuses to start without it
-  mkdir -p "${XDG_RUNTIME_DIR}" && chmod 0700 "${XDG_RUNTIME_DIR}"
+  # Sony's PAM session can remove /run/user/0 after weston-launch exits.
+  # Keep the compositor socket and keyboard maps outside that session.
+  export XDG_RUNTIME_DIR=/run/lpsx-wayland
+  if ! (umask 077; mkdir -p "$XDG_RUNTIME_DIR" && chmod 0700 "$XDG_RUNTIME_DIR"); then
+    psc_weston_off
+    return 1
+  fi
   # libseat's builtin backend takes the active VT (no --tty). Atomic KMS first
   # (psc-platform patch 0001), legacy KMS (no direct scanout) if it fails.
   chvt 1 2>/dev/null

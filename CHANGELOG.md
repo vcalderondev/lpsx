@@ -5,6 +5,16 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
 
 ## [Unreleased]
 
+## [0.37.1] - 2026-12-24
+
+### Fixed
+- Give Weston 16 its own runtime directory so closing the stock session cannot
+  remove its socket or interrupt keyboard setup. The pause menu and resume
+  checks use the same directory as the compositor (#49).
+- Keep RetroArch on the configured resume slot when loading a game. Save and
+  exit writes slot 9 by default, so LPSX can offer to resume the game without
+  overwriting a manual save in slot 0.
+
 ## [0.37.0] - 2026-12-24
 
 ### Added
