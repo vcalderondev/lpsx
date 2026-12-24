@@ -588,6 +588,41 @@ void details_draw(double t)
       draw_shape(bx + boxw * 0.5f - 28, by + boxh + 18, 56, 3, 1.5f, 0, lit);
    }
 
+   /* the facts that are known (guidelines/08: never "unknown"), at the column's foot */
+   {
+      const char *pl = g->players[0] ? g->players : in ? in->players : "";
+#define FACT(k, val, l) (fk[nf] = (k), fv[nf] = (val), late[nf] = (l), nf++)
+      if (in && in->genre[0]) FACT("det.genre", in->genre, 1);
+      if (pl[0]) FACT("fact.players", pl, !g->players[0]);
+      if (in && in->region[0]) { region_text(in->region, fbuf[nf], sizeof fbuf[0]); FACT("det.region", fbuf[nf], 1); }
+      if (s_emu[0]) FACT("det.emulator", s_emu, 0);
+      if (in && in->size > 0) { size_text(fbuf[nf], sizeof fbuf[0], in->size); FACT("det.size", fbuf[nf], 1); }
+      if (resume_has(s_content)) { snprintf(fbuf[nf], sizeof fbuf[0], "%s", tr("det.save_resume")); FACT("det.save", fbuf[nf], 0); }
+      else if (in && in->save) { snprintf(fbuf[nf], sizeof fbuf[0], "%s", tr("det.save_yes")); FACT("det.save", fbuf[nf], 1); }
+#undef FACT
+   }
+   /* the facts flow in rows of FACT_COLS cells; a value too long for one takes two */
+   float fw = COL_W / (float)FACT_COLS;
+   int cell[MAX_FACTS], span[MAX_FACTS], c = 0, rows, cols = FACT_COLS;
+   for (i = 0; i < nf; i++)
+   {
+      int vw = 0, vh = 0;
+      span[i] = g_font_medium && TTF_SizeUTF8(g_font_medium, fv[i], &vw, &vh) == 0 && vw > (fw - 16) * g_ui_scale ? 2 : 1;
+      if (c % FACT_COLS + span[i] > FACT_COLS) c += FACT_COLS - c % FACT_COLS;   /* to the next row */
+      cell[i] = c; c += span[i];
+   }
+   rows = (c + FACT_COLS - 1) / FACT_COLS;
+
+   /* Long localized values can otherwise push the facts into the synopsis.
+    * Two equal columns fit all six facts in at most three rows. */
+   if (rows > 3)
+   {
+      fw = COL_W / 2;
+      rows = (nf + 1) / 2;
+      for (i = 0; i < nf; i++) { cell[i] = i; span[i] = 1; }
+      cols = 2;
+   }
+
    /* ---- the column: kicker, logo or title, publisher; time played; description; facts */
    x = COL_X + 22.0f * (1.0f - stagger(a, 0.30f));
    col4(txt, TC_TEXT, 1); col4(dim, TC_DIM, 1); col4(hl, TC_TEXT, 0.10f);
@@ -609,7 +644,9 @@ void details_draw(double t)
       if (s_logo && s_logo_w > 0 && s_logo_h > 0)
       {
          const float ar = s_logo_w / (float)s_logo_h;
-         lh = LOGO_H; lw = lh * ar;
+         /* Reserve space for the synopsis when a save adds a third row. */
+         lh = rows == 3 && in && in->desc[0] ? 56.0f : LOGO_H;
+         lw = lh * ar;
          if (lw > LOGO_W) { lw = LOGO_W; lh = lw / ar; }
       }
       if (!s_logo || ia < 1.0f)
@@ -677,31 +714,7 @@ void details_draw(double t)
       y += 22;
    }
 
-   /* the facts that are known (guidelines/08: never "unknown"), at the column's foot */
    {
-      const char *pl = g->players[0] ? g->players : in ? in->players : "";
-#define FACT(k, val, l) (fk[nf] = (k), fv[nf] = (val), late[nf] = (l), nf++)
-      if (in && in->genre[0]) FACT("det.genre", in->genre, 1);
-      if (pl[0]) FACT("fact.players", pl, !g->players[0]);
-      if (in && in->region[0]) { region_text(in->region, fbuf[nf], sizeof fbuf[0]); FACT("det.region", fbuf[nf], 1); }
-      if (s_emu[0]) FACT("det.emulator", s_emu, 0);
-      if (in && in->size > 0) { size_text(fbuf[nf], sizeof fbuf[0], in->size); FACT("det.size", fbuf[nf], 1); }
-      if (resume_has(s_content)) { snprintf(fbuf[nf], sizeof fbuf[0], "%s", tr("det.save_resume")); FACT("det.save", fbuf[nf], 0); }
-      else if (in && in->save) { snprintf(fbuf[nf], sizeof fbuf[0], "%s", tr("det.save_yes")); FACT("det.save", fbuf[nf], 1); }
-#undef FACT
-   }
-   {
-      /* the facts flow in rows of FACT_COLS cells; a value too long for one takes two */
-      const float fw = COL_W / (float)FACT_COLS;
-      int cell[MAX_FACTS], span[MAX_FACTS], c = 0, rows;
-      for (i = 0; i < nf; i++)
-      {
-         int vw = 0, vh = 0;
-         span[i] = g_font_medium && TTF_SizeUTF8(g_font_medium, fv[i], &vw, &vh) == 0 && vw > (fw - 16) * g_ui_scale ? 2 : 1;
-         if (c % FACT_COLS + span[i] > FACT_COLS) c += FACT_COLS - c % FACT_COLS;   /* to the next row */
-         cell[i] = c; c += span[i];
-      }
-      rows = (c + FACT_COLS - 1) / FACT_COLS;
       const float fy = BOTTOM - rows * FACT_H;
       const float da = stagger(a, 0.52f) * ia;
 
@@ -729,7 +742,7 @@ void details_draw(double t)
       for (i = 0; i < nf; i++)
       {
          const float fa = stagger(a, 0.56f) * (late[i] ? ia : 1.0f);
-         const float cx = x + (cell[i] % FACT_COLS) * fw, cy = fy + (cell[i] / FACT_COLS) * FACT_H;
+         const float cx = x + (cell[i] % cols) * fw, cy = fy + (cell[i] / cols) * FACT_H;
          float c[4] = { txt[0], txt[1], txt[2], fa };
          ui_kicker(&s_fact_k[i], tr(fk[i]), cx, cy, fa);
          label_set(&s_fact_v[i], g_font_medium, ui_fit(g_font_medium, fv[i], fw * span[i] - 16, s, sizeof s));

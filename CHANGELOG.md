@@ -5,6 +5,19 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-24
+
+### Added
+- PC Engine and TurboGrafx-16 HuCards via Beetle PCE Fast in the USB bundle (#50).
+
+### Fixed
+- Keep the game description visible alongside the active profile's resume status (#47).
+- Confirming a new folder with Done no longer removes its first game (#48).
+
+### Changed
+- Render the complete RetroArch pause menu on the first frame and record the
+  first buffer swap in `lpsx/logs/dialog.log` to diagnose missing menus (#49).
+
 ## [0.36.0] - 2026-12-16
 
 LPSX can preview display modes without rebooting and reconnect to a selected

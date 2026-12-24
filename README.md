@@ -11,8 +11,8 @@ made by [Víctor Calderón](https://vcalderon.dev/)
   its facts as chips, a shelf of covers moved by springs; the focused cover, the selected
   system and the title block are lit in the colour of the selected game's cover
 - systems: PlayStation, the console's built-in games, PlayStation Portable, Nintendo 64,
-  NES, Super Nintendo, Mega Drive / Genesis, Game Boy / Color, Game Boy Advance, Arcade
-  and homebrew apps, each declared by one file (docs/systems.md)
+  NES, Super Nintendo, Mega Drive / Genesis, PC Engine / TurboGrafx-16, Game Boy / Color,
+  Game Boy Advance, Arcade and homebrew apps, each declared by one file (docs/systems.md)
 - system tabs with an animated switch (L2/R2), pages of games (L1/R1)
 - "play" animation: a flat illustration of the system's machine, the game's disc or
   cartridge goes into it, and it fades out
@@ -39,11 +39,14 @@ made by [Víctor Calderón](https://vcalderon.dev/)
 - translated UI: English (default), Spanish, Portuguese, French, German, Italian
 - game menu on Start: favourites (shown as their own row) and folders (a tile at the start of
   each system's row, a 2 x 2 grid of its covers: Cross opens it, Circle goes back), and "Save and exit"
-  on OPEN with a "continue where you left off?" question on the next Play
+  on OPEN with a "continue where you left off?" question on the next Play.
+  Choose **Add to a folder → New folder…** and confirm with Start or **Done**.
+  The selected game goes into the new folder. Removing its last game deletes the folder.
 - profiles with their own memory cards and save states, and per-profile play statistics
 - game details on Down: the box, the game's logo (or its title), hours played, sessions and
   the last time, the description, genre, players, region, size, the emulator that runs it
-  and whether it has a save (what lpsx-web's metadata finder wrote next to the game)
+  and the active profile's save status. A tall logo scales down to leave room for the
+  description when the facts take three rows.
 - settings panel laid out like a console's: profile, display (output resolution,
   CRT filter,
   theme, per-system graphics presets, screensaver and game demos), sound (audio output:
@@ -173,6 +176,7 @@ USB layout:
                               (+ logo.png, description.txt: the game's details)
 /games/snes/<name>.sfc, <name>.png, <name>-cart.png, <name>-background.jpg
                               (+ <name>.ini, <name>-logo.png, <name>-description.txt)
+/games/pce/<name>.pce         PC Engine / TurboGrafx-16 HuCards (.pce or .zip, Beetle PCE Fast)
 ```
 
 At power-on the console's USB loader must hand control to `/lpsx/boot.sh`
@@ -204,6 +208,9 @@ the Spanish key set and keeps its placeholders.
 It is written atomically (temporary file + rename) and only when something changed.
 
 ## RetroArch in game
+
+The LPSX pause menu for RetroArch games appears in full on its first frame. For troubleshooting,
+`lpsx/logs/dialog.log` records the latest dialog session.
 
 Start + Select in a game opens RetroArch's menu (quick menu: resume, save states, disc,
 core options, controls, quit). It is RetroArch's Ozone menu with the **LPSX** colour

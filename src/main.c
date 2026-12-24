@@ -3897,7 +3897,8 @@ static int run_dialog(SDL_Window *win, const char *kind)
    char gtitle[256], cover_path[700], buf[64];
    GLuint cover = 0; int cw_ = 0, chh = 0;
    const icon_t *ic_ok = icon_get(g_home, "cross"), *ic_back = icon_get(g_home, "circle");
-   spring pill = { 0 }, fade = { 0 };
+   spring pill = { 0 };
+   int first_frame = 1;
    double t0 = now_s(), tp = t0;
 
    if (!strncmp(kind, "discs:", 6) && sscanf(kind + 6, "%d:%d", &discs, &cur) >= 1)
@@ -3950,7 +3951,6 @@ static int run_dialog(SDL_Window *win, const char *kind)
          if (nv.confirm) answer = sel == disc_row ? (pick == cur ? 0 : 10 + pick) : ans[sel];
          else if (nv.back || nv.options) answer = 0;
       }
-      spring_step(&fade, 1.0f, 60, 14, dt);
       if (disc_row >= 0 && shown != pick)
       {  /* the row's value: the disc it would put in */
          snprintf(buf, sizeof(buf), "%s %d", tr("dialog.disc"), pick);
@@ -3960,14 +3960,16 @@ static int run_dialog(SDL_Window *win, const char *kind)
          /* geometry: header 150, rows 66 */
          const float RW = 66.0f, BH_ = RW - 14, cwid = 480, head = 150, pad = 32;   /* a button and its ring fill the pitch */
          float chgt = head + n * RW + pad, cx = (W - cwid) * 0.5f, cy = (H - chgt) * 0.5f - 18;
-         float a = clampf(fade.x, 0, 1), rowy[MAXROW], y = cy + head;
+         /* The first buffer over the paused game must already show every action. */
+         const float a = 1.0f;
+         float rowy[MAXROW], y = cy + head;
          float white[4] = { 1, 1, 1, a }, txt[4], dim[4], scrim[4], red[4];
          theme_color(TC_TEXT, txt); txt[3] = a;
          theme_color(TC_DIM, dim); dim[3] = a;
          theme_color(TC_BACKDROP, scrim); scrim[3] = ui_scrim_alpha();
          theme_color(TC_DANGER, red); red[3] = a;
          for (i = 0; i < n; i++) { rowy[i] = y; y += RW; }
-         if (t - t0 < 0.02) pill.x = rowy[sel];
+         if (first_frame) pill.x = rowy[sel];
          spring_step(&pill, rowy[sel], 260, 26, dt);
 
          crt_begin(g_dw, g_dh);
@@ -4050,6 +4052,11 @@ static int run_dialog(SDL_Window *win, const char *kind)
       }
       if (!rec_frame()) answer = 0;
       SDL_GL_SwapWindow(win); g_frame_id++;
+      if (first_frame)
+      {
+         logf_("dialog: first swap returned (%dx%d, flags 0x%x)", g_dw, g_dh, SDL_GetWindowFlags(win));
+         first_frame = 0;
+      }
    }
    logf_("dialog answer %d", answer);
    return answer;
@@ -4576,7 +4583,13 @@ int main(int argc, char **argv)
          }
          if (open_profile && !was_open && !gm) { panel_open_profile(); memset(&nav, 0, sizeof(nav)); }
          panel_update(&nav, t, dt);
-         if (was_open || panel_active()) { move = plat_move = page = play = want_menu = 0; held_dir = 0; }
+         if (was_open || panel_active())
+         {
+            /* The folder keyboard closes immediately. Consume its final press so
+             * Cross on Done cannot toggle the new folder's first game back out. */
+            memset(&fnav, 0, sizeof(fnav));
+            move = plat_move = page = play = want_menu = 0; held_dir = 0;
+         }
       }
       {  /* game menu (Start) and resume question: own the input while open; the keyboard
           * it opens for a new folder is the panel's (above) */

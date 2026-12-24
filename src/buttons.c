@@ -565,7 +565,7 @@ static void open_in_game(void)
    if (discs > 1) snprintf(kind, sizeof(kind), "discs:%d:%d", discs, cur); else snprintf(kind, sizeof(kind), "game");
    ra_cmd("PAUSE_TOGGLE");
    snprintf(cmd, sizeof(cmd), "SDL_VIDEODRIVER=wayland XDG_RUNTIME_DIR=/run/user/0 %s/lpsx --home %s --dialog %s"
-            " --log /tmp/lpsx-dialog.log", g_home, g_home, kind);
+            " --log %s/logs/dialog.log", g_home, g_home, kind, g_home);
    signal(SIGCHLD, SIG_DFL);
    rc = system(cmd);
    signal(SIGCHLD, SIG_IGN);
