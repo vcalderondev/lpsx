@@ -41,7 +41,8 @@ typedef struct {
    int  gen;                              /* changes whenever something above changed */
 } net_state_t;
 
-void net_init(void);                      /* after settings: capabilities, then what is switched on */
+void net_init(void);                      /* after settings: prepares the radio worker */
+void net_start(void);                     /* after the dashboard is visible: capabilities and automatic bring-up */
 int  net_supported(void);                 /* net.sh is installed: connections can work at all */
 /* what the modules allow (docs/modules.md): a radio not allowed stays off, its switch kept */
 enum { NET_ALLOW_WIFI, NET_ALLOW_BT, NET_ALLOW_ETH, NET_ALLOW_COUNT };

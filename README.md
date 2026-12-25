@@ -374,8 +374,10 @@ short description; Network and Bluetooth leave the rail while their modules are 
 [docs/modules.md](docs/modules.md)) and **System** (sub-pages **Language**, applied live, **System update**, **Date
 and time** and **About**: version, games, systems, profiles, free space on the USB; the
 kernel card; **Boot from the rear port**, see below; restart the console). Wi-Fi and Bluetooth only offer networks and devices
-once switched on with a USB adapter plugged in. Changes are written to `settings.ini` when
-the panel closes.
+once switched on with a USB adapter plugged in. Wi-Fi and Bluetooth automatic bring-up starts
+only after the dashboard has been presented. Startup checks and hot-plug retries stay silent
+when an adapter is absent or cannot start; the connection status still reports it, and a toast
+appears only when the user asks to switch that radio on. Changes are written to `settings.ini` when the panel closes.
 
 ### Booting from the rear port
 

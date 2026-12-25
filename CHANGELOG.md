@@ -5,6 +5,9 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
 
 ## [Unreleased]
 
+### Fixed
+- Automatic Wi-Fi and Bluetooth bring-up starts only after the dashboard has been presented and stays silent when an adapter is absent or cannot start at boot or after a hot-plug. The connection status still shows the radio state, and a toast appears only when the user explicitly switches it on.
+
 ## [0.37.1] - 2026-12-24
 
 ### Fixed

@@ -5104,6 +5104,8 @@ int main(int argc, char **argv)
          t_pre = pre;
          if (!rec_frame()) running = 0;
          SDL_GL_SwapWindow(win);
+         /* Radios are optional: bring them up after the first real dashboard frame is visible. */
+         if (g_splash_fill < 0.0f) net_start();
          b_draw += pre - t; b_swap += now_s() - pre;
          perf_frame(t, t_upd, pre, now_s());
          if (frames == 30)

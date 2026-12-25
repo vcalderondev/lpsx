@@ -23,7 +23,7 @@
 
 enum { J_CAPS, J_WIFI_ON, J_WIFI_OFF, J_WIFI_SCAN, J_WIFI_CONNECT, J_WIFI_SELECT, J_WIFI_FORGET, J_BT_ON, J_BT_OFF,
        J_BT_PAIR, J_BT_REMOVE, J_ETH_ON, J_ETH_OFF, J_TIME, J_COUNT };
-typedef struct { int kind; char a[96]; char pass[72]; } job_t;
+typedef struct { int kind; char a[96]; char pass[72]; int quiet; } job_t;
 
 #define QMAX 16
 static job_t        s_q[QMAX];
@@ -44,13 +44,13 @@ static int          s_started;
 
 static void bump(void) { w_st.gen++; }
 
-static void push(int kind, const char *a, const char *pass)
+static void push_mode(int kind, const char *a, const char *pass, int quiet)
 {
    int i;
    if (!s_started) return;
    SDL_LockMutex(s_mx);
    for (i = 0; i < s_qn; i++)   /* the same request twice in the queue: once is enough */
-      if (s_q[i].kind == kind && !strcmp(s_q[i].a, a ? a : "") && kind != J_WIFI_CONNECT) { SDL_UnlockMutex(s_mx); return; }
+      if (s_q[i].kind == kind && !strcmp(s_q[i].a, a ? a : "") && kind != J_WIFI_CONNECT) { if (!quiet) s_q[i].quiet = 0; SDL_UnlockMutex(s_mx); return; }
    if (s_qn < QMAX)
    {
       job_t *j = &s_q[s_qn++];
@@ -58,10 +58,14 @@ static void push(int kind, const char *a, const char *pass)
       j->kind = kind;
       snprintf(j->a, sizeof(j->a), "%s", a ? a : "");
       snprintf(j->pass, sizeof(j->pass), "%s", pass ? pass : "");
+      j->quiet = quiet;
    }
    SDL_CondSignal(s_cv);
    SDL_UnlockMutex(s_mx);
 }
+/* Interactive actions surface their failure as a toast. Automatic bring-up and
+ * hot-plug retries stay silent: the status glyph already reports an absent radio. */
+static void push(int kind, const char *a, const char *pass) { push_mode(kind, a, pass, 0); }
 
 /* run "sh net.sh <args...>"; stdin_text goes in on stdin; the output (cut at n - 1) in out.
  * Returns the exit status, -1 when it could not run. */
@@ -542,9 +546,12 @@ static void do_job(const job_t *j)
       int rc = run(a, NULL, out, sizeof(out));
       if (rc != 0) logf_("net: wifi on: %s", out);
       status_wifi();
-      if (rc != 0 && strstr(out, "unsupported")) toast("net.wifi_unsupported");   /* an experimental driver, off */
-      else if (rc != 0 && strstr(out, "blocked")) toast("net.wifi_blocked");   /* net.sh's crash guard */
-      else if (rc != 0 && w_st.wifi == NET_NOADAPTER) toast("net.wifi_noadapter");
+      if (!j->quiet && rc != 0)
+      {
+         if (strstr(out, "unsupported")) toast("net.wifi_unsupported");   /* an experimental driver, off */
+         else if (strstr(out, "blocked")) toast("net.wifi_blocked");   /* net.sh's crash guard */
+         else if (w_st.wifi == NET_NOADAPTER) toast("net.wifi_noadapter");
+      }
       break;
    }
    case J_WIFI_OFF: { const char *a[] = { "wifi", "off", NULL }; run(a, NULL, out, sizeof(out)); status_wifi(); break; }
@@ -579,7 +586,7 @@ static void do_job(const job_t *j)
       const char *a[] = { "bt", "on", NULL };
       int rc = run(a, NULL, out, sizeof(out));
       SDL_LockMutex(s_mx); w_st.bt = rc == 0 ? NET_CONNECTED : NET_NOADAPTER; bump(); SDL_UnlockMutex(s_mx);
-      if (rc != 0) { logf_("net: bt on: %s", out); toast("net.bt_noadapter"); }
+      if (rc != 0) { logf_("net: bt on: %s", out); if (!j->quiet) toast("net.bt_noadapter"); }
       else list_bt(0);
       break;
    }
@@ -639,7 +646,7 @@ static int worker(void *unused)
          if (p != w_st.bt_present) { SDL_LockMutex(s_mx); w_st.bt_present = p; bump(); SDL_UnlockMutex(s_mx); logf_("net: Bluetooth adapter %s", p ? "plugged in" : "gone"); }
          if (a_bt && w_st.bt_on && w_st.bt == NET_NOADAPTER && p && now_s() >= bt_retry)
          {
-            job_t r; memset(&r, 0, sizeof(r)); r.kind = J_BT_ON;
+            job_t r; memset(&r, 0, sizeof(r)); r.kind = J_BT_ON; r.quiet = 1;
             logf_("net: a Bluetooth adapter is there now: starting Bluetooth again");
             do_job(&r); bt_retry = now_s() + 15.0;
          }
@@ -647,7 +654,7 @@ static int worker(void *unused)
           * USB devices changed (once per change), or when an interface is already there */
          if (a_wifi && w_st.wifi_on && w_st.wifi == NET_NOADAPTER && (usb_changed || wlan_present()) && now_s() >= wifi_retry)
          {
-            job_t r; memset(&r, 0, sizeof(r)); r.kind = J_WIFI_ON;
+            job_t r; memset(&r, 0, sizeof(r)); r.kind = J_WIFI_ON; r.quiet = 1;
             logf_("net: the USB devices changed: starting Wi-Fi again");
             do_job(&r); wifi_retry = now_s() + 15.0;
          }
@@ -688,7 +695,6 @@ static int worker(void *unused)
 void net_init(void)
 {
    const char *o = getenv("LPSX_NET_SH");
-   SDL_Thread *th;
    snprintf(s_script, sizeof(s_script), "%s", o && *o ? o : "");
    if (!s_script[0]) snprintf(s_script, sizeof(s_script), "%s/net.sh", g_home);
    if (access(s_script, R_OK) != 0) { logf_("net: no %s, connections off", s_script); return; }
@@ -700,17 +706,25 @@ void net_init(void)
    w_st.time_on = settings_get_int("net_time", 1, 0, 1);
    w_st.wifi = w_st.eth = NET_NOADAPTER;
    w_st.bt = NET_OFF;
+   s_ui = w_st;
+}
+
+/* Start the worker only once the dashboard is on screen. Optional radio probing, firmware
+ * loading and DHCP must not compete with the splash or delay the first useful frame. */
+void net_start(void)
+{
+   SDL_Thread *th;
+   if (s_started || !s_mx) return;
    if (!(th = SDL_CreateThread(worker, "net", NULL))) { logf_("net: no thread"); return; }
    SDL_DetachThread(th);
    s_started = 1;
    push(J_CAPS, NULL, NULL);
    /* Give Bluetooth a chance to initialize before Wi-Fi probes a combo adapter.
     * The RTL8821CU has reported HCI timeouts when Wi-Fi starts first. */
-   if (w_st.bt_on && w_allow[NET_ALLOW_BT]) push(J_BT_ON, NULL, NULL);
-   if (w_st.wifi_on && w_allow[NET_ALLOW_WIFI]) push(J_WIFI_ON, NULL, NULL);
+   if (w_st.bt_on && w_allow[NET_ALLOW_BT]) push_mode(J_BT_ON, NULL, NULL, 1);
+   if (w_st.wifi_on && w_allow[NET_ALLOW_WIFI]) push_mode(J_WIFI_ON, NULL, NULL, 1);
    /* a USB Ethernet adapter needs nothing: DHCP when there is one */
    if (w_allow[NET_ALLOW_ETH]) push(J_ETH_ON, NULL, NULL);
-   s_ui = w_st;
 }
 
 /* asked by the modules every second and by the Modules page every frame: the file is
