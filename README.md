@@ -34,6 +34,9 @@ made by [Víctor Calderón](https://vcalderon.dev/)
   emulator keeps its own (LPSX's in `<states>/native/`). In such a game, OPEN or PS brings LPSX's own
   pause screen: the game as a tile, a timeline of the last minutes to go back to (one
   picture a second), continue, save a state, reset, save and exit, quit
+- Game Boy Advance ROM hacks that omit the SDK RTC ID string keep their clock: lpsx-gba
+  finds the S-3511 on the GPIO port and passes the hardware accuracy checks hacks such
+  as Pokémon R.O.W.E. use (timer counter reads, ARM instruction prefetch)
 - small: a single <!-- lpsx-size -->~489 KB<!-- /lpsx-size --> binary; only covers near
   the selection stay in memory
 - translated UI: English (default), Spanish, Portuguese, French, German, Italian

@@ -5,8 +5,11 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
 
 ## [Unreleased]
 
+## [0.37.2] - 2026-12-27
+
 ### Fixed
 - Automatic Wi-Fi and Bluetooth bring-up starts only after the dashboard has been presented and stays silent when an adapter is absent or cannot start at boot or after a hot-plug. The connection status still shows the radio state, and a toast appears only when the user explicitly switches it on.
+- Game Boy Advance ROM hacks keep their clock when they omit the SDK's RTC ID string: lpsx-gba (v0.2.3) attaches the S-3511 from its GPIO protocol. Its timer counter reads and ARM instruction prefetch pass the hardware accuracy checks used by Pokémon R.O.W.E., and the documented KEYCNT and IMC reads match. Battery saves round-trip, and Pokémon Unbound and Pokémon R.O.W.E. were verified on the console.
 
 ## [0.37.1] - 2026-12-24
 
