@@ -5,6 +5,24 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
 
 ## [Unreleased]
 
+## [0.37.3] - 2026-12-28
+
+### Fixed
+- Updated the Game Boy Advance emulator to lpsx-gba v0.2.4. Classic NES Metroid and
+  Classic NES Pac-Man now start instead of showing a black screen. ARM code in VRAM
+  executes instructions already fetched before a write overwrites them.
+- Improved cartridge clock transfers. The S-3511 accepts either command bit order,
+  handles interrupted transfers and outputs data on the falling clock edge.
+- Mirrored 1 MiB GBA cartridges across the first 4 MiB of each ROM window.
+
+### Verification
+- Both Classic NES games reached gameplay and passed save-state replay. Video and audio
+  matched the previous core across 30 retail game runs with identical inputs and clock conditions.
+- Pokémon Emerald, Altair, Emerald Seaglass v3.0, Blazed Glazed 1.3 and Digimon Emerald
+  Project 2.0 read the host clock. A planted tree in each temporary save progressed through
+  all five growth stages and produced two berries after 12 simulated hours. The Blazed Glazed
+  test started with the clock enabled.
+
 ## [0.37.2] - 2026-12-27
 
 ### Fixed
