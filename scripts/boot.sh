@@ -84,6 +84,161 @@ else
 fi
 echo "=== lpsx boot $(date) ($(cut -d' ' -f1 /proc/uptime) s since power-on)"
 
+echo "power: boot_id=$(cat /proc/sys/kernel/random/boot_id) resume_count=$(cat /data/power/resume_count 2>/dev/null)"
+
+# The MT6397 RTC can be reset during cold boot. Keep the boot branch and
+# wake source in the append-only log even when kernel.log is replaced.
+dmesg | grep -E 'rtc_first_boot_init|\[RTC\] powerkey1|\[SPM\] wake up by|PM: suspend (entry|exit)|mt6397-rtc.*pdn1' | head -10
+echo "power: rtc=$(cat /sys/class/rtc/rtc0/since_epoch 2>/dev/null) alarm=$(cat /sys/class/rtc/rtc0/wakealarm 2>/dev/null)"
+
+# Reboot through systemd, the same path tools/psc-trial.sh uses on this console. The generic
+# `reboot` command can hang here, and power_manage's safereboot handshake waits for Sony's
+# frontend, which LPSX stops; that leaves the console green with a black screen. Stop the
+# USB log writers and flush the RAM logs first; power_manage is only a last resort if
+# systemctl itself fails.
+reboot_log() {
+  echo "reboot: $*"
+  if [ "${LPSX_RAM}" = 1 ] && [ -f "${RUN}/logsync.sh" ]; then
+    sh "${RUN}/logsync.sh" once 2>/dev/null
+  fi
+  sync
+}
+
+# The stock reboot unit runs after shutdown.target, umount.target and final.target.
+# Keep the hook in RAM. It must work without /media and never block a reboot.
+schedule_late_wake() {
+  dir=/run/systemd/system/systemd-reboot.service.d
+  conf="$dir/90-lpsx-wake.conf"
+  mkdir -p "$dir" && (set -C
+    printf "[Service]\nExecStartPre=-/bin/sh -c 'if ! read -r alarm < %s; then echo +%s > %s; fi'\n" "$wake" "$delay" "$wake" > "$conf"
+  ) || return 1
+  wake_hook="$conf"
+  if systemctl daemon-reload &&
+     systemctl --no-pager --full show -p ExecStartPre systemd-reboot.service | grep -Fq "echo +$delay > $wake"; then
+    return 0
+  fi
+  remove_wake_hook
+  return 1
+}
+
+remove_wake_hook() {
+  [ -n "$wake_hook" ] || return 0
+  rm -f "$wake_hook"
+  wake_hook=""
+  systemctl daemon-reload
+}
+
+# Sony's start_pman always enters standby at startup. Use the same one-shot
+# RTC wake as its autostart path, without changing the internal filesystem.
+# Relative times use the RTC itself, independent of NTP and the system clock.
+arm_restart_wake() {
+  rtc=/sys/class/rtc/rtc0
+  wake="${rtc}/wakealarm"
+  if [ ! -w "$wake" ] || ! existing=$(cat "$wake" 2>/dev/null); then
+    reboot_log "RTC unavailable, press POWER if the console stays in standby"
+    return
+  fi
+  if [ -n "$existing" ]; then
+    reboot_log "keeping existing RTC alarm $existing"
+    return
+  fi
+  delay=10
+  if schedule_late_wake; then
+    reboot_log "RTC wake scheduled at systemd-reboot.service (+$delay s, request rtc=$(cat "$rtc/since_epoch" 2>/dev/null))"
+    return
+  fi
+  reboot_log "late RTC hook unavailable, arming before reboot"
+  if ! printf '+%s\n' "$delay" > "$wake"; then
+    reboot_log "RTC arm failed, press POWER if the console stays in standby"
+    return
+  fi
+  armed=$(cat "$wake" 2>/dev/null)
+  now=$(cat "${rtc}/since_epoch" 2>/dev/null)
+  case "$armed" in
+    ""|*[!0-9]*) armed=""; reboot_log "RTC write accepted, readback unavailable" ;;
+    *) reboot_log "RTC wake armed at $armed (rtc=$now, requested +$delay s)" ;;
+  esac
+}
+
+request_system_reboot() {
+  # Keep command output in RAM so systemd can
+  # unmount the stick even if a request blocks.
+  wake_hook=""
+  armed=""
+  if [ "$1" = restart ]; then
+    arm_restart_wake
+  else
+    reboot_log "power off, leaving Sony standby active"
+  fi
+  systemctl --no-block reboot > /tmp/lpsx-reboot.result 2>&1
+  rc=$?
+  if [ "$rc" = 0 ]; then
+    reboot_log "systemd accepted request"
+    return 0
+  fi
+  # Do not leave a timer behind after a rejected request or clear another alarm.
+  remove_wake_hook
+  if [ -n "$armed" ] && [ "$(cat "$wake" 2>/dev/null)" = "$armed" ]; then
+    echo 0 > "$wake"
+  fi
+  reboot_log "systemctl returned $rc: $(head -c 256 /tmp/lpsx-reboot.result)"
+  return 1
+}
+
+stop_reboot_worker() {
+  case "$1" in ""|*[!0-9]*|0|1|$$) return ;; esac
+  if kill "$1" 2>/dev/null; then stopping="$stopping $1"; fi
+}
+
+wait_reboot_workers() {
+  polls=0
+  while [ -n "$stopping" ]; do
+    pending=""
+    for pid in $stopping; do
+      if kill -0 "$pid" 2>/dev/null; then pending="$pending $pid"; fi
+    done
+    [ -n "$pending" ] || return 0
+    if [ "$polls" -ge 30 ]; then
+      echo "reboot: worker timeout:$pending"
+      return 0
+    fi
+    stopping="$pending"
+    sleep 0.1
+    polls=$((polls + 1))
+  done
+}
+
+console_reboot() {
+  cd /
+  stopping=""
+  stop_reboot_worker "${BUTTONS_PID:-}"
+  # Weston keeps its log open on /media. An early update runs before the
+  # compositor functions have been defined or any LPSX compositor started.
+  stop_reboot_worker "${PW_SAMPLER:-}"
+  if [ -n "${LPSX_WESTON:-}" ] && command -v pw_stop_weston >/dev/null; then
+    pw_stop_weston
+  fi
+  for p in $(cat /tmp/lpsx-usb-writers.pids 2>/dev/null); do
+    stop_reboot_worker "$p"
+  done
+  wait_reboot_workers
+  reboot_log "requesting systemctl reboot"
+  request_system_reboot "${1:-restart}" </dev/null &
+  request_pid=$!
+  if wait "$request_pid"; then
+    # The reboot is queued; stay here while systemd shuts down.
+    while :; do sleep 60; done
+  fi
+  reboot_log "power_manage fallback"
+  while :; do
+    if [ -w /data/power/control ]; then
+      printf 'reboot' > /data/power/control 2>/dev/null
+      sleep 5
+    fi
+    sleep 60
+  done
+}
+
 # SOFTWARE UPDATE (src/update.c, update.sh). The installer runs from a RAM copy, never from
 # the stick it rewrites. An install cut short by a power cut is finished here, before
 # anything of LPSX starts, and the console restarts on the new files; when it cannot
@@ -96,7 +251,7 @@ update_install() {
 }
 if [ -f "${LPSX_HOME}/.update/READY" ]; then
   echo "update: an install was left unfinished, finishing it"
-  if update_install; then echo "update: done, restarting the console"; sync; reboot; sleep 30; fi
+  if update_install; then echo "update: done, restarting the console"; console_reboot; fi
 fi
 
 # CPU / GPU frequency policy, for the record (read only): governor, current and
@@ -550,18 +705,21 @@ if [ -f /tmp/lpsx-resume-failed ]; then
   # the stick did not come back after a suspend: nothing of LPSX can start (it lives on
   # the stick). A restart finds it again, or ends in the stock menu when it is gone
   echo "resume failed (no stick): restarting the console"
-  sync; reboot; sleep 30
+  console_reboot
 fi
 if [ "${SESSION_RC}" = 13 ]; then   # "Restart and update": install what the frontend staged
   echo "update requested by the frontend"
   [ -n "${BUTTONS_PID}" ] && kill "${BUTTONS_PID}" 2>/dev/null
   update_install
-  sync; reboot; sleep 30
+  console_reboot
+fi
+if [ "${SESSION_RC}" = 16 ]; then
+  echo "power off requested by the frontend"
+  console_reboot standby
 fi
 if [ "${SESSION_RC}" = 12 ]; then   # Display settings changed: start over with the new setup
   echo "restart requested by the frontend"
-  [ -n "${BUTTONS_PID}" ] && kill "${BUTTONS_PID}" 2>/dev/null
-  sync; reboot; sleep 30
+  console_reboot
 fi
 
 # 3. stock Sony menu (internal games); power button handled by Sony's power manager

@@ -36,7 +36,8 @@ void  ui_language_changed(void);        /* section 5.3 */
 void  ui_sound_changed(void);           /* "music" / "music_volume" changed: apply them */
 void  ui_start_attract(void);           /* "Preview now" (step 5; a no-op before) */
 void  ui_request_display(const char *mode);  /* NULL restores the previous mode */
-void  ui_request_reboot(void);          /* Display page: save and restart the console */
+void  ui_request_poweroff(void);        /* exit 16 and leave the console in Sony standby */
+void  ui_request_reboot(void);          /* system, display or kernel: exit 12 and restart the console */
 void  ui_request_restart(void);         /* theme: restart LPSX only (run.sh starts it again) */
 void  ui_request_update(void);          /* Software update: save, exit 13, boot.sh installs and restarts */
 

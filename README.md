@@ -37,7 +37,7 @@ made by [Víctor Calderón](https://vcalderon.dev/)
 - Game Boy Advance ROM hacks that omit the SDK RTC ID string keep their clock: lpsx-gba
   finds the S-3511 on the GPIO port and passes the hardware accuracy checks hacks such
   as Pokémon R.O.W.E. use (timer counter reads, ARM instruction prefetch)
-- small: a single <!-- lpsx-size -->~489 KB<!-- /lpsx-size --> binary; only covers near
+- small: a single <!-- lpsx-size -->~493 KB<!-- /lpsx-size --> binary; only covers near
   the selection stay in memory
 - translated UI: English (default), Spanish, Portuguese, French, German, Italian
 - game menu on Start: favourites (shown as their own row) and folders (a tile at the start of
@@ -55,7 +55,7 @@ made by [Víctor Calderón](https://vcalderon.dev/)
   theme, per-system graphics presets, screensaver and game demos), sound (audio output:
   HDMI, USB or Bluetooth; menu music, interface sounds), network (Wi-Fi, USB Ethernet),
   Bluetooth (controllers, keyboards, headphones...), library and system (language, system
-  update, date and time, Sony's stock kernel restore, the rear-boot patch, about)
+  update, date and time, Sony's stock kernel restore, kernel patches, about)
 - system update over Wi-Fi or cable: only what changed is downloaded and verified, installed
   at a restart, saves and settings untouched
 - with no controller connected, a quiet screen (the logo, one line on what to do, a
@@ -140,8 +140,9 @@ USB layout:
 /lpsx/run.sh                 session loop (frontend <-> RetroArch)
 /lpsx/lpsx-buttons          console buttons daemon, demo watcher, game watchdog
 /lpsx/power.sh, net.sh,      power button, Connections (Wi-Fi, Bluetooth, Ethernet),
-  kernel.sh                   kernel check, stock kernel restore, rear-boot patch
-/lpsx/kernel/                optional: BOOTIMG1-lpsx-otg.img, the rear-boot patch
+  kernel.sh                   kernel check, stock kernel restore, kernel patch profiles
+/lpsx/kernel/                BOOTIMG1-lpsx-otg.img for rear boot and USB suspend
+/lpsx/kernel-write-ok       empty file created by the user to allow kernel writes
 /lpsx/compositor/            Wayland + Weston 16 (and SDL3, network) packages, unpacked
                               to RAM at boot
 /lpsx/retroarch/             RetroArch 1.22, its config (psc/retroarch.cfg) and joypad
@@ -376,25 +377,66 @@ from the next game), **Modules** (switch Wi-Fi, network cable and Bluetooth on o
 short description; Network and Bluetooth leave the rail while their modules are off, see
 [docs/modules.md](docs/modules.md)) and **System** (sub-pages **Language**, applied live, **System update**, **Date
 and time** and **About**: version, games, systems, profiles, free space on the USB; the
-kernel card; **Boot from the rear port**, see below; restart the console). Wi-Fi and Bluetooth only offer networks and devices
+kernel card; **Kernel patches**, see below; restart or power off the console). Wi-Fi and Bluetooth only offer networks and devices
 once switched on with a USB adapter plugged in. Wi-Fi and Bluetooth automatic bring-up starts
 only after the dashboard has been presented. Startup checks and hot-plug retries stay silent
 when an adapter is absent or cannot start; the connection status still reports it, and a toast
 appears only when the user asks to switch that radio on. Changes are written to `settings.ini` when the panel closes.
 
-### Booting from the rear port
+### Console power
 
-Sony's kernel leaves the rear micro-USB port as a USB device, so a stick on an OTG adapter
-there is never seen and the console boots its own menu. **System, Boot from the rear port,
-Patch** writes psc-platform's patched kernel (`kernel/build-otg-kernel.sh`: Sony's kernel and
-config plus one built-in file that makes that port a USB host at boot) to the kernel
-partition, with the same backup, verify and write-back steps as the stock kernel restore.
-It shows when `lpsx/kernel/BOOTIMG1-lpsx-otg.img` is on the stick and is the known build
-(its md5 is pinned in `scripts/kernel.sh`). The console does not power that port: use an
-OTG adapter that takes the power cable as well. Sony's kernel stays intact in the recovery
-partition; **Remove the patch** on the same row (or on the Kernel row) writes it back.
-LPSX's modules keep loading on the patched kernel (same `uname -v`, same exports).
-The write needs `lpsx/kernel-write-ok` on the stick while this is proven on consoles.
+**POWER** asks Sony to suspend to RAM when the session runs from RAM. Press it
+again to wake the console. If the stick fails to remount after wake, LPSX
+requests a restart.
+
+Under **Settings → System → Power**, both actions ask for confirmation.
+
+- **Power off the console** uses Sony’s startup standby without scheduling a
+  wake. Press POWER to turn the console back on.
+- **Restart the console** waits for USB writers to exit, then asks systemd
+  to set a one-shot RTC alarm after services stop and volumes unmount.
+  The 10-second alarm wakes Sony’s startup standby. The full boot takes
+  longer. If the temporary hook is unavailable, LPSX sets the alarm before
+  requesting the reboot. Display, module and kernel restarts
+  and software updates use the same path. LPSX preserves an existing RTC
+  alarm. If the console stays in standby after a minute, press POWER.
+
+Compare `boot_id` lines in `lpsx/logs/boot.log` across sessions. A new ID means
+a new kernel boot. The same log records the requested RTC wake and the next
+boot's clock initialization. See `lpsx/logs/suspend.log` for POWER events.
+
+### Kernel patches
+
+Open **Settings → System → Kernel patches**. **Boot from the rear port** is
+one patch. It enables the rear micro-USB host at boot and includes the USB
+suspend correction. Use a powered OTG adapter. Updating LPSX on the USB
+drive leaves the installed kernel unchanged. For the OTG power fix, install
+the updated patch even if you previously enabled rear boot. First create an
+empty file named `lpsx/kernel-write-ok` on the USB drive to enable writes.
+Keep power connected until verification finishes.
+
+- Select **Boot from the rear port** and **Apply changes** to install the
+  verified image from `lpsx/kernel/BOOTIMG1-lpsx-otg.img`.
+- The patch version is independent of the LPSX version. Settings identifies
+  the installed image from `BOOTIMG1`. When the USB holds a verified newer
+  build, the page shows **Outdated** and **Update to** with the target version.
+  Leave the option selected to upgrade directly.
+- Clear the option and apply to restore Sony’s kernel. Move the boot drive
+  to a front port for the next start. The **Kernel** row also offers rollback
+  from a saved backup.
+
+The confirmation card starts on **Cancel**. After confirmation, LPSX backs
+up the kernel, writes the selected image and verifies it. A failed verification
+triggers an attempt to restore the backup. Restart to use the new kernel.
+The version catalog and accepted image hash are in `scripts/kernel.sh`.
+
+If `BOOTIMG2` does not hold Sony's kernel, the **Kernel** row opens recovery first (or reports that
+the verified USB copy is missing) and applying changes stays disabled.
+**Restore recovery partition** writes Sony's kernel back
+to `BOOTIMG2` from the verified firmware copy on the USB drive
+(`lpsx/backup/firmware/BOOTIMG2.img`) and verifies it; the running kernel does not change.
+Sony's kernel stays in the recovery partition. LPSX's modules keep loading on the patched
+kernel (same `uname -v`, same exports). Remove `lpsx/kernel-write-ok` to lock kernel writes again.
 
 ## Layout
 
@@ -419,7 +461,7 @@ src/filepicker.c              file picker card
 src/transfer.c                USB transfer
 src/audit.c                   library check
 src/net.c, src/conn.c         Connections worker and cards
-src/kern.c                    kernel card
+src/kern.c                    kernel restore card and kernel-patch selection
 src/update.c                  system update: check, download, verify, stage
 src/padwait.c                 "no controller" screen and unattended Bluetooth pairing
 src/module.c, src/mod_net.c   modules: registry, extension points, built-in wifi / ethernet / bluetooth (docs/modules.md)
@@ -435,6 +477,7 @@ dist/                         data files installed next to the binary (lang, sys
                               shaders, themes, controller mappings)
 third_party/                  SDL_image 2.0.1 / SDL_ttf 2.0.14 headers (zlib licence), stb_vorbis
 tools/install.sh              USB installer
+tools/test-console-power.sh   checks restart and recovery dispatch in an isolated BusyBox container
 tools/bt-diag.sh              collects Bluetooth audio state in logs/bt-diag.log on the console
 tools/check-lang.sh           checks the translation files against es.lang
 tools/make-ra-theme.py        draws the RetroArch menu theme's art (assets/retroarch/)

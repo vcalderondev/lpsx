@@ -16,6 +16,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "lpsx.h"
+#include "kern.h"
 #include "music.h"
 #include "panel.h"
 #include "i18n.h"
@@ -90,18 +91,18 @@ static void draw_label(const label_t *l, float x, float y, const float c[4])
  * settings and the sub-pages it opens (a row with ›), which open in the same card with the
  * category as their kicker; Circle goes back up one level, to the row it came from. */
 enum { P_ROOT, P_PROFILE, P_DISPLAY, P_SOUND, P_NETWORK, P_BLUETOOTH, P_LIBRARY, P_MODULES, P_SYSTEM,
-       P_GRAPHICS, P_SCREENSAVER, P_THEME, P_AUDIO_OUT, P_LANGUAGE, P_UPDATE, P_DATETIME, P_ABOUT, P_MODULE, P_EMULATORS, P_COUNT };
+       P_GRAPHICS, P_SCREENSAVER, P_THEME, P_AUDIO_OUT, P_LANGUAGE, P_UPDATE, P_DATETIME, P_ABOUT, P_MODULE, P_EMULATORS, P_KPATCH, P_COUNT };
 #define P_RAIL_END P_GRAPHICS
 static const char *const k_page_key[P_COUNT] = {
    "panel.title", "section.profile", "section.display", "section.sound", "section.network", "section.bluetooth",
    "section.library", "section.modules", "section.system",
    "section.graphics", "section.screensaver", "section.theme", "section.audio_out", "section.language",
-   "section.update", "section.datetime", "section.about", "section.modules", "section.emulators"
+   "section.update", "section.datetime", "section.about", "section.modules", "section.emulators", "kern.patches_row"
 };
 static const int k_parent[P_COUNT] = {
    [P_GRAPHICS] = P_DISPLAY, [P_SCREENSAVER] = P_DISPLAY, [P_THEME] = P_DISPLAY, [P_AUDIO_OUT] = P_SOUND,
    [P_LANGUAGE] = P_SYSTEM, [P_UPDATE] = P_SYSTEM, [P_DATETIME] = P_SYSTEM, [P_ABOUT] = P_SYSTEM,
-   [P_MODULE] = P_MODULES, [P_EMULATORS] = P_LIBRARY
+   [P_MODULE] = P_MODULES, [P_EMULATORS] = P_LIBRARY, [P_KPATCH] = P_SYSTEM
 };
 static int rail_of(int page) { while (page > 0 && page < P_COUNT && k_parent[page]) page = k_parent[page]; return page; }
 
@@ -137,8 +138,10 @@ enum { ID_LANG = 100, ID_PROFILE_ACTIVE = 200, ID_PROFILE_CREATE, ID_PROFILE_REN
        ID_SND_MUSIC = 600, ID_SND_VOLUME, ID_SND_UI, ID_LIB_STOCK = 500, ID_LIB_TRANSFER, ID_LIB_AUDIT,
        ID_DSP_OUTPUT = 700, ID_DSP_COMP, ID_DSP_SCANOUT, ID_DSP_RESTART, ID_DSP_THEME, ID_DSP_THEME_APPLY, ID_DSP_CRT, ID_DSP_APPLY, ID_INFO = 900,
        ID_NET_WIFI = 1000, ID_NET_WIFI_LIST, ID_NET_BT, ID_NET_BT_LIST, ID_NET_ETH, ID_NET_TIME, ID_NET_BT_ADD, ID_NET_IP,
-       ID_KERNEL = 1100, ID_KERNEL_PATCH, ID_UPD_CHECK = 1200, ID_UPD_GET, ID_UPD_CANCEL, ID_UPD_INSTALL, ID_UPD_AUTO,
-       ID_SYS_REBOOT = 1300, ID_AUDIO_OUT = 1400, ID_AUDIO_BT = 1500,
+       ID_KERNEL = 1100, ID_KERNEL_PATCH = 1110, ID_KERNEL_PATCH_APPLY,
+       ID_KERNEL_PATCH_REPAIR,
+       ID_UPD_CHECK = 1200, ID_UPD_GET, ID_UPD_CANCEL, ID_UPD_INSTALL, ID_UPD_AUTO,
+       ID_SYS_REBOOT = 1300, ID_SYS_POWEROFF, ID_AUDIO_OUT = 1400, ID_AUDIO_BT = 1500,
        ID_MOD_SWITCH = 1600, ID_MOD_STATE, ID_MOD_VERSION, ID_MOD_SOURCE, ID_MOD = 1700, ID_EMU = 1800 };
 
 /* ---- Display page: preview output resolution and configure direct scanout.
@@ -559,7 +562,8 @@ static const char *row_desc(int id)
       { ID_NET_WIFI, "desc.net_wifi" }, { ID_NET_WIFI_LIST, "desc.net_network" }, { ID_NET_ETH, "desc.net_cable" }, { ID_NET_IP, "desc.net_ip" }, { ID_NET_BT, "desc.net_bt" },
       { ID_NET_BT_LIST, "desc.net_devices" }, { ID_NET_BT_ADD, "desc.net_bt_add" }, { ID_NET_TIME, "desc.net_time" },
       { ID_LIB_STOCK, "desc.lib_stock" }, { ID_LIB_AUDIT, "desc.lib_audit" }, { ID_LIB_TRANSFER, "desc.lib_transfer" },
-      { ID_KERNEL, "desc.kernel" }, { ID_KERNEL_PATCH, "desc.kernel_patch" }, { ID_SYS_REBOOT, "desc.system_reboot" },
+      { ID_KERNEL, "desc.kernel" }, { ID_KERNEL_PATCH, "desc.kernel_patch" }, { ID_KERNEL_PATCH_REPAIR, "desc.kernel" },
+      { ID_SYS_REBOOT, "desc.system_reboot" }, { ID_SYS_POWEROFF, "desc.system_poweroff" },
       { ID_UPD_CHECK, "desc.update_check" }, { ID_UPD_GET, "desc.update_get" }, { ID_UPD_CANCEL, "desc.update_cancel" },
       { ID_UPD_INSTALL, "desc.update_install" }, { ID_UPD_AUTO, "desc.update_auto" },
       { P_THEME, "desc.page_theme" }, { P_GRAPHICS, "desc.page_graphics" }, { P_SCREENSAVER, "desc.page_screensaver" },
@@ -926,11 +930,36 @@ static void page_build(void)
       if ((r = row_add(R_ACTION, P_UPDATE, tr("section.update"), update_status(v, sizeof(v))))) { r->enter = 1; r->group = "group.software"; }
       if (*kern_name_key() && (r = row_add(R_ACTION, ID_KERNEL, tr("about.kernel"), tr(kern_name_key()))))
          r->enter = 1;   /* not Sony's stock kernel, or a backup to go back to: kern.c */
-      if (*kern_patch_key() && (r = row_add(R_ACTION, ID_KERNEL_PATCH, tr("kern.patch_row"), tr(kern_patch_key()))))
-         r->enter = 1;   /* the rear-boot patch on the stick, or installed: kern.c */
+      if (kern_patches_available() && (r = row_add(R_ACTION, P_KPATCH, tr("kern.patches_row"), NULL)))
+         r->enter = 1;   /* selectable kernel patches and their installed state */
       if ((r = row_add(R_ACTION, P_ABOUT, tr("section.about"), LPSX_VERSION))) r->enter = 1;
       if ((r = row_add(R_ACTION, ID_SYS_REBOOT, tr("system.reboot"), NULL))) r->group = "group.power";
+      row_add(R_ACTION, ID_SYS_POWEROFF, tr("system.poweroff"), NULL);
       break;
+   case P_KPATCH:
+   {
+      const int rec = kern_recovery_needed();
+      const char *state = kern_patch_version(), *update = kern_patch_update();
+      if ((r = row_add(R_ACTION, ID_KERNEL_PATCH, tr("kern.patch_row"), *state ? tr(state) : NULL)))
+         r->check = kern_patches_selected();
+      if (rec && (r = row_add(R_ACTION, ID_KERNEL_PATCH_REPAIR, tr("kern.recovery_title"),
+                              tr(kern_recovery_ready() ? "kern.recovery_needed" : "kern.recovery_missing"))))
+      {
+         r->enter = 1;
+         if (!kern_recovery_ready()) { r->enabled = 0; r->dim = 1; r->why = "kern.recovery_missing"; }
+      }
+      if ((r = row_add(R_ACTION, ID_KERNEL_PATCH_APPLY,
+                       *update ? trf(v, sizeof(v), "kern.patch_update", "v", update, NULL) : tr("kern.patches_apply"),
+                       tr(!kern_target_ready() ? "kern.patch_missing" : *update ? "kern.patch_outdated" :
+                          kern_patches_dirty() ? "kern.patches_pending" : "kern.patches_current"))))
+      {
+         if (rec) { r->enabled = 0; r->dim = 1; r->why = "kern.err_boot2"; }
+         else if (!kern_target_ready()) { r->enabled = 0; r->dim = 1; r->why = "kern.patch_unavailable"; }
+         else if (!kern_patches_dirty()) { r->enabled = 0; r->dim = 1; r->why = "kern.patches_current"; }
+      }
+      snprintf(s_foot, sizeof(s_foot), "%s", tr(rec ? "kern.recovery_note" : !kern_target_ready() ? "kern.patch_unavailable" : "kern.patches_note"));
+      break;
+   }
    case P_LANGUAGE:
       for (i = 0; i < i18n_count(); i++)
          if ((r = row_add(R_ACTION, ID_LANG + i, i18n_name(i), NULL)))
@@ -1052,6 +1081,7 @@ static void page_enter(int page, int dir)
 {
    int i;
    s_page = page;
+   if (page == P_KPATCH) kern_patches_begin();
    if (page == P_ABOUT) measure_free();
    if (page == P_AUDIO_OUT || page == P_SOUND) audio_scan();
    page_build();
@@ -1249,7 +1279,14 @@ static void row_action(const row_t *r)
       audit_open();
    }
    else if (r->id == ID_KERNEL) kern_open();
-   else if (r->id == ID_KERNEL_PATCH) kern_open_patch();
+   else if (r->id == ID_KERNEL_PATCH)
+   {
+      kern_patches_toggle();
+      page_build();
+      select_row(ID_KERNEL_PATCH);
+   }
+   else if (r->id == ID_KERNEL_PATCH_APPLY) kern_patches_open();
+   else if (r->id == ID_KERNEL_PATCH_REPAIR) kern_open_repair();
    else if (r->id == ID_NET_WIFI_LIST) conn_open_wifi();
    else if (r->id == ID_NET_BT_LIST) conn_open_bt();
    else if (r->id == ID_NET_BT_ADD) conn_open_bt_add();
@@ -1261,6 +1298,7 @@ static void row_action(const row_t *r)
       trf(s_cbuf, sizeof(s_cbuf), "update.install_confirm", "v", update_info()->version, NULL);
       confirm_open_ex(s_cbuf, "update.install_note", "update.install_yes", update_yes);
    }
+   else if (r->id == ID_SYS_POWEROFF) confirm_open_ex(tr("system.poweroff_confirm"), NULL, "confirm.poweroff", ui_request_poweroff);
    else if (r->id == ID_SYS_REBOOT) confirm_open_ex(tr("system.reboot_confirm"), NULL, "confirm.restart", restart_yes);
    else if (r->id == ID_LIB_TRANSFER)
    {

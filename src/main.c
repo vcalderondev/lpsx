@@ -2208,7 +2208,7 @@ void ui_cards_changed(void)
 }
 
 /* Exit code 12 is a console restart. Resolution changes only restart the display session. */
-static int g_want_reboot, g_want_display;
+static int g_want_reboot, g_want_poweroff, g_want_display;
 void ui_request_display(const char *mode)
 {
    FILE *f = fopen("/tmp/lpsx-display-request", "w");
@@ -2217,7 +2217,8 @@ void ui_request_display(const char *mode)
    if (fclose(f) == 0 && wrote) g_want_display = 1;
 }
 static int g_play_resume, g_play_asked;   /* Play came from the game menu / resume question */
-void ui_request_reboot(void) { g_want_reboot = 1; logf_("restart requested (display settings)"); }
+void ui_request_poweroff(void) { g_want_poweroff = 1; logf_("console power off requested"); }
+void ui_request_reboot(void) { g_want_reboot = 1; logf_("console restart requested"); }
 /* Settings > System > Software update: exit 13, boot.sh installs the staged update and restarts */
 static int g_want_update;
 void ui_request_update(void) { g_want_update = 1; logf_("restart requested (software update)"); }
@@ -4423,6 +4424,7 @@ int main(int argc, char **argv)
          else { in_pressed[IN_BACK] = 1; g_home_pump--; gap = 8; }
       }
       if (g_ntin && !test_input(g_rec_on ? g_rec_frames / g_rec_fps : t - t0)) running = 0;   /* recording: from its first frame */
+      if (g_want_poweroff) { exit_code = 16; running = 0; }
       if (g_want_reboot) { exit_code = 12; running = 0; }
       if (g_want_update) { exit_code = 13; running = 0; }
       if (g_want_display) { exit_code = 14; running = 0; }

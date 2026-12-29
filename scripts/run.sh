@@ -563,7 +563,7 @@ while true; do
     10|11) ;;
     *)
       suspend_wait && continue
-      if [ -n "${LPSX_COMPOSITOR}" ] && [ "${rc}" != 12 ] && [ "${rc}" != 13 ] && [ "${rc}" != 14 ] &&
+      if [ -n "${LPSX_COMPOSITOR}" ] && [ "${rc}" != 12 ] && [ "${rc}" != 13 ] && [ "${rc}" != 14 ] && [ "${rc}" != 16 ] &&
          { ! pidof weston >/dev/null || [ ! -S "${XDG_RUNTIME_DIR}/wayland-0" ]; }; then
         rc=15
       fi
@@ -654,4 +654,5 @@ sync
 # 13: "Restart and update" (Settings > System): boot.sh installs the staged update first
 [ "${rc}" = 12 ] && exit 12
 [ "${rc}" = 13 ] && exit 13
+[ "${rc}" = 16 ] && exit 16  # Power off: return to Sony standby without an RTC wake
 exit 0

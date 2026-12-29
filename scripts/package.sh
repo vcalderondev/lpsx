@@ -10,7 +10,7 @@
 # zip has no boot payload, which is refused unless LPSX_ALLOW_NO_PAYLOAD=1.
 #
 # <platform dir> holds the psc-platform release assets pinned in platform.lock:
-#   psc-weston-16.tar.gz psc-retroarch.tar.gz [psc-sdl3.tar.gz] [BOOTIMG1-lpsx-otg.img]
+#   psc-weston-16.tar.gz psc-retroarch.tar.gz [psc-sdl3.tar.gz] BOOTIMG1-lpsx-otg.img
 #   pcsx_rearmed_libretro.so versions.txt
 # out/lpsx and out/lpsx-buttons must be built (build.sh). The native systems' runner and
 # engines come from their own repositories: LPSX_PLAY_BIN (lpsx-play, default
@@ -73,8 +73,14 @@ cp "$PF/psc-weston-16.tar.gz" "$L/compositor/"
 [ -f "$PF/psc-sdl3.tar.gz" ] && cp "$PF/psc-sdl3.tar.gz" "$L/compositor/"
 # Wi-Fi / Bluetooth (scripts/net.sh): unpacked to RAM on demand; optional until psc-platform ships them
 for p in psc-net.tar.gz psc-bt.tar.gz psc-netmod-stock.tar.gz; do [ -f "$PF/$p" ] && cp "$PF/$p" "$L/compositor/"; done
-# the rear-boot patch (kernel.sh patch, Settings, System): optional until psc-platform ships it
-[ -f "$PF/BOOTIMG1-lpsx-otg.img" ] && { mkdir -p "$L/kernel"; cp "$PF/BOOTIMG1-lpsx-otg.img" "$L/kernel/"; }
+# Refuse a release with a missing or outdated rear-boot kernel.
+img="$PF/BOOTIMG1-lpsx-otg.img"
+expected=$(sed -n 's/^PATCH_MD5=".*:-\([0-9a-f]*\)}"$/\1/p' scripts/kernel.sh)
+if command -v md5sum >/dev/null 2>&1; then actual=$(md5sum < "$img" | cut -d' ' -f1)
+else actual=$(md5 -q "$img"); fi
+[ -n "$expected" ] && [ "$actual" = "$expected" ] || { echo "Unexpected rear-boot kernel" >&2; exit 1; }
+mkdir -p "$L/kernel"
+cp "$img" "$L/kernel/"
 T="$(mktemp -d)"; tar xzf "$PF/psc-retroarch.tar.gz" -C "$T"
 cp "$T/bin/retroarch" "$L/retroarch/retroarch"; chmod 755 "$L/retroarch/retroarch"
 cp -R "$T/share/retroarch/autoconfig/udev" "$L/retroarch/autoconfig/"
@@ -115,8 +121,13 @@ LPSX $VER for the PlayStation Classic: ready to use, no other mod needed
    20 games).
 4. Plug the stick into the console and power it on.
 
-Nothing is installed on the console: LPSX runs from the stick and from RAM. Without the
-stick the console is exactly as it was.
+Standard USB boot runs from the stick and RAM. Optional kernel changes write
+to internal storage and persist when you remove the stick.
+
+For the rear OTG power fix, update the kernel even if rear boot is already enabled.
+Create an empty lpsx/kernel-write-ok file on the stick. Under Settings > System >
+Kernel patches, select Boot from the rear port and Apply changes or Update to v2.
+Keep power connected through backup and verification. Restart when prompted.
 
 The original PlayStation Classic menu with the stick plugged in: create an empty file
 named disable-boot inside lpsx/ (delete it to get LPSX back).

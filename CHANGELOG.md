@@ -5,6 +5,35 @@ Each release zip also lists the psc-platform components it ships (`lpsx/VERSION`
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-29
+
+**Kernel update required for the OTG power fix.** Updating LPSX on the USB
+drive alone leaves the installed kernel unchanged. If you use rear USB boot,
+install **Boot from the rear port v2** even if you applied an earlier version.
+
+1. Create an empty file named `lpsx/kernel-write-ok` on the USB drive to enable kernel writes.
+2. Open **Settings → System → Kernel patches**. Select **Boot from the rear port**
+   and **Apply changes**. If already selected, leave it checked and choose **Update to v2**.
+3. Confirm and keep power connected while LPSX backs up, writes and verifies
+   the kernel. Restart when prompted. If Settings already shows v2, no write is needed.
+
+Standard front-port boot does not require a kernel change.
+
+### Fixed
+- The rear-boot patch also fixes USB suspend so an attached OTG device no
+  longer immediately wakes the console on the tested hardware ([#51](https://github.com/vcalderondev/lpsx/issues/51)).
+- **Restart the console** wakes the console from Sony's startup standby and
+  returns to LPSX. Updates and settings that require a restart use the same path.
+  Restart proceeds as soon as USB writers finish. The ten-second wake timer
+  covers only part of the boot sequence.
+
+### Added
+- **Power off the console** leaves the console in standby until you press POWER.
+  Both power actions ask for confirmation under **Settings → System**.
+- **Kernel patches** shows the installed patch version and marks older builds
+  **Outdated** when a verified update is available on the USB drive. Rear boot
+  and the suspend fix share a single option. Clear it to restore Sony's kernel.
+
 ## [0.37.3] - 2026-12-28
 
 ### Fixed
